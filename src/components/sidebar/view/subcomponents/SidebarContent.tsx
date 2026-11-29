@@ -533,7 +533,7 @@ export default function SidebarContent({
   return (
     <div
       ref={containerRef}
-      className={`relative flex h-full flex-col bg-workbench-surface md:select-none ${showProjectWorkspace ? (sidebarWidth ? '' : 'md:w-72') : 'md:w-12'}`}
+      className={`relative flex h-full flex-col bg-workbench-surface md:select-none ${showProjectWorkspace ? (sidebarWidth ? '' : 'md:w-72') : 'md:w-16'}`}
       style={showProjectWorkspace && sidebarWidth ? { width: `${sidebarWidth}px` } : undefined}
     >
       {showProjectWorkspace && (
