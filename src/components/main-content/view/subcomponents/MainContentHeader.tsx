@@ -1,10 +1,12 @@
 import { PanelRight } from 'lucide-react';
+
 import type { MainContentHeaderProps } from '../../types/types';
+import { WorkbenchHeader } from '../../../workbench';
+
 import MobileMenuButton from './MobileMenuButton';
 import MainContentTabSwitcher from './MainContentTabSwitcher';
 import { isWorkbenchPageTab } from './mainContentTabSwitcherModel';
 import MainContentTitle from './MainContentTitle';
-import { WorkbenchHeader } from '../../../workbench';
 
 export default function MainContentHeader({
   activeTab,
@@ -26,12 +28,15 @@ export default function MainContentHeader({
       leading={
         <div className="flex min-w-0 items-center gap-2">
           {isMobile && <MobileMenuButton onMenuClick={onMenuClick} />}
-          <MainContentTitle
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            selectedProject={selectedProject}
-            selectedSession={selectedSession}
-          />
+          {/* 工作台页面(总览/收件箱/研发流程/日程)的页内已有大标题,顶栏不重复显示 */}
+          {!isWorkbenchPageTab(activeTab) && (
+            <MainContentTitle
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              selectedProject={selectedProject}
+              selectedSession={selectedSession}
+            />
+          )}
         </div>
       }
       tabs={!isWorkbenchPageTab(activeTab) ? (
