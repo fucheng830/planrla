@@ -57,8 +57,8 @@
 ## Ready(四要素齐,待规格化)
 | ID | 标题 | P | 类型 | 状态 | 来源 |
 |----|------|----|------|------|------|
-| REQ-037 | kanban agent stage 无超时,偶发挂死(prompt 后静默) | P1 | fix | ready | self |
-| REQ-034 | kanban aux flags 不实时更新(agent 进度 UI 不可见) | P1 | fix | ready | self |
+| REQ-037 | kanban agent stage 无超时,偶发挂死(prompt 后静默) | P1 | fix | accepted | self | 代码已在 main:超时兜底+envStrip+backstop(runner.ts)、hook_event 活性通道(claude-hooks.ts);测试 claude-hooks.test.ts。2026-11-29 状态回填 |
+| REQ-034 | kanban aux flags 不实时更新(agent 进度 UI 不可见) | P1 | fix | accepted | self | 代码已在 main:aux-bridge.ts(ExitPlanMode→hasPlan、TodoWrite→hasTodos、task 工具→hasTask)+ TaskCard AuxBadges;测试 aux-bridge.test.ts。2026-11-29 状态回填 |
 | REQ-036 | kanban worktree HEAD 与 task.worktreeBranch 不一致 | P3 | fix | ready(降级) | self |
 | REQ-054 | LoopX Wish Console 接入 Planrla 后端 | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-09-18-req054-loopx-wish-planrla-integration-design.md) · [plan](../superpowers/plans/2026-09-18-req054-loopx-wish-implementation.md) · targeted 11/11 + UI 7/7; global baseline 4 fails |
 | REQ-056 | UI 主色统一:恢复品牌蓝主色,深灰/黑按钮归并到 primary | P1 | fix | accepted | self | [spec](../superpowers/specs/2026-11-29-req056-ui-primary-color-design.md) · [plan](../superpowers/plans/2026-11-29-req056-ui-primary-color.md) · 2026-11-29 已合并 main |
