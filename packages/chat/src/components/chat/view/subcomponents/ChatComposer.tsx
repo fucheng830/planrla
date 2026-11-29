@@ -205,6 +205,7 @@ export default function ChatComposer({
   pickerAllSessions,
 }: ChatComposerProps) {
   const { t } = useTranslation('chat');
+  const hintText = sendByCtrlEnter ? t('input.hintText.ctrlEnter') : t('input.hintText.enter');
 
   // Voice state is hosted here (not in the mic button) so the main Send button can stop
   // recording and send the transcript in one tap, the way the mic button drops it in the box.
@@ -441,7 +442,7 @@ export default function ChatComposer({
               onFocus={() => onInputFocusChange?.(true)}
               onBlur={() => onInputFocusChange?.(false)}
               onInput={onTextareaInput}
-              placeholder={placeholder}
+              placeholder={`${placeholder}\n${hintText}`}
             />
         </PromptInputBody>
 
@@ -555,13 +556,6 @@ export default function ChatComposer({
           </PromptInputTools>
 
           <div className="flex items-center gap-2">
-            <div
-              className={`hidden text-xs text-muted-foreground/50 transition-opacity duration-200 lg:block ${
-                input.trim() ? 'opacity-0' : 'opacity-100'
-              }`}
-            >
-              {sendByCtrlEnter ? t('input.hintText.ctrlEnter') : t('input.hintText.enter')}
-            </div>
             <PromptInputSubmit
               onClick={
                 isLoading

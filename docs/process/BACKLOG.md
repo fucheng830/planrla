@@ -62,6 +62,7 @@
 | REQ-036 | kanban worktree HEAD 与 task.worktreeBranch 不一致 | P3 | fix | ready(降级) | self |
 | REQ-054 | LoopX Wish Console 接入 Planrla 后端 | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-09-18-req054-loopx-wish-planrla-integration-design.md) · [plan](../superpowers/plans/2026-09-18-req054-loopx-wish-implementation.md) · targeted 11/11 + UI 7/7; global baseline 4 fails |
 | REQ-056 | UI 主色统一:恢复品牌蓝主色,深灰/黑按钮归并到 primary | P1 | fix | accepted | self | [spec](../superpowers/specs/2026-11-29-req056-ui-primary-color-design.md) · [plan](../superpowers/plans/2026-11-29-req056-ui-primary-color.md) · 2026-11-29 已合并 main |
+| REQ-057 | 聊天输入框底部提示与斜杠命令角标重叠 | P1 | fix | accepted | self | 2026-11-29 直接改 main（UI 免 worktree） |
 
 ### REQ-054 四要素
 - **背景**:LoopX Wish Console 当前是独立的 React/Vite 视觉原型,使用本地 mock 数据;Planrla 已具备 Express REST、WebSocket、Agent、任务编排和插件 server 能力,需要让愿望控制面进入真实执行链路。
@@ -75,6 +76,13 @@
 - **目标**:全站单一主色 = 品牌蓝;主按钮/选中态/焦点环统一;写死的深灰按钮归并到 `bg-primary`。
 - **范围**:① `src/index.css` 浅/深两套 `--primary`/`--primary-foreground`/`--ring` 恢复蓝色;② `AccountContent.tsx`、`AgentConnectionsStep.tsx`+`AgentConnectionCard.tsx`、`mcp/constants.ts` 中 Codex/OpenCode/Kimi/ZCode 的登录按钮改 `bg-primary text-primary-foreground`;③ 其余 provider 品牌色(Cursor 紫 / Gemini 青·靛 / Kimi MCP 靛 / ZCode MCP 翠)保留;④ 不动弹窗遮罩、终端、代码块等深色表面。
 - **验收草稿**:① 浅色下所有 `bg-primary` 按钮为 `hsl(217 91% 55%)`,深色 `hsl(217 91% 65%)`;② Codex/OpenCode/Kimi/ZCode 登录按钮与 Claude 一致;③ `npm run typecheck` 通过;④ 首页/设置/引导/MCP 四处无黑色主按钮残留;⑤ 深色模式下主按钮文字对比正常。
+- **来源**:self(Archie 2026-11-29 UI 走查)。
+
+### REQ-057 四要素
+- **背景**:`ChatComposer.tsx` 底部 footer 是 `justify-between` 且无 gap;提示文字 `hidden lg:block` 没有 `min-w-0`/`leading` 约束,在 1100px 下换成两行、左缘紧贴工具组;斜杠命令角标 `absolute -right-1 -top-1` 越出按钮 4px,压住「回车发送」。
+- **目标**:提示文字不再占用 footer;完整文案进输入框占位,不丢快捷键信息;footer 只保留工具与发送按钮。
+- **范围**:`ChatComposer.tsx`:移除 footer 内的提示 div;新增 `hintText` 并拼到 textarea 的 `placeholder` 第二行(`${placeholder}\n${hintText}`);footer/右侧容器/发送按钮恢复原类名。
+- **验收草稿**:1100px 下输入框占位显示两行(主提示 + 快捷键)、footer 无提示文字、无重叠;tsc/build 通过。
 - **来源**:self(Archie 2026-11-29 UI 走查)。
 
 ### REQ-037 四要素
