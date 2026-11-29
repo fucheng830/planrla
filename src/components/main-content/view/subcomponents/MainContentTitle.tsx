@@ -135,7 +135,7 @@ export default function MainContentTitle({
             {subtitle}
           </div>
         ) : showChatNewSession ? (
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-1">
             <h2 className="text-balance text-base font-semibold leading-tight text-workbench-ink">{t('mainContent.newSession')}</h2>
             {subtitle}
           </div>
