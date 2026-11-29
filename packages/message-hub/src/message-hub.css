@@ -84,7 +84,7 @@
 
 /* ===== Embedded variant: the workbench page fills the app content area —
    the outer chrome (top bar, navigation sidebar) comes from the app shell. ===== */
-.message-hub-page.mh-embedded { min-height: 0; height: 100%; padding: 10px 12px; overflow: hidden; background: hsl(var(--ds-canvas)); }
+.message-hub-page.mh-embedded { min-height: 0; height: 100%; padding: 10px 12px 10px 0; overflow: hidden; background: hsl(var(--ds-canvas)); }
 .message-hub-page.mh-embedded .message-hub-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; border: 1px solid var(--mh-line-strong); border-radius: 10px; overflow: hidden; box-shadow: none; }
 .message-hub-page.mh-embedded .mh-workspace-grid { flex: 1; height: auto; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
 .mh-status-bar { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--mh-line); background: var(--mh-blue-soft); color: var(--mh-muted); font-size: 11px; }
