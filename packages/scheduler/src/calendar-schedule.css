@@ -65,7 +65,7 @@
 /* Main-app content variant: keep only the calendar, agenda, and task forms. */
 .calendar-content-only { height: 100%; min-height: 0; overflow: auto; padding: 12px 16px; background: #fff; }
 .calendar-content-only .calendar-content-shell { min-height: 100%; max-width: 1440px; margin: 0 auto; background: var(--cal-panel); }
-.calendar-content-only .calendar-content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 100%; border: 1px solid var(--cal-line-strong); border-radius: 10px; overflow: hidden; }
+.calendar-content-only .calendar-content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 100%; border: 1px solid hsl(var(--ds-border)); border-radius: 10px; overflow: hidden; }
 .calendar-content-only .calendar-main-column { min-height: 100%; }
 .calendar-content-only .calendar-task-forms { min-height: 100%; }
 @media (max-width: 1080px) { .calendar-content-only .calendar-content-grid { grid-template-columns: minmax(0, 1fr) 285px; }.calendar-content-only .calendar-main-column { grid-column: 1; }.calendar-content-only .calendar-task-forms { grid-column: 2; display: block; border-top: 0; border-left: 1px solid var(--cal-line); } }
