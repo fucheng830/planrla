@@ -23,7 +23,8 @@
     "codex": "Codex",
     "gemini": "Gemini",
     "opencode": "OpenCode",
-    "kimi": "Kimi Code"
+    "kimi": "Kimi Code",
+    "zcode": "ZCode"
   },
   "tools": {
     "settings": "工具设置",

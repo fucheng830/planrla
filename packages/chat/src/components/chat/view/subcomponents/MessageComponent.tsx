@@ -198,7 +198,7 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
       ) : (
         /* Claude/Error/Tool messages on the left */
         <div className="w-full">
-          {/* Codex 消息头:折叠箭头 + 名字行 + 模型徽章(对齐 Reasoning 头的 16px 图标规范) */}
+          {/* 助手消息头:折叠箭头 + provider 名 + 协议徽章(名字跟会话真实 provider,不再写死 Codex) */}
           {!isGrouped && (
             <div className="mb-1.5 flex min-h-6 items-center gap-2">
               {message.type === 'error' ? (
@@ -209,7 +209,9 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
                 <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
               )}
               <span className="text-[12.5px] font-semibold text-foreground">
-                {message.type === 'error' ? t('messageTypes.error') : 'Codex'}
+                {message.type === 'error'
+                  ? t('messageTypes.error')
+                  : t(`messageTypes.${provider}`, { defaultValue: provider })}
               </span>
               {message.type !== 'error' && (
                 <span className="rounded-md border border-border/50 bg-muted/50 px-1.5 py-px font-mono text-[10.5px] leading-4 text-muted-foreground">
