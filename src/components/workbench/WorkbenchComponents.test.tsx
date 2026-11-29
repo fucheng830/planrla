@@ -5,7 +5,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Bot, FolderKanban } from 'lucide-react';
 
-import { getSidebarRailItems, isWorkbenchTab } from '../sidebar/view/subcomponents/sidebarRailItems';
+import { getSidebarRailItems } from '../sidebar/view/subcomponents/sidebarRailItems';
+import { isWorkbenchTab } from '../sidebar/view/subcomponents/sidebarRailLayout';
 
 import { SchedulePage } from './pages/SchedulePage';
 import { WORKFLOW_AGENT_ROWS, WORKFLOW_STAGES } from './pages/workflowModel';

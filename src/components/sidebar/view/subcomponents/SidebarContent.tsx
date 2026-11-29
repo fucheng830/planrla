@@ -22,7 +22,8 @@ import { getAllSessions, getSessionDate, getSessionName } from '../../utils/util
 import FileTree from '../../../file-tree/view/FileTree';
 import { WorkbenchRail } from '../../../workbench';
 
-import { getSidebarRailFooterItems, getSidebarRailItems, isWorkbenchTab } from './sidebarRailItems';
+import { getSidebarRailFooterItems, getSidebarRailItems } from './sidebarRailItems';
+import { getSidebarRailBorderClass, isWorkbenchTab } from './sidebarRailLayout';
 import SidebarFooter from './SidebarFooter';
 import SidebarHeader from './SidebarHeader';
 import SidebarProjectList, { type SidebarProjectListProps } from './SidebarProjectList';
@@ -555,7 +556,7 @@ export default function SidebarContent({
       )}
       <div className="flex min-h-0 flex-1">
         <WorkbenchRail
-          className="hidden shrink-0 border-r border-workbench-border md:flex"
+          className={`hidden shrink-0 ${getSidebarRailBorderClass(activeTab)} md:flex`}
           items={railItems}
           footerItems={railFooterItems}
           activeId={activeRailId}
