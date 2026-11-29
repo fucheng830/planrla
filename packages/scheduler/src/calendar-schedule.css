@@ -63,7 +63,7 @@
 @media (max-width: 760px) { .calendar-schedule-page { min-width: 760px; }.calendar-app-grid { grid-template-columns: 130px minmax(0, 1fr); }.calendar-main-column { grid-template-columns: minmax(0, 1fr); }.calendar-agenda { display: none; }.calendar-task-forms { grid-template-columns: 1fr; }.calendar-page-title > span:last-child, .calendar-header-action { display: none; } }
 
 /* Main-app content variant: keep only the calendar, agenda, and task forms. */
-.calendar-content-only { height: 100%; min-height: 0; overflow: auto; padding: 12px 16px; background: var(--cal-canvas); }
+.calendar-content-only { height: 100%; min-height: 0; overflow: auto; padding: 12px 16px; background: #fff; }
 .calendar-content-only .calendar-content-shell { min-height: 100%; max-width: 1440px; margin: 0 auto; background: var(--cal-panel); }
 .calendar-content-only .calendar-content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 100%; border: 1px solid var(--cal-line-strong); border-radius: 10px; overflow: hidden; }
 .calendar-content-only .calendar-main-column { min-height: 100%; }

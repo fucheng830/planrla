@@ -12,8 +12,8 @@
  */
 
 :root {
-    /* ZCode zai-light: #f8f8f8 画布,白面板,黑主色 */
-    --ds-canvas: 0 0% 97.3%;
+    /* 画布与面板同白:分隔靠边线与卡片阴影 */
+    --ds-canvas: 0 0% 100%;
     --ds-surface: 0 0% 100%;
     --ds-surface-muted: 0 0% 94%;
     --ds-surface-raised: 0 0% 100%;
