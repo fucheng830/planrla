@@ -23,15 +23,15 @@
 
 @layer base {
   :root {
-    /* ZCode zai-light 基调: #f8f8f8 画布 / 白卡片 / 黑主按钮,中性灰分层 */
+    /* 中性灰分层画布,主色沿用品牌蓝(REQ-056) */
     --background: 0 0% 97.3%;
     --foreground: 0 0% 15%;
     --card: 0 0% 100%;
     --card-foreground: 0 0% 15%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 15%;
-    --primary: 0 0% 0%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 217 91% 55%;
+    --primary-foreground: 210 40% 98%;
     --secondary: 0 0% 91%;
     --secondary-foreground: 0 0% 15%;
     --muted: 0 0% 94%;
@@ -42,7 +42,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 0 0% 87%;
     --input: 0 0% 87%;
-    --ring: 0 0% 15%;
+    --ring: 217 91% 55%;
     --radius: 0.5rem;
 
     /* ZCode 轨迹色标: 工具卡/消息按类型用色点区分,浅色态 */
@@ -95,15 +95,15 @@
   }
 
   .dark {
-    /* ZCode zai-dark 基调: #161616 画布 / #202020 面板 / #2b2b2b 卡片,白主按钮 */
+    /* 深色画布,主色沿用品牌蓝提亮一档(REQ-056) */
     --background: 0 0% 8.6%;
     --foreground: 0 0% 94%;
     --card: 0 0% 17%;
     --card-foreground: 0 0% 94%;
     --popover: 0 0% 17%;
     --popover-foreground: 0 0% 94%;
-    --primary: 0 0% 100%;
-    --primary-foreground: 0 0% 0%;
+    --primary: 217 91% 65%;
+    --primary-foreground: 222.2 47.4% 11.2%;
     --secondary: 0 0% 24%;
     --secondary-foreground: 0 0% 94%;
     --muted: 0 0% 15%;
@@ -114,7 +114,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 0 0% 25%;
     --input: 0 0% 25%;
-    --ring: 0 0% 94%;
+    --ring: 217 91% 65%;
 
     /* ZCode 轨迹色标 — 深色态(提亮一档保对比) */
     --traj-tool: 28 92% 58%;

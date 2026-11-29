@@ -37,9 +37,9 @@ export const MCP_GLOBAL_SUPPORTED_TRANSPORTS: McpTransport[] = ['stdio', 'http']
 export const MCP_PROVIDER_BUTTON_CLASSES: Record<McpProvider, string> = {
   claude: 'bg-purple-600 text-white hover:bg-purple-700',
   cursor: 'bg-purple-600 text-white hover:bg-purple-700',
-  codex: 'bg-gray-800 text-white hover:bg-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600',
+  codex: 'bg-primary text-primary-foreground hover:bg-primary/90',
   gemini: 'bg-blue-600 text-white hover:bg-blue-700',
-  opencode: 'bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-700 dark:hover:bg-zinc-600',
+  opencode: 'bg-primary text-primary-foreground hover:bg-primary/90',
   kimi: 'bg-indigo-600 text-white hover:bg-indigo-700',
   zcode: 'bg-emerald-600 text-white hover:bg-emerald-700',
 };

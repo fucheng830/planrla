@@ -52,7 +52,7 @@ export default function AgentConnectionCard({
         {!status.authenticated && !status.loading && (
           <button
             onClick={onLogin}
-            className={`${loginButtonClassName} rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors`}
+            className={`${loginButtonClassName} rounded-lg px-4 py-2 text-sm font-medium transition-colors`}
           >
             {t('onboarding.agents.login')}
           </button>
