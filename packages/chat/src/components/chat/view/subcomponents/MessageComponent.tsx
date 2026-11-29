@@ -198,7 +198,7 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
       ) : (
         /* Claude/Error/Tool messages on the left */
         <div className="w-full">
-          {/* 助手消息头:provider logo + 名字 + 协议徽章(名字跟会话真实 provider,不再写死 Codex) */}
+          {/* 助手消息头:provider logo + 名字(名字跟会话真实 provider,不再写死 Codex) */}
           {!isGrouped && (
             <div className="mb-1.5 flex min-h-6 items-center gap-2">
               {message.type === 'error' ? (
@@ -213,11 +213,6 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
                   ? t('messageTypes.error')
                   : t(`messageTypes.${provider}`, { defaultValue: provider })}
               </span>
-              {message.type !== 'error' && (
-                <span className="rounded-md border border-border/50 bg-muted/50 px-1.5 py-px font-mono text-[10.5px] leading-4 text-muted-foreground">
-                  {provider}
-                </span>
-              )}
             </div>
           )}
 
