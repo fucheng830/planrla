@@ -96,7 +96,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents', initi
         {/* Header */}
         <div className="ds-panel-header flex-shrink-0 px-4 md:px-5">
           <h2 className="text-base font-semibold text-foreground">{t('title')}</h2>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             {saveStatus === 'success' && (
               <span className="animate-in fade-in text-xs text-muted-foreground">{t('saveStatus.success')}</span>
             )}

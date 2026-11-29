@@ -62,7 +62,7 @@
 | REQ-036 | kanban worktree HEAD 与 task.worktreeBranch 不一致 | P3 | fix | ready(降级) | self |
 | REQ-054 | LoopX Wish Console 接入 Planrla 后端 | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-09-18-req054-loopx-wish-planrla-integration-design.md) · [plan](../superpowers/plans/2026-09-18-req054-loopx-wish-implementation.md) · targeted 11/11 + UI 7/7; global baseline 4 fails |
 | REQ-056 | UI 主色统一:恢复品牌蓝主色,深灰/黑按钮归并到 primary | P1 | fix | accepted | self | [spec](../superpowers/specs/2026-11-29-req056-ui-primary-color-design.md) · [plan](../superpowers/plans/2026-11-29-req056-ui-primary-color.md) · 2026-11-29 已合并 main |
-| REQ-057 | 聊天输入框快捷键提示移入占位，并将命令入口图标改为斜杠 | P1 | fix | accepted | self | 2026-11-29 直接改 main（UI 免 worktree） |
+| REQ-057 | 工作台 UI 视觉一致性（快捷键提示、rail 边界等） | P1 | fix | review | self | 2026-11-29 直接 main；CDP 确认 rail 单线，按 Archie 反馈移除重复 provider chip，待验收 |
 
 ### REQ-054 四要素
 - **背景**:LoopX Wish Console 当前是独立的 React/Vite 视觉原型,使用本地 mock 数据;Planrla 已具备 Express REST、WebSocket、Agent、任务编排和插件 server 能力,需要让愿望控制面进入真实执行链路。
@@ -79,10 +79,11 @@
 - **来源**:self(Archie 2026-11-29 UI 走查)。
 
 ### REQ-057 四要素
+- **CDP 根因（2026-11-29）**:四个工作台页 `nav` 的 `border-right` 为 1px（x=63），同时 `AppContent` 外层侧栏也有 1px `border-right`（x=64），形成相邻双线；MessageHub shell 从 x=65 开始且左 padding 为 0，卡片边线继续贴叠；rail、shell、`.ds-panel` 的计算阴影均为 `none`。
 - **背景**:`ChatComposer.tsx` 底部 footer 是 `justify-between` 且无 gap;提示文字 `hidden lg:block` 没有 `min-w-0`/`leading` 约束,在 1100px 下换成两行、左缘紧贴工具组;斜杠命令角标 `absolute -right-1 -top-1` 越出按钮 4px,压住「回车发送」。
 - **目标**:提示文字不再占用 footer;完整文案进输入框占位,不丢快捷键信息;footer 只保留工具与发送按钮。
-- **范围**:`ChatComposer.tsx`:移除 footer 内的提示 div;新增 `hintText` 并拼到 textarea 的 `placeholder` 第二行(`${placeholder}\n${hintText}`);命令入口由对话气泡图标改为 lucide `SlashIcon`；footer/右侧容器/发送按钮恢复原类名。`MessageComponent.tsx`:助手 turn 头显示真实 provider 名与 `SessionProviderLogo`；`MainContentHeader.tsx`:工作台视图不重复显示顶栏；新会话时顶栏无上内边距并提高到 56px,让标题组垂直居中；`MainContentTitle.tsx`:新会话标题与项目副标题间距 8px；`SidebarContent.tsx`:折叠 rail 宽度从 48px 对齐 `WorkbenchRail` 的 64px,修复消息盒子左边界压到菜单按钮；`message-hub.css`:嵌入式收件箱补左边线；`AgentSelectorSection.tsx`:Provider tabs 紧凑且窄宽度换行防 ZCode 被裁；已连接状态统一用绿色圆点,与当前选中 pill 区分；`calendar-schedule.css`:日程布局居中限宽；插件安装按钮归并 `bg-primary`。
-- **验收草稿**:输入框占位显示两行(主提示 + 快捷键)、footer 无提示文字、无重叠;命令入口显示 `/` 图标且保留 tooltip/角标点击行为;助手头显示各 provider 自己的 logo+名称;工作台页面无空顶栏、日程居中限宽、收件箱与左侧菜单树有可见间距且两侧边界清晰、Agent provider tabs 中 ZCode 完整可见;新会话标题组 header 高 56px,组垂直中心与 header 中心一致,标题与副标题间距 8px;tsc/build 通过。
+- **范围**:`ChatComposer.tsx`:移除 footer 内的提示 div;新增 `hintText` 并拼到 textarea 的 `placeholder` 第二行(`${placeholder}\n${hintText}`);命令入口由对话气泡图标改为 lucide `SlashIcon`；footer/右侧容器/发送按钮恢复原类名。`MessageComponent.tsx`:助手 turn 头显示真实 provider 名与 `SessionProviderLogo`,不重复显示 provider code chip；`MainContentHeader.tsx`:工作台视图不重复显示顶栏；新会话时顶栏无上内边距并提高到 56px,让标题组垂直居中；`MainContentTitle.tsx`:新会话标题与项目副标题间距 8px；`SidebarContent.tsx`:折叠 rail 宽度从 48px 对齐 `WorkbenchRail` 的 64px,修复消息盒子左边界压到菜单按钮；工作台页去掉 rail 内侧 border-r,由 AppContent 外框提供唯一分隔线（会话页保留内侧边线）；`message-hub.css`:嵌入页左侧留 12px 间距,避免卡片边线贴叠 rail；`AgentSelectorSection.tsx`:Provider tabs 紧凑且窄宽度换行防 ZCode 被裁；已连接状态统一用绿色圆点,与当前选中 pill 区分；`calendar-schedule.css`:日程布局居中限宽；插件安装按钮归并 `bg-primary`。`turnEditSummary.ts`（新增）+ `ChatMessagesPane.tsx`：turn 文件编辑卡「+0 -0」修复——历史消息 `toolInput` 是 JSON 字符串，原内联统计只认对象导致增删行数恒为 0；改为统一解析，且 `count` 由工具调用次数改为去重文件数。`Settings.tsx`：设置弹窗关闭按钮组加 `ml-auto`,贴到标题栏最右(原先紧贴标题)。
+- **验收草稿**:输入框占位显示两行(主提示 + 快捷键)、footer 无提示文字、无重叠;命令入口显示 `/` 图标且保留 tooltip/角标点击行为;助手头仅显示各 provider 自己的 logo+名称,不重复显示 provider code chip;工作台页面无空顶栏、日程居中限宽、收件箱与左侧菜单树有可见间距且两侧边界清晰、Agent provider tabs 中 ZCode 完整可见;新会话标题组 header 高 56px,组垂直中心与 header 中心一致,标题与副标题间距 8px;CDP 同尺寸验证四个 workbench tab 的 rail 右边界恰为单条 1px（sessions 保留内侧 rail 线与侧栏外边线）；rail、wrapper、card 无阴影；MessageHub shell 与 rail 保持至少 12px 间距；打开含文件编辑的历史会话，turn 编辑卡显示非零增删行数且文件数与去重后的列表一致；设置弹窗关闭按钮位于标题栏最右；tsc/build 通过。
 - **来源**:self(Archie 2026-11-29 UI 走查)。
 
 ### REQ-037 四要素
