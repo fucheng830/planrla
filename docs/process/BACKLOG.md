@@ -61,6 +61,7 @@
 | REQ-034 | kanban aux flags 不实时更新(agent 进度 UI 不可见) | P1 | fix | ready | self |
 | REQ-036 | kanban worktree HEAD 与 task.worktreeBranch 不一致 | P3 | fix | ready(降级) | self |
 | REQ-054 | LoopX Wish Console 接入 Planrla 后端 | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-09-18-req054-loopx-wish-planrla-integration-design.md) · [plan](../superpowers/plans/2026-09-18-req054-loopx-wish-implementation.md) · targeted 11/11 + UI 7/7; global baseline 4 fails |
+| REQ-056 | UI 主色统一:恢复品牌蓝主色,深灰/黑按钮归并到 primary | P1 | fix | accepted | self | [spec](../superpowers/specs/2026-11-29-req056-ui-primary-color-design.md) · [plan](../superpowers/plans/2026-11-29-req056-ui-primary-color.md) · 2026-11-29 已合并 main |
 
 ### REQ-054 四要素
 - **背景**:LoopX Wish Console 当前是独立的 React/Vite 视觉原型,使用本地 mock 数据;Planrla 已具备 Express REST、WebSocket、Agent、任务编排和插件 server 能力,需要让愿望控制面进入真实执行链路。
@@ -68,6 +69,13 @@
 - **范围**:①LoopX React 入口可作为 Planrla plugin tab 分发;②Planrla host module 暴露受保护的 `/api/loopx/wishes`、run、events 和 pause/resume API;③复用 Planrla 认证、任务/Agent 和 WebSocket 能力;④LoopX UI 将 mock adapter 替换为可配置 Planrla adapter,离线时保留 demo fallback;⑤OpenViking、决策辅助和真实回滚策略只留接口,不在首阶段完成。
 - **验收标准草稿**:①插件可被 Planrla 扫描并启用;②UI 可从 Planrla 读取/创建愿望;③启动执行后能看到 Planrla 任务状态和实时事件;④暂停/恢复状态可往返;⑤未配置 Planrla 时现有 demo 仍可运行;⑥LoopX 与 Planrla 各自 typecheck/build 通过,且不修改用户当前未提交的无关改动。
 - **来源**: user:archie(已批准按插件方向执行)。
+
+### REQ-056 四要素
+- **背景**:2026-11-07 提交 `763cca1a` 把 `--primary` 从品牌蓝(`217 91% 55%` / 深色 `217 91% 65%`)改成黑白(ZCode zai 基调),但 `--ds-accent`(工作台)、`--nav-*`(导航高光)、logo 仍是蓝色 → 界面同时存在黑主色与蓝主色;另 Codex/OpenCode/Kimi/ZCode 的登录按钮写死 `bg-gray-800`/`bg-zinc-900`,不随主题,深浅色下都是深色。
+- **目标**:全站单一主色 = 品牌蓝;主按钮/选中态/焦点环统一;写死的深灰按钮归并到 `bg-primary`。
+- **范围**:① `src/index.css` 浅/深两套 `--primary`/`--primary-foreground`/`--ring` 恢复蓝色;② `AccountContent.tsx`、`AgentConnectionsStep.tsx`+`AgentConnectionCard.tsx`、`mcp/constants.ts` 中 Codex/OpenCode/Kimi/ZCode 的登录按钮改 `bg-primary text-primary-foreground`;③ 其余 provider 品牌色(Cursor 紫 / Gemini 青·靛 / Kimi MCP 靛 / ZCode MCP 翠)保留;④ 不动弹窗遮罩、终端、代码块等深色表面。
+- **验收草稿**:① 浅色下所有 `bg-primary` 按钮为 `hsl(217 91% 55%)`,深色 `hsl(217 91% 65%)`;② Codex/OpenCode/Kimi/ZCode 登录按钮与 Claude 一致;③ `npm run typecheck` 通过;④ 首页/设置/引导/MCP 四处无黑色主按钮残留;⑤ 深色模式下主按钮文字对比正常。
+- **来源**:self(Archie 2026-11-29 UI 走查)。
 
 ### REQ-037 四要素
 - **背景**:dogfood task 3/4(agent stage)prompt 后零产出零 event,静默挂死。**根因(经 task 5 确认)= GLM 代理**:planrla server 继承环境 `ANTHROPIC_BASE_URL=http://127.0.0.1:15721`(GLM 代理)+ `DEFAULT_*_MODEL_NAME=glm-5.x`,`claude-sdk.js:160` 把 `...process.env` 全传给 SDK → spawn 的 claude CLI 走 GLM → **GLM 对工具密集的 agent 任务(tsc+test+MCP task_next)塌方挂死**(参见 memory [[planrla-glm-proxy-tool-failure-rootcause]])。task 1/2(简单镜像)勉强能跑;task 3/4(4 阶段+tsc+MCP)塌。**task 5 重启 server 清 GLM env 后,4 阶段流水线完整跑通(success)**,100% 确认根因。`claude-sdk.js:692` for-await 无超时只是放大症状。
