@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, GitBranch } from 'lucide-react';
+import { GitBranch } from 'lucide-react';
 
 import SessionProviderLogo from '../../../llm-logo-provider/SessionProviderLogo';
 import type {
@@ -198,7 +198,7 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
       ) : (
         /* Claude/Error/Tool messages on the left */
         <div className="w-full">
-          {/* 助手消息头:折叠箭头 + provider 名 + 协议徽章(名字跟会话真实 provider,不再写死 Codex) */}
+          {/* 助手消息头:provider logo + 名字 + 协议徽章(名字跟会话真实 provider,不再写死 Codex) */}
           {!isGrouped && (
             <div className="mb-1.5 flex min-h-6 items-center gap-2">
               {message.type === 'error' ? (
@@ -206,7 +206,7 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
                   !
                 </div>
               ) : (
-                <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+                <SessionProviderLogo provider={provider} className="h-4 w-4 flex-shrink-0" />
               )}
               <span className="text-[12.5px] font-semibold text-foreground">
                 {message.type === 'error'
