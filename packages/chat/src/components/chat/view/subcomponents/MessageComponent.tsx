@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GitBranch } from 'lucide-react';
+import { ChevronRight, GitBranch } from 'lucide-react';
 
 import SessionProviderLogo from '../../../llm-logo-provider/SessionProviderLogo';
 import type {
@@ -198,27 +198,21 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
       ) : (
         /* Claude/Error/Tool messages on the left */
         <div className="w-full">
-          {/* Codex 消息头:❯ 方角标 + 名字行 + 模型徽章(截图同款) */}
+          {/* Codex 消息头:折叠箭头 + 名字行 + 模型徽章(对齐 Reasoning 头的 16px 图标规范) */}
           {!isGrouped && (
-            <div className="mb-1.5 flex items-center gap-2">
+            <div className="mb-1.5 flex min-h-6 items-center gap-2">
               {message.type === 'error' ? (
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[hsl(var(--ds-danger))] text-sm text-white">
+                <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-[hsl(var(--ds-danger))] text-xs text-white">
                   !
                 </div>
-              ) : message.type === 'tool' ? (
-                <div className="flex size-7 flex-shrink-0 items-center justify-center rounded-lg border border-border/60 bg-card font-mono text-xs text-workbench-subtle">
-                  {'❯'}
-                </div>
               ) : (
-                <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg border border-border/60 bg-card font-mono text-xs text-workbench-subtle">
-                  {'❯'}
-                </div>
+                <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
               )}
               <span className="text-[12.5px] font-semibold text-foreground">
                 {message.type === 'error' ? t('messageTypes.error') : 'Codex'}
               </span>
               {message.type !== 'error' && (
-                <span className="rounded-md border border-border/50 bg-muted/50 px-1.5 py-px font-mono text-[10.5px] text-muted-foreground">
+                <span className="rounded-md border border-border/50 bg-muted/50 px-1.5 py-px font-mono text-[10.5px] leading-4 text-muted-foreground">
                   {provider}
                 </span>
               )}
