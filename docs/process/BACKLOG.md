@@ -81,8 +81,8 @@
 ### REQ-057 四要素
 - **背景**:`ChatComposer.tsx` 底部 footer 是 `justify-between` 且无 gap;提示文字 `hidden lg:block` 没有 `min-w-0`/`leading` 约束,在 1100px 下换成两行、左缘紧贴工具组;斜杠命令角标 `absolute -right-1 -top-1` 越出按钮 4px,压住「回车发送」。
 - **目标**:提示文字不再占用 footer;完整文案进输入框占位,不丢快捷键信息;footer 只保留工具与发送按钮。
-- **范围**:`ChatComposer.tsx`:移除 footer 内的提示 div;新增 `hintText` 并拼到 textarea 的 `placeholder` 第二行(`${placeholder}\n${hintText}`);命令入口由对话气泡图标改为 lucide `SlashIcon`；footer/右侧容器/发送按钮恢复原类名。`MessageComponent.tsx`:助手 turn 头显示真实 provider 名与 `SessionProviderLogo`；`MainContentHeader.tsx`:工作台视图不重复显示顶栏；`message-hub.css`:收件箱面板补左边线；`calendar-schedule.css`:日程布局居中限宽；插件安装按钮归并 `bg-primary`；新会话标题与项目副标题间加 4px 间距。
-- **验收草稿**:输入框占位显示两行(主提示 + 快捷键)、footer 无提示文字、无重叠;命令入口显示 `/` 图标且保留 tooltip/角标点击行为;助手头显示各 provider 自己的 logo+名称;工作台页面无空顶栏、日程居中限宽、收件箱左右边界可见、新会话标题与副标题有呼吸空间;tsc/build 通过。
+- **范围**:`ChatComposer.tsx`:移除 footer 内的提示 div;新增 `hintText` 并拼到 textarea 的 `placeholder` 第二行(`${placeholder}\n${hintText}`);命令入口由对话气泡图标改为 lucide `SlashIcon`；footer/右侧容器/发送按钮恢复原类名。`MessageComponent.tsx`:助手 turn 头显示真实 provider 名与 `SessionProviderLogo`；`MainContentHeader.tsx`:工作台视图不重复显示顶栏；新会话时顶栏无上内边距并提高到 56px,让标题组垂直居中；`MainContentTitle.tsx`:新会话标题与项目副标题间距 8px；`message-hub.css`:收件箱面板补左边线；`calendar-schedule.css`:日程布局居中限宽；插件安装按钮归并 `bg-primary`。
+- **验收草稿**:输入框占位显示两行(主提示 + 快捷键)、footer 无提示文字、无重叠;命令入口显示 `/` 图标且保留 tooltip/角标点击行为;助手头显示各 provider 自己的 logo+名称;工作台页面无空顶栏、日程居中限宽、收件箱左右边界可见;新会话标题组 header 高 56px,组垂直中心与 header 中心一致,标题与副标题间距 8px;tsc/build 通过。
 - **来源**:self(Archie 2026-11-29 UI 走查)。
 
 ### REQ-037 四要素

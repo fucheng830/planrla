@@ -27,7 +27,7 @@ export default function MainContentHeader({
 
   return (
     <WorkbenchHeader
-      className="pwa-header-safe"
+      className={`pwa-header-safe ${activeTab === 'chat' && !selectedSession ? 'min-h-14 pt-0' : ''}`}
       leading={
         <div className="flex min-w-0 items-center gap-2">
           {isMobile && <MobileMenuButton onMenuClick={onMenuClick} />}
