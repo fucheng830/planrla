@@ -22,6 +22,9 @@ export default function MainContentHeader({
   isMobile,
   onMenuClick,
 }: MainContentHeaderProps) {
+  // 工作台页面(总览/收件箱/研发流程/日程)的页内已有完整标题与操作,顶栏整体隐藏
+  if (isWorkbenchPageTab(activeTab)) return null;
+
   return (
     <WorkbenchHeader
       className="pwa-header-safe"
