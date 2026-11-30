@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { Project } from '../../../types/app';
 import type { CodeEditorDiffInfo, CodeEditorFile } from '../types/types';
+import { getEditorFileKey } from '../utils/editorFileKey';
 
 type UseEditorSidebarOptions = {
   selectedProject: Project | null;
@@ -15,11 +16,13 @@ export const useEditorSidebar = ({
   initialWidth = 600,
 }: UseEditorSidebarOptions) => {
   // Multi-file editor state: every opened file lives in `openFiles`, and
-  // `activeFilePath` points at the tab currently shown in the editor. Opening
+  // `activeFileKey` (projectId + path) points at the tab currently shown in
+  // the editor. Files are identified by project context as well as path, so
+  // the same path opened from different projects keeps its own tab. Opening
   // a file that is already open just activates its tab instead of replacing
   // the visible file, so users can keep several files side by side.
   const [openFiles, setOpenFiles] = useState<CodeEditorFile[]>([]);
-  const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
+  const [activeFileKey, setActiveFileKey] = useState<string | null>(null);
   const [editorWidth, setEditorWidth] = useState(initialWidth);
   const [editorExpanded, setEditorExpanded] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
@@ -28,63 +31,54 @@ export const useEditorSidebar = ({
 
   // The active file is derived for downstream consumers that still expect a
   // single CodeEditorFile (e.g. EditorSidebar's CodeEditor).
-  const editingFile = openFiles.find((f) => f.path === activeFilePath) ?? null;
+  const editingFile = openFiles.find((f) => getEditorFileKey(f) === activeFileKey) ?? null;
 
   const handleFileOpen = useCallback(
-    (filePath: string, diffInfo: CodeEditorDiffInfo | null = null) => {
-      const normalizedPath = filePath.replace(/\\/g, '/');
-      const fileName = normalizedPath.split('/').pop() || filePath;
+    (filePath: string, diffInfo: CodeEditorDiffInfo | null = null, projectId = selectedProject?.projectId) => {
+      const nextFile: CodeEditorFile = {
+        name: filePath.replace(/\\/g, '/').split('/').pop() || filePath,
+        path: filePath,
+        projectId,
+        diffInfo,
+      };
+      const nextKey = getEditorFileKey(nextFile);
 
       setOpenFiles((current) => {
-        const existingIndex = current.findIndex((f) => f.path === filePath);
+        const existingIndex = current.findIndex((f) => getEditorFileKey(f) === nextKey);
         // Already open: activate it and refresh its diffInfo (a later edit of
         // the same file should update the diff shown in that tab).
         if (existingIndex >= 0) {
           const next = current.slice();
-          next[existingIndex] = { ...next[existingIndex], diffInfo };
+          next[existingIndex] = { ...next[existingIndex], diffInfo, projectId: next[existingIndex].projectId ?? projectId };
           return next;
         }
-        return [
-          ...current,
-          {
-            name: fileName,
-            path: filePath,
-            projectId: selectedProject?.projectId,
-            diffInfo,
-          },
-        ];
+        return [...current, nextFile];
       });
-      setActiveFilePath(filePath);
+      setActiveFileKey(nextKey);
     },
     [selectedProject?.projectId],
   );
 
-  const handleSwitchFile = useCallback((filePath: string) => {
-    setActiveFilePath(filePath);
+  const handleSwitchFile = useCallback((fileKey: string) => {
+    setActiveFileKey(fileKey);
   }, []);
 
-  const handleCloseFile = useCallback((filePath: string) => {
-    setOpenFiles((current) => {
-      const index = current.findIndex((f) => f.path === filePath);
-      if (index < 0) return current;
-      const next = current.slice();
-      next.splice(index, 1);
-      return next;
-    });
-    setActiveFilePath((current) => {
-      if (current !== filePath) return current;
+  const handleCloseFile = useCallback((fileKey: string) => {
+    setOpenFiles((current) => current.filter((f) => getEditorFileKey(f) !== fileKey));
+    setActiveFileKey((current) => {
+      if (current !== fileKey) return current;
       // Activate the neighbour when closing the active tab.
-      const remaining = openFiles.filter((f) => f.path !== filePath);
-      if (remaining.length === 0) return null;
-      const closedIndex = openFiles.findIndex((f) => f.path === filePath);
-      const neighbourIndex = Math.min(closedIndex, remaining.length - 1);
-      return remaining[Math.max(0, neighbourIndex)]?.path ?? null;
+      const remainingKeys = openFiles.map((f) => getEditorFileKey(f)).filter((key) => key !== fileKey);
+      if (remainingKeys.length === 0) return null;
+      const closedIndex = openFiles.findIndex((f) => getEditorFileKey(f) === fileKey);
+      const neighbourIndex = Math.min(closedIndex, remainingKeys.length - 1);
+      return remainingKeys[Math.max(0, neighbourIndex)] ?? null;
     });
   }, [openFiles]);
 
   const handleCloseEditor = useCallback(() => {
     setOpenFiles([]);
-    setActiveFilePath(null);
+    setActiveFileKey(null);
     setEditorExpanded(false);
   }, []);
 
@@ -120,9 +114,8 @@ export const useEditorSidebar = ({
       }
 
       const containerRect = mainContainer.getBoundingClientRect();
-      // Calculate new editor width: distance from mouse to right edge of main container
+      // Calculate new editor width: distance from mouse to right edge of main container.
       const newWidth = containerRect.right - event.clientX;
-
       const minWidth = 300;
       const maxWidth = containerRect.width * 0.8;
 
@@ -131,9 +124,7 @@ export const useEditorSidebar = ({
       }
     };
 
-    const handleMouseUp = () => {
-      setIsResizing(false);
-    };
+    const handleMouseUp = () => setIsResizing(false);
 
     if (isResizing) {
       document.addEventListener('mousemove', handleMouseMove);
@@ -153,7 +144,7 @@ export const useEditorSidebar = ({
   return {
     editingFile,
     openFiles,
-    activeFilePath,
+    activeFileKey,
     editorWidth,
     editorExpanded,
     hasManualWidth,
@@ -165,4 +156,4 @@ export const useEditorSidebar = ({
     handleToggleEditorExpand,
     handleResizeStart,
   };
-};
+}

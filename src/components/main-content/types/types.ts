@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { AppTab, Project, ProjectSession } from '../../../types/app';
-import type { ExtensionTabId } from '../../extension-panel/hooks/useExtensionPanel';
+import type { ExtensionTabId, ExtensionPanelController } from '../../extension-panel/hooks/useExtensionPanel';
 import type {
   MarkSessionCompleted,
   MarkSessionIdle,
@@ -42,6 +42,9 @@ export type MainContentProps = {
   onForkAtMessage?: (sessionId: string, upToTimestamp: string | number) => void;
   /** Toggle the bottom terminal panel (shell tab is now a panel toggle). */
   onToggleTerminalPanel?: () => void;
+  /** REQ-058 — extension panel controller owned by AppContent (shared with
+   *  the sidebar so project rows can open per-project file trees). */
+  extensionPanel: ExtensionPanelController;
 };
 
 export type MainContentHeaderProps = {

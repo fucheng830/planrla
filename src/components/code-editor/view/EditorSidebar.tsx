@@ -6,11 +6,12 @@ import CodeEditor from './CodeEditor';
 import EditorTabs from './subcomponents/EditorTabs';
 import VideoPreviewPanel from './VideoPreviewPanel';
 import { isVideoFile } from '../utils/binaryFile';
+import { getEditorFileKey } from '../utils/editorFileKey';
 
 type EditorSidebarProps = {
   editingFile: CodeEditorFile | null;
   openFiles: CodeEditorFile[];
-  activeFilePath: string | null;
+  activeFileKey: string | null;
   isMobile: boolean;
   editorExpanded: boolean;
   editorWidth: number;
@@ -18,8 +19,8 @@ type EditorSidebarProps = {
   resizeHandleRef: MutableRefObject<HTMLDivElement | null>;
   onResizeStart: (event: MouseEvent<HTMLDivElement>) => void;
   onCloseEditor: () => void;
-  onCloseFile: (filePath: string) => void;
-  onSwitchFile: (filePath: string) => void;
+  onCloseFile: (fileKey: string) => void;
+  onSwitchFile: (fileKey: string) => void;
   onToggleEditorExpand: () => void;
   projectPath?: string;
   fillSpace?: boolean;
@@ -33,7 +34,7 @@ const MIN_EDITOR_WIDTH = 280;
 export default function EditorSidebar({
   editingFile,
   openFiles,
-  activeFilePath,
+  activeFileKey,
   isMobile,
   editorExpanded,
   editorWidth,
@@ -100,7 +101,7 @@ export default function EditorSidebar({
   const tabsBar = (
     <EditorTabs
       openFiles={openFiles}
-      activeFilePath={activeFilePath}
+      activeFileKey={activeFileKey}
       onSwitch={onSwitchFile}
       onClose={onCloseFile}
     />

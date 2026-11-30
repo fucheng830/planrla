@@ -1,32 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarClock, FileText, GitBranch, Globe, KanbanSquare, MonitorPlay, Plus, X } from 'lucide-react';
+import { CalendarClock, FileText, Folder, GitBranch, Globe, KanbanSquare, MonitorPlay, Plus, X } from 'lucide-react';
 
 import GitPanel from '../../git-panel/view/GitPanel';
 import { KanbanPanel } from '@planrla/kanban';
 import { CronPromptsPanel } from '@planrla/scheduler';
 import { BrowserUsePanel } from '@planrla/browser-use';
+import FileTree from '../../file-tree/view/FileTree';
 import type { Project } from '../../../types/app';
 import type { SettingsMainTab } from '../../settings/types/types';
-import type { ExtensionTabId } from '../hooks/useExtensionPanel';
+import type { ExtensionTabId, StaticExtensionTabId } from '../hooks/useExtensionPanel';
+import { isProjectFileTab } from '../hooks/extensionPanelState';
 
 import EmbeddedBrowser from './subcomponents/EmbeddedBrowser';
 
 type ExtensionPanelProps = {
   selectedProject: Project;
-  onFileOpen?: (filePath: string) => void;
+  onFileOpen?: (filePath: string, projectId?: string) => void;
   onShowSettings?: (tab?: SettingsMainTab) => void;
-  /** Controlled tab state — owned by useExtensionPanel in MainContent so the
-   *  header toolbar can open/activate/toggle tabs too. */
+  /** Controlled tab state — owned by useExtensionPanel in AppContent so the
+   *  header toolbar and sidebar can open/activate/toggle tabs too. */
   openTabs: ExtensionTabId[];
   activeTabId: ExtensionTabId | null;
+  /** Per-project context for open `files:<projectId>` tabs. */
+  fileProjects: Record<string, Project>;
   onOpenTab: (id: ExtensionTabId) => void;
   onActivateTab: (id: ExtensionTabId) => void;
   onCloseTab: (id: ExtensionTabId) => void;
   onClose: () => void;
 };
 
-const TAB_META: Record<ExtensionTabId, { labelKey: string; icon: typeof FileText }> = {
+const TAB_META: Record<StaticExtensionTabId, { labelKey: string; icon: typeof FileText }> = {
   markdown: { labelKey: 'extensionPanel.tabs.markdown', icon: FileText },
   review: { labelKey: 'extensionPanel.tabs.review', icon: GitBranch },
   browser: { labelKey: 'extensionPanel.tabs.browser', icon: Globe },
@@ -47,6 +51,7 @@ export default function ExtensionPanel({
   onShowSettings,
   openTabs,
   activeTabId,
+  fileProjects,
   onOpenTab,
   onActivateTab,
   onCloseTab,
@@ -121,8 +126,11 @@ export default function ExtensionPanel({
       {openTabs.length > 0 && (
         <div className="flex items-stretch border-b border-workbench-border">
           {openTabs.map((tabId) => {
-            const meta = TAB_META[tabId];
+            const fileProject = isProjectFileTab(tabId) ? fileProjects[tabId] : undefined;
+            const meta = fileProject ? undefined : TAB_META[tabId as StaticExtensionTabId];
             const isActive = tabId === activeTabId;
+            const label = fileProject ? fileProject.displayName : t(meta!.labelKey);
+            const Icon = fileProject ? Folder : meta!.icon;
             return (
               <div
                 key={tabId}
@@ -131,8 +139,8 @@ export default function ExtensionPanel({
                   isActive ? 'bg-workbench-muted font-medium text-workbench-ink' : 'text-workbench-subtle hover:bg-workbench-muted'
                 }`}
               >
-                <meta.icon className="h-3 w-3" />
-                <span>{t(meta.labelKey)}</span>
+                <Icon className="h-3 w-3" />
+                <span>{label}</span>
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onCloseTab(tabId); }}
@@ -156,7 +164,7 @@ export default function ExtensionPanel({
             </button>
             {newTabMenuOpen && (
               <div className="absolute right-0 top-full z-30 mt-1 min-w-36 rounded-md border border-workbench-border bg-workbench-raised p-1 shadow-lg">
-                {(Object.keys(TAB_META) as ExtensionTabId[]).map((id) => {
+                {(Object.keys(TAB_META) as StaticExtensionTabId[]).map((id) => {
                   const meta = TAB_META[id];
                   return (
                     <button
@@ -189,7 +197,7 @@ export default function ExtensionPanel({
         {/* Empty state — clickable entry points */}
         {activeTabId === null && (
           <div className="flex h-full flex-col items-center justify-center gap-6 p-6">
-            {(Object.keys(TAB_META) as ExtensionTabId[]).map((id) => {
+            {(Object.keys(TAB_META) as StaticExtensionTabId[]).map((id) => {
               const meta = TAB_META[id];
               return (
                 <button
@@ -213,7 +221,7 @@ export default function ExtensionPanel({
           </div>
         )}
         {activeTabId === 'review' && (
-          <GitPanel selectedProject={selectedProject} isMobile={false} onFileOpen={onFileOpen} />
+          <GitPanel selectedProject={selectedProject} isMobile={false} onFileOpen={(filePath) => onFileOpen?.(filePath)} />
         )}
         {activeTabId === 'browser' && (
           <EmbeddedBrowser overlayActive={newTabMenuOpen} />
@@ -227,6 +235,22 @@ export default function ExtensionPanel({
         {activeTabId === 'browserUse' && (
           <BrowserUsePanel isVisible onShowSettings={onShowSettings ?? (() => {})} />
         )}
+
+        {/* Per-project file trees — each open tab keeps its FileTree mounted so
+            expanded dirs/search/scroll survive tab switches. */}
+        {openTabs.filter(isProjectFileTab).map((tabId) => {
+          const fileProject = fileProjects[tabId];
+          if (!fileProject) return null;
+          const isActive = tabId === activeTabId;
+          return (
+            <div key={tabId} className={`absolute inset-0 flex flex-col ${isActive ? '' : 'hidden'}`}>
+              <FileTree
+                selectedProject={fileProject}
+                onFileOpen={(filePath) => onFileOpen?.(filePath, fileProject.projectId)}
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );

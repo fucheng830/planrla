@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Folder, X } from 'lucide-react';
 import { ChatInterface } from '@planrla/chat';
 
 import FileRefContextMenu from '../../chat/view/FileRefContextMenu';
 import ExtensionPanel from '../../extension-panel/view/ExtensionPanel';
-import { useExtensionPanel } from '../../extension-panel/hooks/useExtensionPanel';
+import type { ExtensionPanelController, ExtensionTabId } from '../../extension-panel/hooks/useExtensionPanel';
+import { isProjectFileTab } from '../../extension-panel/hooks/extensionPanelState';
+import FileTree from '../../file-tree/view/FileTree';
 import GitRepositoryModal from '../../git-panel/view/modals/GitRepositoryModal';
 import PluginTabContent from '../../plugins/view/PluginTabContent';
 import type { MainContentProps } from '../types/types';
@@ -46,31 +49,37 @@ function MainContent({
   projects,
   onForkAtMessage,
   onToggleTerminalPanel,
+  extensionPanel,
 }: MainContentProps) {
   const { t } = useTranslation();
   const { preferences } = useUiPreferences();
   const { autoExpandTools, showRawParameters, showThinking, autoScrollToBottom, sendByCtrlEnter } = preferences;
 
   const [browserUseEnabled, setBrowserUseEnabled] = useState(false);
+  // REQ-058 — panel controller is owned by AppContent (shared with the sidebar).
   const {
     isOpen: isExtensionOpen,
     openTabs: extensionTabs,
     activeTabId: extensionActiveTab,
+    fileProjects: extensionFileProjects,
     openTab: openExtensionTab,
     closeTab: closeExtensionTab,
     toggleTab: toggleExtensionTab,
     togglePanel: toggleExtensionPanel,
     closePanel: closeExtensionPanel,
     setActiveTabId: setExtensionActiveTab,
-  } = useExtensionPanel();
+  } = extensionPanel;
   const [isGitModalOpen, setIsGitModalOpen] = useState(false);
+  // REQ-058 — open project file-tree tabs (shared desktop/mobile state).
+  const extensionFileTabs: ExtensionTabId[] = extensionTabs.filter(isProjectFileTab);
+  const extensionActiveFileTab = extensionActiveTab !== null && isProjectFileTab(extensionActiveTab) ? extensionActiveTab : null;
 
   const shouldShowBrowserTab = browserUseEnabled;
 
   const {
     editingFile,
     openFiles,
-    activeFilePath,
+    activeFileKey,
     editorWidth,
     editorExpanded,
     hasManualWidth,
@@ -118,7 +127,7 @@ function MainContent({
   usePaletteOpsRegister({
     openFile: (filePath: string) => {
       // Open in the right-side editor sidebar without switching tabs — the file
-      // tree now lives in the left sidebar, so the main area stays on the
+      // tree now lives in the extension panel, so the main area stays on the
       // current tab (usually chat) while the file opens alongside it.
       handleFileOpen(filePath);
     },
@@ -242,13 +251,14 @@ function MainContent({
 
         </div>
 
-        {isExtensionOpen && selectedProject && (
+        {isExtensionOpen && selectedProject && !isMobile && (
           <ExtensionPanel
             selectedProject={selectedProject}
-            onFileOpen={handleFileOpen}
+            onFileOpen={(filePath, projectId) => handleFileOpen(filePath, null, projectId)}
             onShowSettings={onShowSettings}
             openTabs={extensionTabs}
             activeTabId={extensionActiveTab}
+            fileProjects={extensionFileProjects}
             onOpenTab={openExtensionTab}
             onActivateTab={setExtensionActiveTab}
             onCloseTab={closeExtensionTab}
@@ -256,10 +266,62 @@ function MainContent({
           />
         )}
 
+        {/* REQ-058 mobile: the project file tree shows as a full-screen layer
+            (chat stays untouched behind it); closing it returns to the session. */}
+        {isMobile && isExtensionOpen && extensionFileTabs.length > 0 && (
+          <div className="fixed inset-0 z-40 flex flex-col bg-workbench-canvas">
+            <div className="flex items-center gap-2 border-b border-workbench-border px-2 py-2">
+              <button
+                type="button"
+                className="ds-focus-ring flex items-center gap-1 rounded-md p-1.5 text-sm text-workbench-ink hover:bg-workbench-muted"
+                onClick={() => {
+                  // Back: hide the mobile file layer; tabs stay open for reuse.
+                  toggleExtensionPanel();
+                }}
+              >
+                <X className="h-4 w-4" />
+                <span className="truncate max-w-40">
+                  {extensionActiveFileTab ? extensionFileProjects[extensionActiveFileTab]?.displayName : ''}
+                </span>
+              </button>
+              {extensionFileTabs.length > 1 && (
+                <div className="ml-auto flex items-center gap-1 overflow-x-auto">
+                  {extensionFileTabs.map((tabId) => (
+                    <button
+                      key={tabId}
+                      type="button"
+                      onClick={() => setExtensionActiveTab(tabId)}
+                      className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs ${tabId === extensionActiveFileTab ? 'bg-workbench-muted font-medium text-workbench-ink' : 'text-workbench-subtle'}`}
+                    >
+                      <Folder className="h-3 w-3" />
+                      <span className="max-w-24 truncate">{extensionFileProjects[tabId]?.displayName ?? tabId}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="relative min-h-0 flex-1">
+              {extensionFileTabs.map((tabId) => {
+                const fileProject = extensionFileProjects[tabId];
+                if (!fileProject) return null;
+                const isActive = tabId === extensionActiveFileTab;
+                return (
+                  <div key={tabId} className={`absolute inset-0 flex flex-col ${isActive ? '' : 'hidden'}`}>
+                    <FileTree
+                      selectedProject={fileProject}
+                      onFileOpen={(filePath) => handleFileOpen(filePath, null, fileProject.projectId)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <EditorSidebar
           editingFile={editingFile}
           openFiles={openFiles}
-          activeFilePath={activeFilePath}
+          activeFileKey={activeFileKey}
           isMobile={isMobile}
           editorExpanded={editorExpanded}
           editorWidth={editorWidth}

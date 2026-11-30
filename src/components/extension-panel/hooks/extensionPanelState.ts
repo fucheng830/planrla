@@ -1,0 +1,49 @@
+import type { Project } from '../../../types/app';
+
+export type StaticExtensionTabId = 'markdown' | 'review' | 'browser' | 'kanban' | 'cron' | 'browserUse';
+export type ProjectFileTabId = `files:${string}`;
+export type ExtensionTabId = StaticExtensionTabId | ProjectFileTabId;
+export type ExtensionPanelState = {
+  isOpen: boolean;
+  openTabs: ExtensionTabId[];
+  activeTabId: ExtensionTabId | null;
+  fileProjects: Record<string, Project>;
+};
+export type ExtensionPanelAction =
+  | { type: 'open-project'; project: Project }
+  | { type: 'open-tab' | 'toggle-tab'; id: ExtensionTabId }
+  | { type: 'close-tab' | 'activate-tab'; id: ExtensionTabId }
+  | { type: 'close-panel' | 'toggle-panel' };
+
+export const initialExtensionPanelState: ExtensionPanelState = { isOpen: false, openTabs: [], activeTabId: null, fileProjects: {} };
+export const isProjectFileTab = (id: ExtensionTabId): id is ProjectFileTabId => id.startsWith('files:');
+
+function openTab(state: ExtensionPanelState, id: ExtensionTabId): ExtensionPanelState {
+  return { ...state, isOpen: true, activeTabId: id, openTabs: state.openTabs.includes(id) ? state.openTabs : [...state.openTabs, id] };
+}
+
+function closeTab(state: ExtensionPanelState, id: ExtensionTabId): ExtensionPanelState {
+  const openTabs = state.openTabs.filter((tab) => tab !== id);
+  const fileProjects = { ...state.fileProjects };
+  if (isProjectFileTab(id)) delete fileProjects[id];
+  return { ...state, openTabs, fileProjects, activeTabId: state.activeTabId === id ? openTabs[openTabs.length - 1] ?? null : state.activeTabId };
+}
+
+export function extensionPanelReducer(state: ExtensionPanelState, action: ExtensionPanelAction): ExtensionPanelState {
+  switch (action.type) {
+    case 'open-project': {
+      const id: ProjectFileTabId = `files:${action.project.projectId}`;
+      return openTab({ ...state, fileProjects: { ...state.fileProjects, [id]: action.project } }, id);
+    }
+    case 'open-tab': return openTab(state, action.id);
+    case 'close-tab': return closeTab(state, action.id);
+    case 'activate-tab': return { ...state, activeTabId: action.id };
+    case 'close-panel': return { ...state, isOpen: false };
+    case 'toggle-panel': return { ...state, isOpen: !state.isOpen };
+    case 'toggle-tab': {
+      if (!state.isOpen || state.activeTabId !== action.id) return openTab(state, action.id);
+      const next = closeTab(state, action.id);
+      return next.openTabs.length ? next : { ...next, isOpen: false };
+    }
+  }
+}

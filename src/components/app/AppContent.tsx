@@ -14,6 +14,7 @@ import { MarkdownEditorPanel } from '../markdown-editor/view/MarkdownEditorPanel
 import { BackgroundTasksPanel } from '../background-tasks/view/BackgroundTasksPanel';
 import { useWebSocket } from '../../contexts/WebSocketContext';
 import { PaletteOpsProvider, usePaletteOpsRegister } from '../../contexts/PaletteOpsContext';
+import { useExtensionPanel } from '../extension-panel/hooks/useExtensionPanel';
 import { useDeviceSettings } from '../../hooks/useDeviceSettings';
 import { useSessionProtection } from '../../hooks/useSessionProtection';
 import { useProjectsState } from '../../hooks/useProjectsState';
@@ -127,6 +128,14 @@ function AppContentInner() {
     setActiveTab(tab);
     setSidebarOpen(false);
   }, [setActiveTab, setSidebarOpen]);
+
+  // REQ-058 — extension panel controller owned here so the sidebar can open
+  // per-project file trees and MainContent renders the panel from one state.
+  const extensionPanel = useExtensionPanel();
+  const handleOpenProjectFiles = useCallback((project: Parameters<typeof extensionPanel.openProjectFiles>[0]) => {
+    extensionPanel.openProjectFiles(project);
+    if (isMobile) setSidebarOpen(false);
+  }, [extensionPanel, isMobile, setSidebarOpen]);
 
   const {
     terminals,
@@ -293,6 +302,7 @@ function AppContentInner() {
             onOpenWorkbenchTab={handleOpenWorkbenchTab}
             onOpenMarkdownEditor={handleOpenMarkdownEditor}
             onOpenBackgroundTasks={handleOpenBackgroundTasks}
+            onOpenProjectFiles={handleOpenProjectFiles}
           />
         </div>
       ) : (
@@ -325,6 +335,7 @@ function AppContentInner() {
               onOpenWorkbenchTab={handleOpenWorkbenchTab}
               onOpenMarkdownEditor={handleOpenMarkdownEditor}
               onOpenBackgroundTasks={handleOpenBackgroundTasks}
+              onOpenProjectFiles={handleOpenProjectFiles}
             />
           </div>
         </div>
@@ -360,6 +371,7 @@ function AppContentInner() {
             projects={projects}
             onForkAtMessage={handleForkAtMessage}
             onToggleTerminalPanel={toggleTerminalPanel}
+            extensionPanel={extensionPanel}
           />
         </KanbanProvider>
 
