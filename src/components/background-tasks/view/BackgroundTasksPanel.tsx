@@ -1,6 +1,7 @@
 // src/components/background-tasks/view/BackgroundTasksPanel.tsx
 // REQ-046 — 后台任务面板(方案 A 统一列表)。镜像 Settings.tsx modal 模式。
 import { useEffect, useState } from 'react';
+import { RefreshCw, X } from 'lucide-react';
 
 import { useBackgroundTasks } from '../hooks/useBackgroundTasks';
 import type { BackgroundTaskType } from '../types';
@@ -71,11 +72,18 @@ export function BackgroundTasksPanel({ isOpen, onClose }: Props) {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="ghost" onClick={() => void refresh()}>
-              刷新
+            <Button size="sm" variant="ghost" onClick={() => void refresh()} title="刷新" aria-label="刷新">
+              <RefreshCw className="h-4 w-4" />
             </Button>
-            <Button size="sm" variant="ghost" onClick={onClose}>
-              关闭
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={onClose}
+              className="h-9 w-9 p-0"
+              title="关闭"
+              aria-label="关闭"
+            >
+              <X className="h-5 w-5" />
             </Button>
           </div>
         </div>

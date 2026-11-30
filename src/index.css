@@ -307,7 +307,7 @@
   /* Nav search input surface — uses theme tokens */
   .nav-search-input {
     background: hsl(var(--nav-input-bg));
-    border: none;
+    border: 1px solid hsl(var(--nav-divider-color));
   }
 
   .nav-search-input:focus-within {
