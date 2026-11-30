@@ -145,7 +145,8 @@ export function useSidebarController({
   selectedSession: _selectedSession,
   activeSessions,
   isLoading,
-  isMobile,
+  // 侧栏常驻后不再使用,保留参数以兼容调用方(同 selectedSession 的 _ 前缀约定)。
+  isMobile: _isMobile,
   t,
   onRefresh,
   onProjectSelect,
@@ -154,7 +155,7 @@ export function useSidebarController({
   onLoadMoreSessions,
   onProjectDelete,
   setSidebarVisible,
-  sidebarVisible,
+  sidebarVisible: _sidebarVisible,
 }: UseSidebarControllerArgs) {
   const paletteOps = usePaletteOps();
   /** 已被「选中即自动展开」effect 处理过的项目——此后用户手动收起不再被拉回。 */
@@ -197,7 +198,9 @@ export function useSidebarController({
   const migrationStartedRef = useRef(false);
   const onRefreshRef = useRef(onRefresh);
 
-  const isSidebarCollapsed = !isMobile && !sidebarVisible;
+  // 桌面端侧栏常驻:隐藏入口已移除,不再读取持久化的 sidebarVisible
+  // (否则偏好里存过「隐藏」的用户会永远卡在折叠态)。
+  const isSidebarCollapsed = false;
   const activeSessionIds = useMemo(() => new Set(activeSessions.keys()), [activeSessions]);
   const runningSessionsCount = activeSessionIds.size;
 

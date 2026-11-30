@@ -42,6 +42,7 @@ function Sidebar({
   onOpenBackgroundTasks,
   activeTab,
   onOpenWorkbenchTab,
+  onOpenProjectFiles,
 }: SidebarProps) {
   const { t } = useTranslation(['sidebar', 'common']);
   const { isPWA } = useDeviceSettings({ trackMobile: false });
@@ -84,7 +85,6 @@ function Sidebar({
     isArchivedSessionsLoading,
     toggleProject,
     handleSessionClick,
-    toggleStarProject,
     isProjectStarred,
     getProjectSessions,
     loadingMoreProjects,
@@ -168,11 +168,11 @@ function Sidebar({
     onEditingNameChange: setEditingName,
     onToggleProject: toggleProject,
     onOpenFileTree: (project: Project) => {
-      handleProjectSelect(project);
-      setSearchMode('files');
+      // REQ-058: the project's file tree now opens as a tab in the right
+      // extension panel; the main conversation and sidebar mode stay as-is.
+      onOpenProjectFiles?.(project);
     },
     onProjectSelect: handleProjectSelect,
-    onToggleStarProject: toggleStarProject,
     onStartEditingProject: startEditing,
     onCancelEditingProject: cancelEditing,
     onSaveProjectName: (projectName) => {

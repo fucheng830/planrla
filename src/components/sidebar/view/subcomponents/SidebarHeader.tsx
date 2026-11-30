@@ -1,7 +1,7 @@
-import { Archive, Folder, FolderPlus, MessageSquare, Plus, RefreshCw, Search, X, PanelLeftClose, Activity } from 'lucide-react';
+import { FolderPlus, Plus, RefreshCw, Search, X, Activity } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { Button, Input, Tooltip } from '../../../../shared/view/ui';
+import { Button, Input } from '../../../../shared/view/ui';
 import { IS_PLATFORM } from '../../../../constants/config';
 import { cn } from '../../../../lib/utils';
 import type { SidebarSearchMode } from '../../types/types';
@@ -23,7 +23,6 @@ type SidebarHeaderProps = {
   onRefresh: () => void;
   isRefreshing: boolean;
   onCreateProject: () => void;
-  onCollapseSidebar: () => void;
   // REQ-047 — 打开 Markdown 编辑器(可选)。无则不渲染入口按钮。
   onOpenMarkdownEditor?: () => void;
   // REQ-046 — 打开后台任务面板(可选)。无则不渲染入口按钮。
@@ -37,18 +36,17 @@ export default function SidebarHeader({
   isLoading,
   projectsCount,
   runningSessionsCount,
-  completedSessionsCount,
+  completedSessionsCount: _completedSessionsCount,
   archivedSessionsCount,
   isArchivedSessionsLoading,
   searchFilter,
   onSearchFilterChange,
   onClearSearchFilter,
   searchMode,
-  onSearchModeChange,
+  onSearchModeChange: _onSearchModeChange,
   onRefresh,
   isRefreshing,
   onCreateProject,
-  onCollapseSidebar,
   onOpenMarkdownEditor,
   onOpenBackgroundTasks,
   t,
@@ -58,69 +56,13 @@ export default function SidebarHeader({
   const hasCustomTitleBar =
     typeof window !== 'undefined' && !!window.electronAPI && window.electronAPI.platform !== 'darwin';
 
+  // 模式切换 chip 行已移除(项目视图即默认态,会话并入「最近」分组);
+  // searchMode 仍驱动搜索占位符与列表分支,切换入口收敛到「最近」标题行。
   const searchPlaceholder = searchMode === 'sessions'
     ? t('search.sessionsPlaceholder')
     : searchMode === 'archived'
       ? t('search.archivedPlaceholder', 'Search archived sessions...')
       : t('projects.searchPlaceholder');
-  const completedBadgeText = completedSessionsCount > 99 ? '99+' : String(completedSessionsCount);
-
-  const modeChips = (
-    <div className="flex items-center gap-1">
-      <button
-        onClick={() => onSearchModeChange('projects')}
-        aria-pressed={searchMode === 'projects'}
-        className={cn(
-          "flex h-7 items-center gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-medium transition-all",
-          searchMode === 'projects'
-            ? "bg-primary text-primary-foreground shadow-sm [&>svg]:text-primary-foreground"
-            : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"
-        )}
-      >
-        <Folder className="h-3 w-3" />
-        {t('search.modeProjects')}
-      </button>
-      <button
-        onClick={() => onSearchModeChange('sessions')}
-        aria-pressed={searchMode === 'sessions'}
-        className={cn(
-          "flex h-7 items-center gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-medium transition-all",
-          searchMode === 'sessions'
-            ? "bg-primary text-primary-foreground shadow-sm [&>svg]:text-primary-foreground"
-            : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"
-        )}
-      >
-        <span className="relative flex h-3 w-3 items-center justify-center">
-          <MessageSquare className="h-3 w-3" />
-          {completedSessionsCount > 0 && (
-            <span className="absolute -right-2.5 -top-2 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[8px] font-semibold leading-none text-primary-foreground shadow-sm ring-1 ring-background">
-              {completedBadgeText}
-            </span>
-          )}
-        </span>
-        {t('search.modeSessions')}
-      </button>
-      {/* Archive-only toggle sits at the far right of the chip row (REQ: 对齐右侧) */}
-      <div className="ml-auto flex items-center">
-        <Tooltip content={t('search.archiveOnlyTooltip', 'Archive only')} position="top">
-          <button
-            onClick={() => onSearchModeChange('archived')}
-            aria-pressed={searchMode === 'archived'}
-            aria-label={t('search.archiveOnlyTooltip', 'Archive only')}
-            title={t('search.archiveOnlyTooltip', 'Archive only')}
-            className={cn(
-              "flex h-7 w-8 items-center justify-center rounded-lg border border-transparent text-xs font-medium transition-all",
-              searchMode === 'archived'
-                ? "bg-primary text-primary-foreground shadow-sm [&>svg]:text-primary-foreground"
-                : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"
-            )}
-          >
-            <Archive className="h-3 w-3" />
-          </button>
-        </Tooltip>
-      </div>
-    </div>
-  );
 
 
   const LogoBlock = () => (
@@ -169,15 +111,6 @@ export default function SidebarHeader({
       >
         <Plus className="h-3.5 w-3.5" />
       </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-7 w-7 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-        onClick={onCollapseSidebar}
-        title={t('tooltips.hideSidebar')}
-      >
-        <PanelLeftClose className="h-3.5 w-3.5" />
-      </Button>
     </div>
   );
 
@@ -210,8 +143,6 @@ export default function SidebarHeader({
               </div>
               <ActionButtons />
             </div>
-            {/* Row 2: search mode toggle (chip style) */}
-            {modeChips}
           </div>
         ) : (
           <div className={cn('flex items-center gap-2', hasCustomTitleBar ? 'justify-end' : 'justify-between')}>
@@ -261,7 +192,6 @@ export default function SidebarHeader({
         {/* Mobile search */}
         {showSearchTools && (
           <div className="mt-2.5 space-y-2">
-            {modeChips}
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
               <Input

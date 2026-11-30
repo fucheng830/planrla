@@ -1,5 +1,5 @@
-import { Check, ChevronDown, ChevronRight, Edit3, Folder, FolderTree, Star, Trash2, X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { Check, ChevronDown, ChevronRight, Folder, FolderOpen, SquarePen, X } from 'lucide-react';
+import { useRef } from 'react';
 import type { TFunction } from 'i18next';
 
 import { cn } from '../../../../lib/utils';
@@ -8,6 +8,8 @@ import type { CompletedSessionNotificationMap, SessionActivityMap } from '../../
 import type { SessionWithProvider } from '../../types/types';
 
 import SidebarProjectSessions from './SidebarProjectSessions';
+import ProjectActionsMenu from './ProjectActionsMenu';
+import { resolveProjectRowClick } from './projectRowClick';
 
 type SidebarProjectItemProps = {
   project: Project;
@@ -28,7 +30,6 @@ type SidebarProjectItemProps = {
   onToggleProject: (projectName: string) => void;
   onOpenFileTree: (project: Project) => void;
   onProjectSelect: (project: Project) => void;
-  onToggleStarProject: (projectName: string) => void;
   onStartEditingProject: (project: Project) => void;
   onCancelEditingProject: () => void;
   onSaveProjectName: (projectName: string) => void;
@@ -85,7 +86,6 @@ export default function SidebarProjectItem({
   onToggleProject,
   onOpenFileTree,
   onProjectSelect,
-  onToggleStarProject,
   onStartEditingProject,
   onCancelEditingProject,
   onSaveProjectName,
@@ -118,38 +118,35 @@ export default function SidebarProjectItem({
   const sessionCountLabel = `${sessionCountDisplay} session${totalSessionCount === 1 ? '' : 's'}`;
 
   const toggleProject = () => onToggleProject(project.projectId);
-  const toggleStarProject = () => onToggleStarProject(project.projectId);
 
   const saveProjectName = () => {
     onSaveProjectName(project.projectId);
   };
 
+  // 桌面端项目行点击(一击到位):
+  // 未选中且收起 → 选中+展开同拍;未选中但已展开 → 仅选中;
+  // 已选中 → 切换展开/收起。不再依赖控制器的自动展开 effect——它对
+  // 收起过的项目不拉回,否则用户需要第二次点击才能展开。
   const selectAndToggleProject = () => {
-    if (selectedProject?.projectId !== project.projectId) {
+    const { action } = resolveProjectRowClick({
+      isSelected: selectedProject?.projectId === project.projectId,
+      isExpanded,
+    });
+    if (action === 'expand' || action === 'collapse' || action === 'select-and-expand') {
+      onToggleProject(project.projectId);
+    }
+    if (action === 'select' || action === 'select-and-expand') {
       onProjectSelect(project);
     }
   };
 
   const dragDepthRef = useRef(0);
-  // 展开/选中后把项目行滚进可视区,让展开的会话子列表立即可见。
-  const itemRef = useRef<HTMLDivElement>(null);
-  const wasExpanded = useRef(false);
-  useEffect(() => {
-    if (isExpanded && !wasExpanded.current) {
-      // 手动滚内层滚动容器(而非 scrollIntoView——它会一路滚到 <nav> 遮挡处)。
-      // 把「项目行 + 展开内容」的头部对齐滚动容器顶,子会话紧随其下可见。
-      const el = itemRef.current;
-      const scroller = el?.closest('.overflow-auto');
-      if (el && scroller) {
-        scroller.scrollTo({ top: el.offsetTop, behavior: 'smooth' });
-      }
-    }
-    wasExpanded.current = isExpanded;
-  }, [isExpanded]);
+  // 注意:项目展开时不要自动滚动列表。列表一滚,用户点击的坐标下就变成了
+  // 新展开的会话行——第一次点=展开,第二次点=误开那个会话,项目永远收不起。
 
   return (
     <div className={cn('md:space-y-1', isDeleting && 'opacity-50 pointer-events-none')}>
-      <div className="md:group group">
+      <div className="group">
         <div className="md:hidden">
           <div
             className={cn(
@@ -160,29 +157,11 @@ export default function SidebarProjectItem({
           >
             <div className="flex items-center justify-between">
               <div className="flex min-w-0 flex-1 items-center gap-3">
-                <button
-                  className={cn(
-                    'w-8 h-8 rounded-lg flex items-center justify-center active:scale-90 transition-all duration-150 border',
-                    isStarred
-                      ? 'bg-yellow-500/10 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800'
-                      : 'bg-gray-500/10 dark:bg-gray-900/30 border-gray-200 dark:border-gray-800',
-                  )}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    toggleStarProject();
-                  }}
-                  title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
-                >
-                  <Star
-                    className={cn(
-                      'w-4 h-4 transition-colors',
-                      isStarred
-                        ? 'text-yellow-600 dark:text-yellow-400 fill-current'
-                        : 'text-gray-600 dark:text-gray-400',
-                    )}
-                  />
-                </button>
-
+                {isExpanded ? (
+                  <FolderOpen className="h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+                ) : (
+                  <Folder className="h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+                )}
                 <div className="min-w-0 flex-1">
                   {isEditing ? (
                     <input
@@ -244,25 +223,26 @@ export default function SidebarProjectItem({
                   </>
                 ) : (
                   <>
-                    <button
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-500/10 active:scale-90 dark:border-red-800 dark:bg-red-900/30"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onDeleteProject(project);
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400" />
-                    </button>
+                    {/* 图 25 迭代:移动卡片笔按钮=新建对话;重命名/浏览文件/移除项目进「…」菜单。 */}
+                    <ProjectActionsMenu
+                      t={t}
+                      triggerClassName="flex h-8 w-8 items-center justify-center rounded-lg border border-border/50 bg-muted/60 active:scale-90 dark:border-border/60"
+                      onBrowse={() => onOpenFileTree(project)}
+                      onRemove={() => onDeleteProject(project)}
+                      onRename={() => onStartEditingProject(project)}
+                    />
 
-                    <button
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 active:scale-90 dark:border-primary/30 dark:bg-primary/20"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onStartEditingProject(project);
-                      }}
-                    >
-                      <Edit3 className="h-4 w-4 text-primary" />
-                    </button>
+                  <button
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 active:scale-90 dark:border-primary/30 dark:bg-primary/20"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onNewSession(project);
+                    }}
+                    aria-label={t('projects.newSession')}
+                    title={t('projects.newSession')}
+                  >
+                    <SquarePen className="h-4 w-4 text-primary" />
+                  </button>
 
                     <div className="flex h-6 w-6 items-center justify-center rounded-md bg-muted/30">
                       {isExpanded ? (
@@ -328,7 +308,12 @@ export default function SidebarProjectItem({
           }}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <Folder className="h-3.5 w-3.5 flex-shrink-0 text-workbench-subtle" aria-hidden="true" />
+            {/* 树形惯例:项目展开(显示会话列表)时文件夹为打开状态。 */}
+            {isExpanded ? (
+              <FolderOpen className="h-3.5 w-3.5 flex-shrink-0 text-workbench-subtle" aria-hidden="true" />
+            ) : (
+              <Folder className="h-3.5 w-3.5 flex-shrink-0 text-workbench-subtle" aria-hidden="true" />
+            )}
             <div className="min-w-0 flex-1 text-left">
               {isEditing ? (
                 <div className="space-y-1">
@@ -388,66 +373,26 @@ export default function SidebarProjectItem({
               </>
             ) : (
               <>
-                {/* REQ-054: actions collapse to zero width when idle so the
-                    project name gets the full row (≈170px instead of 58px);
-                    they expand on hover/focus-within replacing opacity tricks
-                    that reserved layout space while invisible. */}
-                <div className="touch:w-[112px] touch:gap-1 flex w-0 items-center gap-1 overflow-hidden transition-all duration-200 focus-within:w-[112px] focus-within:gap-1 group-hover:w-[112px] group-hover:gap-1">
+                {/* 图 25 迭代:笔按钮改为新建对话;重命名/浏览文件/移除项目全部收进「…」菜单。 */}
+                <div className="touch:w-[52px] touch:gap-1 flex w-0 items-center gap-1 overflow-hidden transition-all duration-200 focus-within:w-[52px] focus-within:gap-1 group-hover:w-[52px] group-hover:gap-1">
                   <button
                     type="button"
-                    aria-label={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
-                    className={cn(
-                      'flex h-6 w-6 flex-shrink-0 cursor-pointer items-center justify-center rounded hover:bg-accent',
-                    )}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggleStarProject();
-                    }}
-                    title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
-                  >
-                    <Star
-                      className={cn(
-                        'h-3 w-3 transition-colors',
-                        isStarred ? 'text-yellow-600 dark:text-yellow-400 fill-current' : 'text-muted-foreground',
-                      )}
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t('tooltips.openFileTree', { defaultValue: 'Browse files' })}
+                    aria-label={t('projects.newSession')}
                     className="flex h-6 w-6 flex-shrink-0 cursor-pointer items-center justify-center rounded hover:bg-accent"
                     onClick={(event) => {
                       event.stopPropagation();
-                      onOpenFileTree(project);
+                      onNewSession(project);
                     }}
-                    title={t('tooltips.openFileTree', { defaultValue: 'Browse files' })}
+                    title={t('projects.newSession')}
                   >
-                    <FolderTree className="h-3 w-3" />
+                    <SquarePen className="h-3 w-3" />
                   </button>
-                  <button
-                    type="button"
-                    aria-label={t('tooltips.renameProject')}
-                    className="flex h-6 w-6 flex-shrink-0 cursor-pointer items-center justify-center rounded hover:bg-accent"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onStartEditingProject(project);
-                    }}
-                    title={t('tooltips.renameProject')}
-                  >
-                    <Edit3 className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t('tooltips.deleteProject')}
-                    className="flex h-6 w-6 flex-shrink-0 cursor-pointer items-center justify-center rounded hover:bg-accent dark:hover:bg-accent"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onDeleteProject(project);
-                    }}
-                    title={t('tooltips.deleteProject')}
-                  >
-                    <Trash2 className="h-3 w-3 text-muted-foreground transition-colors hover:text-red-500" />
-                  </button>
+                  <ProjectActionsMenu
+                    t={t}
+                    onBrowse={() => onOpenFileTree(project)}
+                    onRemove={() => onDeleteProject(project)}
+                    onRename={() => onStartEditingProject(project)}
+                  />
                 </div>
               </>
             )}
@@ -455,7 +400,7 @@ export default function SidebarProjectItem({
         </div>
       </div>
 
-      <div ref={itemRef}>
+      <div>
       <SidebarProjectSessions
         project={project}
         isExpanded={isExpanded}

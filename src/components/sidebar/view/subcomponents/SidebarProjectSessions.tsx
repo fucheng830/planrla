@@ -94,8 +94,9 @@ export default function SidebarProjectSessions({
   const visibleSessions = expandedAll ? sessions : sessions.slice(0, 5);
   const hiddenCount = sessions.length - visibleSessions.length;
 
+  // 会话行缩进到项目名下方(ml-[22px] + 行自身 p-2),与项目名形成层级
   return (
-    <div className="mt-0.5 space-y-0.5">
+    <div className="ml-[22px] mt-0.5 space-y-0.5">
       {!initialSessionsLoaded ? (
         <SessionListSkeleton />
       ) : !hasSessions ? (

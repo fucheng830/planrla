@@ -142,6 +142,8 @@ type FlatSessionRowProps = {
   onDeleteSession: (projectId: string, sessionId: string, title: string, provider: LLMProvider) => void;
   onSaveEditingSession: (projectId: string, sessionId: string, name: string, provider: LLMProvider) => void;
   onRefresh: () => void;
+  /** 紧凑单行布局(「最近」分组用):provider+标题+项目+年龄一行,高度对齐原版最近行。 */
+  compact?: boolean;
   t: TFunction;
 };
 
@@ -160,6 +162,7 @@ function FlatSessionRow({
   onDeleteSession,
   onSaveEditingSession,
   onRefresh,
+  compact = false,
   t,
 }: FlatSessionRowProps) {
   const provider = session.__provider;
@@ -263,7 +266,7 @@ function FlatSessionRow({
     <>
       <ContextMenu actions={actions} menuLabel={t('contextMenu.sessionMenuLabel', 'Session context menu')}>
         <button
-          className={`w-full rounded-lg border px-2.5 py-2 text-left transition-colors ${
+          className={`w-full rounded-lg border ${compact ? 'px-2 py-0.5' : 'px-2.5 py-2'} text-left transition-colors ${
             isSelected
               ? 'border-primary/25 bg-primary/5'
               : 'border-transparent hover:border-border/60 hover:bg-accent/45'
@@ -278,23 +281,30 @@ function FlatSessionRow({
             })
           }
         >
-          <div className="flex min-w-0 items-center gap-2">
-            <SessionProviderLogo provider={provider} className="h-3.5 w-3.5 flex-shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <SessionProviderLogo provider={provider} className={compact ? 'h-3 w-3 flex-shrink-0' : 'h-3.5 w-3.5 flex-shrink-0'} />
+            <span className={`min-w-0 flex-1 truncate ${compact ? 'text-[11px]' : 'text-xs'} font-medium text-foreground`}>
               {sessionTitle}
             </span>
+            {compact && (
+              <span className="flex-shrink-0 text-[10px] text-muted-foreground/70">
+                {project.displayName}
+              </span>
+            )}
             <SessionTaskStatusBadge status={status} className="flex-shrink-0" />
             {age && (
-              <span className="flex-shrink-0 text-[11px] text-muted-foreground">
+              <span className={`flex-shrink-0 ${compact ? 'text-[10px]' : 'text-[11px]'} text-muted-foreground`}>
                 {age}
               </span>
             )}
           </div>
-          <div className="mt-1 flex min-w-0 items-center gap-2 pl-5">
-            <span className="truncate text-[11px] text-muted-foreground">
-              {project.displayName}
-            </span>
-          </div>
+          {!compact && (
+            <div className="mt-1 flex min-w-0 items-center gap-2 pl-5">
+              <span className="truncate text-[11px] text-muted-foreground">
+                {project.displayName}
+              </span>
+            </div>
+          )}
         </button>
       </ContextMenu>
 
@@ -593,7 +603,6 @@ export default function SidebarContent({
         onRefresh={onRefresh}
         isRefreshing={isRefreshing}
         onCreateProject={onCreateProject}
-        onCollapseSidebar={onCollapseSidebar}
         onOpenMarkdownEditor={onOpenMarkdownEditor}
         onOpenBackgroundTasks={onOpenBackgroundTasks}
         t={t}
@@ -823,7 +832,23 @@ export default function SidebarContent({
             </div>
           )
         ) : searchMode === 'archived' ? (
-          isArchivedSessionsLoading ? (
+          <div>
+            {/* chip 行移除后归档视图的返回入口(回到项目列表)。 */}
+            <div className="flex items-center px-2 pb-1 pt-1">
+              <button
+                type="button"
+                onClick={() => onSearchModeChange('projects')}
+                aria-label={t('files.backToProjects', { defaultValue: 'Back to projects' })}
+                title={t('files.backToProjects', { defaultValue: 'Back to projects' })}
+                className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="text-xs font-medium text-muted-foreground">
+                {t('archived.title', { defaultValue: 'Archive' })}
+              </span>
+            </div>
+          {isArchivedSessionsLoading ? (
             <div className="px-4 py-12 text-center md:py-8">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-muted md:mb-3">
                 <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
@@ -1022,36 +1047,63 @@ export default function SidebarContent({
                 </div>
               ))}
             </div>
-          )
+          )}
+          </div>
         ) : (
           <SidebarProjectList {...projectListProps} />
         )}
         </ScrollArea>
       </ContextMenu>
 
-      {/* Codex「最近」分组:跨项目最近会话平铺(项目 tab 且有数据时显示) */}
+      {/* Codex「最近」分组:沿用会话标签页的完整行交互(FlatSessionRow)。
+          原「项目|会话|回收站」chip 行已移除——会话并入这里,回收站入口
+          (Archive 图标)收进本分组标题行右侧。
+          高度约束:模块整体约占侧栏 20%(max-h-[20vh]),行多时内部滚动。 */}
       {searchMode === 'projects' && recentSessions.length > 0 && (
-        <div className="px-3 pb-2">
-          <div className="pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/60">
-            {t('projects.recent', '最近')}
-          </div>
-          {recentSessions.map((session) => (
+        <div className="flex max-h-[20vh] flex-shrink-0 flex-col px-3 pb-2">
+          <div className="flex items-center justify-between pb-1">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/60">
+              {t('projects.recent', '最近')}
+            </div>
             <button
-              key={session.sessionId}
               type="button"
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-workbench-muted/60"
-              onClick={() => {
-                window.location.hash = `#/session/${session.sessionId}`;
-              }}
+              onClick={() => onSearchModeChange('archived')}
+              aria-pressed={false}
+              aria-label={t('search.archiveOnlyTooltip', 'Archive only')}
+              title={t('search.archiveOnlyTooltip', 'Archive only')}
+              className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground/60 transition-colors hover:bg-accent/70 hover:text-foreground"
             >
-              <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-                {session.title || session.sessionId}
-              </span>
-              {session.projectName && (
-                <span className="flex-shrink-0 text-[11px] text-muted-foreground/60">{session.projectName}</span>
-              )}
+              <Archive className="h-3.5 w-3.5" />
             </button>
-          ))}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+          {conversationListItems.slice(0, 30).map(({ project, session }) => {
+            const completion = completedSessions.get(session.id);
+            const isSelected = projectListProps.selectedSession?.id === session.id;
+            const status: SessionTaskStatus =
+              projectListProps.activeSessions.get(session.id)?.taskStatus ?? completion?.status ?? 'idle';
+            const sessionTitle = getSessionName(session, t);
+            const sessionDate = getSessionDate(session);
+            const age = Number.isNaN(sessionDate.getTime()) ? '' : formatCompactArchivedAge(sessionDate.toISOString());
+            return (
+              <FlatSessionRow
+                key={`${project.projectId}-${session.id}`}
+                project={project}
+                session={session}
+                sessionTitle={sessionTitle}
+                age={age}
+                status={status}
+                isSelected={isSelected}
+                compact
+                onClick={() => onConversationResultClick(project.projectId, session.id, session.__provider)}
+                onDeleteSession={projectListProps.onDeleteSession}
+                onSaveEditingSession={projectListProps.onSaveEditingSession}
+                onRefresh={() => onRefresh()}
+                t={t}
+              />
+            );
+          })}
+          </div>
         </div>
       )}
 

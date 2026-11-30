@@ -79,6 +79,8 @@ export type SidebarProps = {
   onOpenBackgroundTasks?: () => void;
   activeTab?: AppTab;
   onOpenWorkbenchTab?: (tab: 'overview' | 'inbox' | 'workflow' | 'schedule' | 'chat') => void;
+  // REQ-058 — open the project's file tree as a tab in the right extension panel.
+  onOpenProjectFiles?: (project: Project) => void;
 };
 
 export type SessionViewModel = {
