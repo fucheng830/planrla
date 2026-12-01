@@ -472,10 +472,12 @@ export default function ChatComposer({
               <VoiceInputButton state={voiceState} onToggle={voiceToggle} errorMsg={voiceError} />
             )}
 
+            {/* 权限模式：纯圆点（26px），完整模式名在 title tooltip；REQ-060 走查压缩宽度 */}
             <button
               type="button"
               onClick={onModeSwitch}
-              className={`rounded-lg border p-2 text-xs font-medium transition-all duration-200 sm:px-2.5 sm:py-1 ${
+              aria-label={t('input.clickToChangeMode')}
+              className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg border transition-all duration-200 ${
                 permissionMode === 'default'
                   ? 'border-border/60 bg-muted/50 text-muted-foreground hover:bg-muted'
                   : permissionMode === 'acceptEdits'
@@ -488,28 +490,19 @@ export default function ChatComposer({
               }`}
               title={t('input.clickToChangeMode')}
             >
-              <div className="flex items-center gap-1.5">
-                <div
-                  className={`h-2.5 w-2.5 rounded-full sm:h-1.5 sm:w-1.5 ${
-                    permissionMode === 'default'
-                      ? 'bg-muted-foreground'
-                      : permissionMode === 'acceptEdits'
-                        ? 'bg-green-500'
-                        : permissionMode === 'auto'
-                          ? 'bg-primary'
-                          : permissionMode === 'bypassPermissions' || permissionMode === 'yolo'
-                            ? 'bg-orange-500'
-                            : 'bg-primary'
-                  }`}
-                />
-                <span className="hidden whitespace-nowrap sm:inline">
-                  {permissionMode === 'default' && t('codex.modes.default')}
-                  {permissionMode === 'acceptEdits' && t('codex.modes.acceptEdits')}
-                  {permissionMode === 'auto' && t('codex.modes.auto')}
-                  {(permissionMode === 'bypassPermissions' || permissionMode === 'yolo') && t('codex.modes.bypassPermissions')}
-                  {permissionMode === 'plan' && t('codex.modes.plan')}
-                </span>
-              </div>
+              <div
+                className={`h-2.5 w-2.5 rounded-full ${
+                  permissionMode === 'default'
+                    ? 'bg-muted-foreground'
+                    : permissionMode === 'acceptEdits'
+                      ? 'bg-green-500'
+                      : permissionMode === 'auto'
+                        ? 'bg-primary'
+                        : permissionMode === 'bypassPermissions' || permissionMode === 'yolo'
+                          ? 'bg-orange-500'
+                          : 'bg-primary'
+                }`}
+              />
             </button>
 
             <ModelSelectorPill
