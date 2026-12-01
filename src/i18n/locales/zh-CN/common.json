@@ -25,6 +25,7 @@
     "browser": "浏览器会话",
     "kanban": "看板",
     "cron": "定时",
+    "backgroundTasks": "后台任务",
     "overview": "项目总览",
     "inbox": "消息盒子",
     "workflow": "研发流程",

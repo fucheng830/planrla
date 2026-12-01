@@ -12,7 +12,10 @@ export type StaticExtensionTabId =
   // 这些 tab 的内容是全功能工作台页面（非面板小件），渲染在 ExtensionPanel。
   | 'overview'
   | 'inbox'
-  | 'workflow';
+  | 'workflow'
+  // REQ-060 续：后台任务入口从侧栏搜索旁移入扩展栏（定时后面）。
+  // 该 tab 点击时由 ExtensionPanel 打开原 modal，面板本体不变。
+  | 'backgroundTasks';
 export type ProjectFileTabId = `files:${string}`;
 export type ExtensionTabId = StaticExtensionTabId | ProjectFileTabId;
 export type ExtensionPanelState = {

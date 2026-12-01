@@ -1,4 +1,4 @@
-import { FolderPlus, Plus, RefreshCw, Search, X, Activity } from 'lucide-react';
+import { FolderPlus, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { Button, Input } from '../../../../shared/view/ui';
@@ -87,21 +87,10 @@ export default function SidebarHeader({
       <LogoBlock />
     );
 
-  // 桌面端头部按钮组（刷新已移到列表区右键菜单）
+  // 桌面端头部按钮组（刷新已移到列表区右键菜单；后台任务入口已迁至
+  // 扩展栏「后台任务」tab，REQ-060 续）
   const ActionButtons = () => (
     <div className="flex flex-shrink-0 items-center gap-0.5">
-      {onOpenBackgroundTasks && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 w-7 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-          onClick={onOpenBackgroundTasks}
-          title="后台任务"
-          aria-label="后台任务"
-        >
-          <Activity className="h-3.5 w-3.5" />
-        </Button>
-      )}
       <Button
         variant="ghost"
         size="sm"

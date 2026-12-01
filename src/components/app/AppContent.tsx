@@ -365,6 +365,7 @@ function AppContentInner() {
               registerOptimisticSession({ sessionId: targetSessionId, ...context })
             }
             onShowSettings={openSettings}
+            onOpenBackgroundTasks={handleOpenBackgroundTasks}
             externalMessageUpdate={externalMessageUpdate}
             newSessionTrigger={newSessionTrigger}
             allPickerSessions={allPickerSessions}

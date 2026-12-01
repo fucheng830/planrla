@@ -37,6 +37,7 @@ function MainContent({
   onNavigateToSession,
   onSessionEstablished,
   onShowSettings,
+  onOpenBackgroundTasks,
   externalMessageUpdate,
   newSessionTrigger,
   allPickerSessions,
@@ -195,6 +196,7 @@ function MainContent({
               handleFileOpen(filePath, options?.diffInfo ?? null, options?.projectId)
             }
             onShowSettings={onShowSettings}
+            onOpenBackgroundTasks={onOpenBackgroundTasks}
             openTabs={extensionTabs}
             activeTabId={extensionActiveTab}
             fileProjects={extensionFileProjects}

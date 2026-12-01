@@ -30,6 +30,8 @@ export type MainContentProps = {
   onNavigateToSession: (targetSessionId: string, options?: SessionNavigationOptions) => void;
   onSessionEstablished: (sessionId: string, context: SessionEstablishedContext) => void;
   onShowSettings: (tab?: SettingsMainTab) => void;
+  /** REQ-060 续 — 打开后台任务 modal（扩展栏后台任务 tab 触发）。 */
+  onOpenBackgroundTasks?: () => void;
   externalMessageUpdate: number;
   newSessionTrigger: number;
   /** Cross-project session candidates for the SessionReferencePicker's

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarClock, FileText, Folder, GitBranch, Globe, Inbox, KanbanSquare, LayoutDashboard, Plus, Route, X } from 'lucide-react';
+import { Activity, CalendarClock, FileText, Folder, GitBranch, Globe, Inbox, KanbanSquare, LayoutDashboard, Plus, Route, X } from 'lucide-react';
 
 import GitPanel from '../../git-panel/view/GitPanel';
 import { KanbanPanel } from '@planrla/kanban';
@@ -24,6 +24,8 @@ type ExtensionPanelProps = {
   projects: Project[];
   onFileOpen?: (filePath: string, options?: ExtensionFileOpenOptions) => void;
   onShowSettings?: (tab?: SettingsMainTab) => void;
+  /** REQ-060 续：打开后台任务 modal（原侧栏搜索旁按钮的入口迁入）。 */
+  onOpenBackgroundTasks?: () => void;
   /** Controlled tab state — owned by useExtensionPanel in AppContent so the
    *  header toolbar and sidebar can open/activate/toggle tabs too. */
   openTabs: ExtensionTabId[];
@@ -46,6 +48,7 @@ const TAB_META: Record<StaticExtensionTabId, { labelKey: string; icon: typeof Fi
   overview: { labelKey: 'common:tabs.overview', icon: LayoutDashboard },
   inbox: { labelKey: 'common:tabs.inbox', icon: Inbox },
   workflow: { labelKey: 'common:tabs.workflow', icon: Route },
+  backgroundTasks: { labelKey: 'tabs.backgroundTasks', icon: Activity },
   // REQ-059 验收后隐藏 browserUse（智能体浏览器会话）入口——功能代码保留，
   // 需要恢复时把 browserUse 加回 TAB_META 即可。
 };
@@ -61,6 +64,7 @@ export default function ExtensionPanel({
   projects,
   onFileOpen,
   onShowSettings,
+  onOpenBackgroundTasks,
   openTabs,
   activeTabId,
   fileProjects,
@@ -247,6 +251,20 @@ export default function ExtensionPanel({
         )}
         {activeTabId === 'cron' && (
           <CronPromptsPanel isVisible />
+        )}
+        {/* REQ-060 续：后台任务 tab——点击 tab 时打开原 modal（面板本体不变）。
+            onOpenBackgroundTasks 由 AppContent 传入（setShowBackgroundTasks）。 */}
+        {activeTabId === 'backgroundTasks' && (
+          <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+            <p className="text-sm text-muted-foreground">{t('tabs.backgroundTasks')}</p>
+            <button
+              type="button"
+              onClick={() => onOpenBackgroundTasks?.()}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              {t('tabs.backgroundTasks')}
+            </button>
+          </div>
         )}
         {/* REQ-060：工作台页面从 rail 移入扩展栏。滚动容器包一层，页面内部
             自带响应式断点（sm/xl），面板 ~50% 宽度下正常折行。 */}
