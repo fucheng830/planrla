@@ -24,6 +24,7 @@ import { WorkbenchRail } from '../../../workbench';
 
 import { getSidebarRailFooterItems, getSidebarRailItems } from './sidebarRailItems';
 import { getSidebarRailBorderClass, isWorkbenchTab } from './sidebarRailLayout';
+import { resolveActiveRailId, resolveRailSelect } from './sidebarRailSelection';
 import SidebarFooter from './SidebarFooter';
 import SidebarHeader from './SidebarHeader';
 import SidebarProjectList, { type SidebarProjectListProps } from './SidebarProjectList';
@@ -454,7 +455,7 @@ export default function SidebarContent({
   const groupedArchivedSessions = groupArchivedSessionsByProject(archivedSessions);
   const railItems = getSidebarRailItems(t, completedSessionsCount);
   const railFooterItems = getSidebarRailFooterItems(t);
-  const activeRailId = activeTab === 'overview' || activeTab === 'inbox' || activeTab === 'workflow' || activeTab === 'schedule' ? activeTab : searchMode;
+  const activeRailId = resolveActiveRailId({ activeTab, searchMode });
   const showProjectWorkspace = !isWorkbenchTab(activeTab);
   const activeSessions = projectListProps.activeSessions;
   const conversationListItems: ConversationListItem[] = projects
@@ -575,14 +576,14 @@ export default function SidebarContent({
               onShowSettings();
               return;
             }
-            if (id === 'overview' || id === 'inbox' || id === 'workflow' || id === 'schedule') {
-              onOpenWorkbenchTab?.(id);
-              return;
+            // 「会话」只切回聊天页,不改侧栏模式(见 resolveRailSelect)。
+            const { openTab, searchMode: nextSearchMode } = resolveRailSelect(id);
+            if (openTab) {
+              onOpenWorkbenchTab?.(openTab);
             }
-            if (id === 'sessions') {
-              onOpenWorkbenchTab?.('chat');
+            if (nextSearchMode) {
+              onSearchModeChange(nextSearchMode);
             }
-            onSearchModeChange(id as SidebarSearchMode);
           }}
         />
         <div className={showProjectWorkspace ? 'flex min-w-0 flex-1 flex-col' : 'hidden'}>

@@ -5,12 +5,12 @@ import type { AppTab } from '../../../../types/app';
 import type { SidebarSearchMode } from '../../types/types';
 import { WorkbenchRail } from '../../../workbench';
 import { getSidebarRailFooterItems, getSidebarRailItems } from './sidebarRailItems';
+import { resolveActiveRailId, resolveRailSelect } from './sidebarRailSelection';
 
 type SidebarCollapsedProps = {
   onExpand: () => void;
   onShowSettings: () => void;
   onOpenWorkbenchTab?: (tab: 'overview' | 'inbox' | 'workflow' | 'schedule' | 'chat') => void;
-  onSearchModeChange: (mode: SidebarSearchMode) => void;
   activeTab: AppTab | undefined;
   searchMode: SidebarSearchMode;
   completedSessionsCount: number;
@@ -24,7 +24,6 @@ export default function SidebarCollapsed({
   onExpand,
   onShowSettings,
   onOpenWorkbenchTab,
-  onSearchModeChange,
   activeTab,
   searchMode,
   completedSessionsCount,
@@ -35,9 +34,7 @@ export default function SidebarCollapsed({
 }: SidebarCollapsedProps) {
   const railItems = getSidebarRailItems(t, completedSessionsCount);
   const railFooterItems = getSidebarRailFooterItems(t);
-  const isWorkbench =
-    activeTab === 'overview' || activeTab === 'inbox' || activeTab === 'workflow' || activeTab === 'schedule';
-  const activeRailId = isWorkbench ? activeTab : searchMode;
+  const activeRailId = resolveActiveRailId({ activeTab, searchMode });
 
   return (
     <div className="flex h-full w-12 flex-col items-center gap-1 bg-background/80 py-3 backdrop-blur-sm">
@@ -65,13 +62,12 @@ export default function SidebarCollapsed({
             onShowSettings();
             return;
           }
-          if (id === 'overview' || id === 'inbox' || id === 'workflow' || id === 'schedule') {
-            onOpenWorkbenchTab?.(id);
-            return;
+          // 「会话」只切回聊天页并展开侧栏,不改侧栏模式(见 resolveRailSelect)。
+          const { openTab } = resolveRailSelect(id);
+          if (openTab) {
+            onOpenWorkbenchTab?.(openTab);
           }
           if (id === 'sessions') {
-            onOpenWorkbenchTab?.('chat');
-            onSearchModeChange('sessions');
             onExpand();
           }
         }}

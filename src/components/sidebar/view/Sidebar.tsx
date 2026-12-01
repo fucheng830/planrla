@@ -230,7 +230,6 @@ function Sidebar({
           onExpand={handleExpandSidebar}
           onShowSettings={onShowSettings}
           onOpenWorkbenchTab={onOpenWorkbenchTab}
-          onSearchModeChange={(mode) => setSearchMode(mode)}
           activeTab={activeTab}
           searchMode={searchMode}
           completedSessionsCount={completedSessions.size}
