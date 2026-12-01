@@ -11,7 +11,7 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
-import { ImageIcon, SlashIcon, XIcon, ArrowDownIcon, Loader2, Link2 as Link2Icon } from 'lucide-react';
+import { ImageIcon, XIcon, ArrowDownIcon, Loader2, Link2 as Link2Icon } from 'lucide-react';
 
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { useVoiceAvailable } from '../../hooks/useVoiceAvailable';
@@ -520,21 +520,6 @@ export default function ChatComposer({
               totalMessages={totalMessages}
               onCompact={onCompactSession}
             />
-
-            <PromptInputButton
-              tooltip={{ content: t('input.showAllCommands') }}
-              onClick={onToggleCommandMenu}
-              className="relative"
-            >
-              <SlashIcon />
-              {slashCommandsCount > 0 && (
-                <span
-                  className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground"
-                >
-                  {slashCommandsCount}
-                </span>
-              )}
-            </PromptInputButton>
 
             {hasInput && (
               <PromptInputButton
