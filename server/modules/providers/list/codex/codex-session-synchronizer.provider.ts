@@ -12,7 +12,7 @@ import {
 } from '@/shared/utils.js';
 import type { IProviderSessionSynchronizer } from '@/shared/interfaces.js';
 
-import { buildIndexForSession } from '../../../search/index.js';
+import { ensureSessionIndexed } from '../../../search/session-search-indexer.js';
 
 type ParsedSession = {
   sessionId: string;
@@ -94,8 +94,8 @@ export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
       timestamps.updatedAt,
       filePath
     );
-    // 增量索引：session 同步后建/更新搜索索引（后台 fire-and-forget，不阻塞同步）
-    void buildIndexForSession(sessionId).catch(e =>
+    // 增量索引：session 同步后经队列合并/串行更新搜索索引（REQ-059，后台不阻塞同步）
+    void ensureSessionIndexed(sessionId).catch(e =>
       console.error('[search] incremental build failed', sessionId, e)
     );
     return sessionId;
