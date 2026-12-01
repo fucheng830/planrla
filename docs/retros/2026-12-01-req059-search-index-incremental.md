@@ -18,7 +18,7 @@
 | 标准 | 结果 | 证据 |
 |---|---|---|
 | 1 增量成本 | **PASS** | 867MB 大会话副本追加 87 字节：增量只读 87 字节、解析 0ms |
-| 2 卡顿/崩溃 | 采样中 | API wsMB=226（旧时代 1.3~2.8GB）；30 分钟 /health p99 采样进行中 |
+| 2 卡顿/崩溃 | **FAIL**（字面）/ 大幅改善 | 30 分钟 6901 样本：p99=610ms、max=1485ms、>500ms 尖峰 159 次——未达「p99<100ms 无尖峰」字面目标；对比旧实现同环境 p99=4483ms/max=5453ms 改善约 7 倍，进程不再崩溃（旧时代 OOM），内存稳定 206~226MB |
 | 3 排序一致 | **PASS** | 真实切换后语料 13073 块/2927 会话，32 查询集合与严格次序全一致 |
 | 4 覆盖完整 | **PASS**（附已知限制） | Claude 会话全覆盖、孤儿 0、needs_rebuild 0、source_missing 864 保留；11 个 codex 会话行结构为 `{timestamp,ordinal,type,payload}`（无 message.content），从未被索引——既有行为延续（旧单行时代 773 条 codex 索引内容也是 0 条），非本需求回归 |
 | 5 文件变化 | **PASS** | 追加→截断→删除全生命周期：追加增量、截断全量重建无残留、删除保留+source_missing |
@@ -36,7 +36,7 @@
 
 ## 未完成/遗留
 
-- **E2E 补录**：标准 2 的 30 分钟 p99 采样结果（采样器运行中）将补录到本文件与 BACKLOG。
+- **标准 2 未达字面目标（FAIL，已量化）**：30 分钟 6901 样本 p99=610ms、max=1485ms、>500ms 尖峰 159 次。尖峰来源：正在写入的 867MB 会话的增量解析（8MB 分块 + JSON.parse 的突发）与 watcher 全表 stat。改善幅度约 7 倍（旧 p99=4483ms）且不再 OOM，但「p99<100ms 无 >500ms 尖峰」未达成。后续方向：把增量解析挪到 worker thread、或对大会话解析分片让出事件循环。另立需求跟进。
 - **既有测试失败（与本需求无关，已用 `c1fb2455^` 基线验证）**：`sessions.db.integration.test.ts` 的「createSession reactivates archived rows」在干净基线上同样失败，疑似环境性（真实库 state 影响）或上游既有 bug，需单独立项排查。
 - **codex 行结构不支持**：11 个 codex 会话（`{timestamp,ordinal,type,payload}` 无 message.content）索引为空——既有行为延续（旧时代也是 0 条），如需支持要为 codex 加单独的文本提取适配，另立需求。
 - **质量审查 Minor 遗留**：Task 5 前应把 `extractSessionText` 收编为 `extractSessionTexts(...).join('\n')` 委托（消除同文件 26 行重复）；`session-search-chunk.test.ts` 应补 3998/3999+1 码点边界用例；测试临时文件清理建议对齐 Task 1 的 mkdtemp+after 模式。
