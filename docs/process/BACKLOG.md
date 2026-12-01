@@ -63,7 +63,7 @@
 | REQ-054 | LoopX Wish Console 接入 Planrla 后端 | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-09-18-req054-loopx-wish-planrla-integration-design.md) · [plan](../superpowers/plans/2026-09-18-req054-loopx-wish-implementation.md) · targeted 11/11 + UI 7/7; global baseline 4 fails |
 | REQ-056 | UI 主色统一:恢复品牌蓝主色,深灰/黑按钮归并到 primary | P1 | fix | accepted | self | [spec](../superpowers/specs/2026-11-29-req056-ui-primary-color-design.md) · [plan](../superpowers/plans/2026-11-29-req056-ui-primary-color.md) · 2026-11-29 已合并 main |
 | REQ-057 | 工作台 UI 视觉一致性（快捷键提示、rail 边界等） | P1 | fix | review | self | 2026-11-29 直接 main；CDP 确认 rail 单线；11-30 侧栏项目行/列表布局调整已提交 `f91215bf`，待验收 |
-| REQ-058 | 项目目录树移入右侧扩展栏（每项目独立文件标签） | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-11-30-req058-project-file-tree-extension-design.md) · [plan](../superpowers/plans/2026-11-30-req058-project-file-tree-extension.md) · [retro](../retros/2026-11-30-project-file-tree-extension.md) · 代码 `c144c84b`；手机链路与跨项目 projectId 读写未验收，Review 标签 diffInfo 待修 |
+| REQ-058 | 项目目录树移入右侧扩展栏（每项目独立文件标签） | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-11-30-req058-project-file-tree-extension-design.md) · [plan](../superpowers/plans/2026-11-30-req058-project-file-tree-extension.md) · [retro](../retros/2026-11-30-project-file-tree-extension.md) · 代码 `c144c84b`；手机链路与跨项目 projectId 读写未验收，Review 标签 diffInfo 待修；API OOM 已修 `ccd5c4bb` |
 
 ### REQ-054 四要素
 - **背景**:LoopX Wish Console 当前是独立的 React/Vite 视觉原型,使用本地 mock 数据;Planrla 已具备 Express REST、WebSocket、Agent、任务编排和插件 server 能力,需要让愿望控制面进入真实执行链路。

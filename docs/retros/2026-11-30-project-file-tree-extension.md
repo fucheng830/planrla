@@ -27,5 +27,5 @@
 
 ## 过程事故
 
-- 2026-11-30 晚更正：本文档初版写「dev server 未重启，5199/3001 全程 200」，**不属实**。实际 5199 Vite 中途退出过一次（ECONNREFUSED），3001 API 因会话 watcher 反复同步数百 MB~1.5GB 的 JSONL 而堆内存耗尽（JS heap out of memory）崩溃。OOM 根因未修，仅以 `--max-old-space-size=4096` 缓解。
+- 2026-11-30 晚更正：本文档初版写「dev server 未重启，5199/3001 全程 200」，**不属实**。实际 5199 Vite 中途退出过一次（ECONNREFUSED），3001 API 因堆内存耗尽（JS heap out of memory）崩溃。**根因与修复（2026-12-01，`ccd5c4bb`）**：会话标题回退把整个 jsonl 读进内存再 `split`；超过约 500MB 的会话文件直接抛 `RangeError` 并被 `catch` 静默吞掉，所以日志里没有报错、只见内存上涨。改为从文件末尾倒读。详见 `server/shared/utils.ts` 的 `readSessionTitleFromEnd`。
 - 2026-11-30 20:52（北京时间）仓库 `repo/` 顶层条目整体消失（`.git`、`docs/`、`electron/`、`index.html` 等 344 个文件），原因未查明，非本会话操作。本需求当时未提交的 spec、plan 和本文档随之丢失，2026-12-01 从会话记录原样恢复，代码改动在重建仓库后提交为 `c144c84b`。
