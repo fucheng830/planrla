@@ -13,10 +13,11 @@ import type { ExtensionTabId, StaticExtensionTabId } from '../hooks/useExtension
 import { isProjectFileTab } from '../hooks/extensionPanelState';
 
 import EmbeddedBrowser from './subcomponents/EmbeddedBrowser';
+import { createReviewFileOpenHandler, type ExtensionFileOpenOptions } from './subcomponents/reviewFileOpen';
 
 type ExtensionPanelProps = {
   selectedProject: Project;
-  onFileOpen?: (filePath: string, projectId?: string) => void;
+  onFileOpen?: (filePath: string, options?: ExtensionFileOpenOptions) => void;
   onShowSettings?: (tab?: SettingsMainTab) => void;
   /** Controlled tab state — owned by useExtensionPanel in AppContent so the
    *  header toolbar and sidebar can open/activate/toggle tabs too. */
@@ -221,7 +222,11 @@ export default function ExtensionPanel({
           </div>
         )}
         {activeTabId === 'review' && (
-          <GitPanel selectedProject={selectedProject} isMobile={false} onFileOpen={(filePath) => onFileOpen?.(filePath)} />
+          <GitPanel
+            selectedProject={selectedProject}
+            isMobile={false}
+            onFileOpen={onFileOpen ? createReviewFileOpenHandler(onFileOpen) : undefined}
+          />
         )}
         {activeTabId === 'browser' && (
           <EmbeddedBrowser overlayActive={newTabMenuOpen} />
@@ -246,7 +251,7 @@ export default function ExtensionPanel({
             <div key={tabId} className={`absolute inset-0 flex flex-col ${isActive ? '' : 'hidden'}`}>
               <FileTree
                 selectedProject={fileProject}
-                onFileOpen={(filePath) => onFileOpen?.(filePath, fileProject.projectId)}
+                onFileOpen={(filePath) => onFileOpen?.(filePath, { projectId: fileProject.projectId })}
               />
             </div>
           );

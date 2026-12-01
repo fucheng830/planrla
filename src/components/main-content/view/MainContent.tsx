@@ -254,7 +254,11 @@ function MainContent({
         {isExtensionOpen && selectedProject && !isMobile && (
           <ExtensionPanel
             selectedProject={selectedProject}
-            onFileOpen={(filePath, projectId) => handleFileOpen(filePath, null, projectId)}
+            // Review 标签带 diffInfo 打开（以 diff 形式展示）；项目文件树带其所属
+            // 项目的 projectId；都不带时回退到当前选中项目。
+            onFileOpen={(filePath, options) =>
+              handleFileOpen(filePath, options?.diffInfo ?? null, options?.projectId)
+            }
             onShowSettings={onShowSettings}
             openTabs={extensionTabs}
             activeTabId={extensionActiveTab}
