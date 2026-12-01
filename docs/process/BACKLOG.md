@@ -64,7 +64,7 @@
 | REQ-056 | UI 主色统一:恢复品牌蓝主色,深灰/黑按钮归并到 primary | P1 | fix | accepted | self | [spec](../superpowers/specs/2026-11-29-req056-ui-primary-color-design.md) · [plan](../superpowers/plans/2026-11-29-req056-ui-primary-color.md) · 2026-11-29 已合并 main |
 | REQ-057 | 工作台 UI 视觉一致性（快捷键提示、rail 边界等） | P1 | fix | review | self | 2026-11-29 直接 main；CDP 确认 rail 单线；11-30 侧栏项目行/列表布局调整已提交 `f91215bf`；12-01 修复其回归：rail「会话」不再切进无出口的旧会话列表 `905f83ef`；待验收 |
 | REQ-058 | 项目目录树移入右侧扩展栏（每项目独立文件标签） | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-11-30-req058-project-file-tree-extension-design.md) · [plan](../superpowers/plans/2026-11-30-req058-project-file-tree-extension.md) · [retro](../retros/2026-11-30-project-file-tree-extension.md) · 代码 `c144c84b`；Review 标签 diff 已修 `ac03dcb4`；API OOM 已修 `ccd5c4bb`；2026-12-01 验收 ①–⑥ 均已取得证据，待 Archie 判定 |
-| REQ-059 | 会话搜索索引改为增量更新(大会话全量重建拖慢 API) | P1 | fix | ready | user:archie | 2026-12-01 立项,替代「REQ-058 独立问题」里的临时修法;四要素见下 |
+| REQ-059 | 会话搜索索引改为增量更新(大会话全量重建拖慢 API) | P1 | fix | spec | user:archie | [spec](../superpowers/specs/2026-12-01-req059-session-search-incremental-index-design.md) · 2026-12-01 立项并完成调研与设计,方向已获 Archie 认可,待书面评审 |
 
 ### REQ-054 四要素
 - **背景**:LoopX Wish Console 当前是独立的 React/Vite 视觉原型,使用本地 mock 数据;Planrla 已具备 Express REST、WebSocket、Agent、任务编排和插件 server 能力,需要让愿望控制面进入真实执行链路。
@@ -126,6 +126,7 @@
   - 不做:语义搜索、消息级定位、把 thinking 纳入索引(会改变搜索结果,属产品决策)。
 - **验收标准草稿**:① 一个 1.5GB 的会话追加一条消息后,索引更新的耗时与读取字节数与新增量成正比,不再出现秒级卡顿;② API 空闲时 `/health` p99 < 100ms(当前 p99 4.48s),持续 30 分钟无 >500ms 的尖峰;③ 同一组固定查询在改动前后的结果(会话集合与排序)一致;④ 会话被截断/改写后索引能回到正确状态;⑤ 两个 provider 都有定向测试;`npm run typecheck`、`npm run build` 通过。
 - **来源**:user:archie(2026-12-01,REQ-058 验收期间发现,选定「立新需求做真增量」)。
+- **调研结论(2026-12-01,详见 spec)**:范围取「修更新方式 + 补齐缺失会话」,不扩展其它 provider;排序取「按会话整体相关度,贴近现在」。四要素「范围」里原先待定的各项已定:① 索引改为**一个会话多行**(按消息边界分块,从不拆开一条消息),因为整行替换对大会话仍要 2~6 秒同步阻塞,而多行下追加一块只要 2.8ms;② FTS5 行**不改成整行替换**,按会话重算 bm25——11 个查询与现有排序**完全一致**(秩相关 1.000),关键在于出现次数用 `fts5vocab` 的 `instance` 模式精确计数、长度用 FTS5 自己的 token 数(不能用 JS 字符串长度,emoji 会被多算);③ 合并与串行保留;④ 迁移**原地**进行(加列要建新表改名,FTS5 虚拟表不支持 `ALTER TABLE`),用 `app_config` 里的阶段标记保证迁移期间查询走旧逻辑;⑤ 覆盖 Claude 与 Codex。**尚未验证**:多短语查询的排序,spec 把它定为实施的第一道关卡。另记:2026-12-01 12:39 dev API 再次因堆内存耗尽崩溃(堆 3.3GB,存活 89 分钟),已带 4GB 堆上限重启。
 - **来源**:user:archie(2026-11-30 UI 反馈)。
 
 ### REQ-037 四要素
