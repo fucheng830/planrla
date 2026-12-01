@@ -64,6 +64,7 @@
 | REQ-056 | UI 主色统一:恢复品牌蓝主色,深灰/黑按钮归并到 primary | P1 | fix | accepted | self | [spec](../superpowers/specs/2026-11-29-req056-ui-primary-color-design.md) · [plan](../superpowers/plans/2026-11-29-req056-ui-primary-color.md) · 2026-11-29 已合并 main |
 | REQ-057 | 工作台 UI 视觉一致性（快捷键提示、rail 边界等） | P1 | fix | review | self | 2026-11-29 直接 main；CDP 确认 rail 单线；11-30 侧栏项目行/列表布局调整已提交 `f91215bf`，待验收 |
 | REQ-058 | 项目目录树移入右侧扩展栏（每项目独立文件标签） | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-11-30-req058-project-file-tree-extension-design.md) · [plan](../superpowers/plans/2026-11-30-req058-project-file-tree-extension.md) · [retro](../retros/2026-11-30-project-file-tree-extension.md) · 代码 `c144c84b`；Review 标签 diff 已修 `ac03dcb4`；API OOM 已修 `ccd5c4bb`；2026-12-01 验收 ①–⑥ 均已取得证据，待 Archie 判定 |
+| REQ-059 | 会话搜索索引改为增量更新(大会话全量重建拖慢 API) | P1 | fix | ready | user:archie | 2026-12-01 立项,替代「REQ-058 独立问题」里的临时修法;四要素见下 |
 
 ### REQ-054 四要素
 - **背景**:LoopX Wish Console 当前是独立的 React/Vite 视觉原型,使用本地 mock 数据;Planrla 已具备 Express REST、WebSocket、Agent、任务编排和插件 server 能力,需要让愿望控制面进入真实执行链路。
@@ -96,12 +97,34 @@
 - **验收证据(2026-12-01,HEAD `ac03dcb4`)**:
   - ① 主对话不变 + ② 去重与多标签:桌面 1920 宽,主对话为「电脑维护」时打开 wanxiang/planrla 两个文件树标签,重复点击只激活,主对话 URL 与项目不变。
   - ③ 跨项目读写用文件树所属项目:主对话项目为 wanxiang,在 content(`cdc80852…`)的文件树点击 `.planning\.active_plan`。浏览器内观察到 `GET /api/projects/cdc80852…/file?filePath=…\.active_plan` 与 `PUT /api/projects/cdc80852…/file` 都用 content 的 projectId,未误用 wanxiang。**该次 PUT 是验证失误**:保存拦截的正则写错(`file\?`,而 PUT 无查询串),没拦住,请求真实到达服务器,把 `.active_plan` 原样写回(内容 39 字节不变,mtime 变为 10:07:55)。此后手机端复验只做了读取。
-  - ④ 关闭标签不改数据:桌面打开 wanxiang/planrla 两个文件树标签后关闭 wanxiang,只剩 planrla 且其树内容可见,主对话不变,侧栏里 wanxiang 项目行仍在。**未覆盖**:关闭后重新打开同一项目的树,是否正常列出根目录——复测时 API 进程 CPU 持续满载(见下),根目录请求返回过慢,树显示「未找到文件」,无法区分产品缺陷与拥塞,未取得健康环境下的证据。
+  - ④ 关闭标签不改数据:桌面打开 wanxiang/planrla 两个文件树标签后关闭 wanxiang,只剩 planrla 且其树内容可见,主对话不变,侧栏里 wanxiang 项目行仍在。**关闭后重新打开**(2026-12-01 API 重启后补验,服务端日志 `scan dir="." took 36~73ms (869 entries)`):content 的树首次打开、关闭、再打开,三次服务端都返回 869 个条目,树最终都列出了目录。**另记一个前端小瑕疵(非阻塞)**:打开文件树后,列表出现前会先显示约 1~2 秒的「未找到文件 / 检查项目路径是否可访问」(`FileTreeBody.tsx:76` 的条件是 `!hasAnyEntries`,请求返回前即成立;`FileTree.tsx:171` 的 loading 判定 `loadingDir.has('')` 在 StrictMode 双发请求的间隙不成立)。提示文案有误导性,用户会以为项目路径坏了。此前把它归因于「API 拥塞」是错的。
   - ⑤ 手机全屏链路(390×844 模拟):项目卡片「…」→ 浏览文件 → 全屏树(覆盖整个视口,侧栏自动收起,标题为 content)→ 展开 `.planning` → 点 `.active_plan` → 编辑器全屏(读请求仍用 `cdc80852…`)→ 关闭编辑器 → 回到同一棵树且 `.planning` 仍为展开 → 点标题栏返回 → 回到 wanxiang「新会话」,URL 未变。
   - ⑥ 静态标签回归:Markdown/代码审查/内置浏览器/看板/定时/浏览器 6 个标签逐个激活,各只显示自己的内容,无错误边界。
   - 预检:`npm run typecheck` exit 0;`npm run build` exit 0;`git diff --check` exit 0;定向测试前端 16/16、服务端标题倒读 7/7。
-- **未覆盖**:软键盘与安全区(刘海)下的真机表现未测,仅桌面浏览器的移动模拟;图片/视频从树打开的层级未逐一验收;保存路径仅上述一次误触,未做有意的保存验证;④ 的「关闭后重开」待 API 恢复后复测。
-- **验收期间发现的独立问题(不属于 REQ-058,未修)**:dev API 进程(pid 随启动变化)运行 6.7 小时后内存 1.3GB、CPU 常驻约 1.3 个核(5 秒墙钟消耗 6.6~6.9 秒 CPU),`/health` 延迟在 0.13~4.0s 间抖动。**根因(已实测确认)**:`server/modules/search/session-search-indexer.ts` 的 `buildIndexForSession` 每次会话 jsonl 变化都调用 `extractSessionText` 把**整个文件**逐行 `JSON.parse` 后重写 `session_search` 行,无节流、无增量;`sessions-watcher.service.ts` 每 6 秒轮询,文件一变就触发。探针实测单次耗时:1537MB→10.7s(提取出 11MB 文本)、1525MB→9.7s、723MB→5.4s、517MB→4.2s;其中一个 1.5GB 文件正在被写入,于是不断触发全量重建。`ccd5c4bb` 修掉的标题整读只是让它不再 OOM 退出,这一处才是 CPU 与内存持续偏高的来源。运行进程日志佐证(`tmp/server-run.log`):启动以来触发会话同步 1955 次,末尾连续出现 `[perf] session sync (file) took 7385ms/7355ms`(同步本身无重活,是 `await` 让出时被索引重建占住事件循环所致),以及 `[api] POST /list took 5345ms`。需单独立项修复。
+- **未覆盖**:软键盘与安全区(刘海)下的真机表现未测,仅桌面浏览器的移动模拟;图片/视频从树打开的层级未逐一验收;保存路径仅上述一次误触,未做有意的保存验证。
+- **验收期间发现的独立问题(不属于 REQ-058,未修)**:dev API 进程(pid 随启动变化)运行 6.7 小时后内存 1.3GB、CPU 常驻约 1.3 个核(5 秒墙钟消耗 6.6~6.9 秒 CPU),`/health` 延迟在 0.13~4.0s 间抖动。**根因(已实测确认)**:`server/modules/search/session-search-indexer.ts` 的 `buildIndexForSession` 每次会话 jsonl 变化都调用 `extractSessionText` 把**整个文件**逐行 `JSON.parse` 后重写 `session_search` 行,无节流、无增量;`sessions-watcher.service.ts` 每 6 秒轮询,文件一变就触发。探针实测单次耗时:1537MB→10.7s(提取出 11MB 文本)、1525MB→9.7s、723MB→5.4s、517MB→4.2s;其中一个 1.5GB 文件正在被写入,于是不断触发全量重建。`ccd5c4bb` 修掉的标题整读只是让它不再 OOM 退出,这一处才是 CPU 与内存持续偏高的来源。运行进程日志佐证(`tmp/server-run.log`):启动以来触发会话同步 1955 次,末尾连续出现 `[perf] session sync (file) took 7385ms/7355ms`(同步本身无重活,是 `await` 让出时被索引重建占住事件循环所致),以及 `[api] POST /list took 5345ms`。**已立项为 REQ-059**(改增量更新);2026-12-01 11:10 重启过一次 dev API,约 40 分钟后 CPU 又回到 5 秒墙钟 5 秒以上,重启只能临时缓解。
+
+### REQ-059 四要素
+- **背景**:会话全文搜索(`2026-07-02-session-fulltext-search-design.md`)要解决的痛点是「想到某个主题,找不到之前聊过的 session」,做成了 FTS5 按 session 建索引。原 spec 对增量的预期是「单 session <1s」「利用 `updated_at` 检测变化,避免无谓重建」,实现都没做到:`session-search-indexer.ts` 的 `buildIndexForSession` 在会话 jsonl **每次变化**时都把整个文件逐行读、逐行 `JSON.parse`,再整段重写 `session_search` 的一行;`sessions-watcher` 每 6 秒轮询,无节流、无合并、无并发上限。会话文件比 spec 写作时大得多,本机 1920 个会话里有 20 个超过 20MB,最大两个各 1.5GB。
+- **实测(2026-12-01,本机)**:
+  - 单次重建耗时:1537MB→6.3~10.7s、723MB→2.9~5.4s、517MB→4.2s。其中**只把文件逐行读一遍就要约 5 秒**(1537MB),`JSON.parse` 只占 1.3 秒左右。
+  - dev API 重启后约 10 分钟,连续 3 分钟每 250ms 探测 `/health`:688 个样本,**中位数 208ms,p90 2.65s,p99 4.48s,最大 5.45s**;卡顿(>500ms)约 30 次,形态是每 10~30 秒一次、每次 1~5 秒的线性下降——即一个长任务独占事件循环。空闲时直连 `/health` 为 2~3ms。
+  - 不重启的后果:运行 6.7 小时后内存 1.3GB、CPU 常驻约 1.3 核;停止前一刻(约 8.5 小时)内存 2845MB、5 秒墙钟消耗 8.8 秒 CPU。
+  - `ccd5c4bb` 修的标题整读只是让它不再 OOM 退出;本条才是 CPU/内存持续偏高的来源。
+- **已否决的方向(都有实测依据,规格化时不必重试)**:
+  - **跳过工具结果行**(1.5GB 文件里 98% 的体积是 `tool_result`,解析后提取出的文本为空):判据 v2 能做到搜索结果完全不变、跳过 72.9% 的字节,但实测耗时 6.3s→5.5s,几乎没赢——瓶颈是读取,不是解析。而且零误伤的判据必须扫完整行,并依赖 Claude Code 的内部行格式。
+  - **只做合并 + 串行**:能消除叠加与并发抢占,但 1.5GB 的会话每次安静下来仍要独占 CPU 5~6 秒。Archie 2026-12-01 选择做真增量。
+  - **按大小跳过会话**:与原始需求矛盾——最大的会话恰恰是用户投入最多的,不应搜不到。
+- **目标**:会话有新内容时,只处理**新增的部分**并更新索引,使单次开销与「新增多少」成正比,而不是与「会话累计多大」成正比;搜索结果与现在一致(BM25 排序、snippet、session 级召回不变)。
+- **范围(待规格化确认)**:
+  - ① 索引器支持从上次处理到的位置继续:记录每个会话已处理的文件偏移/大小;文件只有追加时走增量,变短或被改写(压缩、fork)时回退全量。
+  - ② 明确 FTS5 行的更新方式:现在一个 session 一行 `content`。增量读到的文本仍需并入这一行;是保持整行替换(读省了、写仍是全量),还是改成分块多行(读和写都省,但影响 bm25 与 `snippet`),**需要在 spec 里二选一并给出实测**。
+  - ③ 保留合并与串行:同一会话在重建期间再次变化只处理一次;多个会话排队。
+  - ④ `buildAllIndexes` 首次全量与现有 `session_search` 数据的迁移/兼容。
+  - ⑤ Claude 与 Codex 两个同步器都要覆盖(`claude-session-synchronizer.provider.ts:111`、`codex-session-synchronizer.provider.ts:98`)。
+  - 不做:语义搜索、消息级定位、把 thinking 纳入索引(会改变搜索结果,属产品决策)。
+- **验收标准草稿**:① 一个 1.5GB 的会话追加一条消息后,索引更新的耗时与读取字节数与新增量成正比,不再出现秒级卡顿;② API 空闲时 `/health` p99 < 100ms(当前 p99 4.48s),持续 30 分钟无 >500ms 的尖峰;③ 同一组固定查询在改动前后的结果(会话集合与排序)一致;④ 会话被截断/改写后索引能回到正确状态;⑤ 两个 provider 都有定向测试;`npm run typecheck`、`npm run build` 通过。
+- **来源**:user:archie(2026-12-01,REQ-058 验收期间发现,选定「立新需求做真增量」)。
 - **来源**:user:archie(2026-11-30 UI 反馈)。
 
 ### REQ-037 四要素
