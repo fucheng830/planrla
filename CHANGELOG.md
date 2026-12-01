@@ -3,6 +3,27 @@
 All notable changes to Planrla will be documented in this file.
 
 
+## [0.17.0](https://github.com/fucheng830/planrla/compare/v0.16.0...v0.17.0) (2026-12-01)
+
+### New Features
+
+* **chat:** 图片上传改万向文件上传，支持多种格式 (REQ-060 走查续) ([e1fc512](https://github.com/fucheng830/planrla/commit/e1fc51276c262cd609ef372c85e27d62328f6749))
+* **chat:** 图片上传改万向文件上传，支持多种格式 (REQ-060 走查续) ([638ab31](https://github.com/fucheng830/planrla/commit/638ab31cb7e14cdb92beedbbbe6b781c9f48b360))
+* **ui:** 后台任务迁入扩展栏 tab（内容内嵌，不再弹窗）+ 消息盒子入口隐藏收尾 ([116c1ec](https://github.com/fucheng830/planrla/commit/116c1ec4b5c364ca33f9bc9bb1912f967a758eae))
+* **ui:** 后台任务入口迁移到扩展栏（定时后面）+ 移除提示条 + 输入框清理 ([bd965a9](https://github.com/fucheng830/planrla/commit/bd965a9fdf25f69697e802645dfbf963524aade7))
+
+### Bug Fixes
+
+* **chat:** 补提交 ChatComposer 的斜杠按钮移除与权限圆点改动 ([12c1086](https://github.com/fucheng830/planrla/commit/12c1086f7023ff12fe8959d1733d91aa297a681a))
+* **chat:** 令牌按钮改 wanxiang 同款——Zap 图标轻量胶囊 (REQ-060 走查续) ([8edaec5](https://github.com/fucheng830/planrla/commit/8edaec511ba971db0d5207a0fe8bc44156c137c7))
+* **chat:** 权限模式按钮改纯圆点（26px），宽度压缩 (REQ-060 走查续) ([06e8d24](https://github.com/fucheng830/planrla/commit/06e8d24820335894c368490396be4761debf54ad))
+* **chat:** 移除输入框底部的斜杠命令按钮 ([34a0caa](https://github.com/fucheng830/planrla/commit/34a0caacd090dca44711dc2da2b0f30a612ec3ba))
+* **sidebar:** Load more 按钮时机与对齐修正 (REQ-060 走查续) ([538602d](https://github.com/fucheng830/planrla/commit/538602de59d182a5063a1a0df9210e63b3fefcfb))
+
+### Maintenance
+
+* 建立 0.17.0-dev 开发通道 ([9bfb127](https://github.com/fucheng830/planrla/commit/9bfb127bb068e4e9e63dda0eff03f4d0a5813f97))
+
 ## [0.16.0](https://github.com/fucheng830/planrla/compare/v0.15.0-dev...v0.16.0) (2026-12-01)
 
 ### New Features
