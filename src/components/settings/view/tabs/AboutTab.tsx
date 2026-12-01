@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react';
+import { Bug as BugIcon, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_PLATFORM } from '../../../../constants/config';
 import { useVersionCheck } from '../../../../hooks/useVersionCheck';
@@ -8,6 +8,7 @@ import { Cloud, Users } from 'lucide-react';
 
 const DISCORD_URL = 'https://discord.gg/buxwujPNRE';
 const DOCS_URL = 'https://planrla.com/docs/plugin-overview';
+const GITHUB_ISSUES_URL = 'https://planrla.com/support';
 const NOMAD_URL = 'https://planrla.com';
 
 function DiscordIcon({ className }: { className?: string }) {
@@ -122,6 +123,15 @@ export default function AboutTab() {
 
       {/* Links */}
       <div className="flex flex-wrap gap-4 text-sm">
+        <a
+          href={GITHUB_ISSUES_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <BugIcon className="h-4 w-4" />
+          {t('actions.reportIssue', '报告问题')}
+        </a>
         <a
           href={DISCORD_URL}
           target="_blank"

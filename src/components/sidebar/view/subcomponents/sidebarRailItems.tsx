@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { Bug, CalendarDays, MessageSquare, Settings } from 'lucide-react';
+import { Bug, MessageSquare, Settings } from 'lucide-react';
 
 import type { WorkbenchRailFooterItem, WorkbenchRailItem } from '../../../workbench';
 
@@ -16,22 +16,23 @@ export function DiscordIcon({ className }: { className?: string }) {
 }
 
 /**
- * REQ-060（Archie 2026-12-01）：项目总览/研发流程移入右侧扩展栏（顶栏快捷按钮），
- * 消息盒子入口隐藏。rail 只保留 会话/日程。
+ * REQ-060（Archie 2026-12-01）：项目总览/消息盒子/研发流程/日程任务移出 rail——
+ * 总览/研发流程/日程任务进入右侧扩展栏（顶栏快捷按钮），消息盒子入口隐藏。
+ * rail 只保留 会话。
  */
 export function getSidebarRailItems(t: TFunction, completedSessionsCount: number): readonly WorkbenchRailItem[] {
   return [
     { id: 'sessions', label: t('search.modeSessions'), icon: MessageSquare, badge: completedSessionsCount > 0 ? 'completed' : undefined },
-    { id: 'schedule', label: t('common:tabs.schedule', 'Calendar'), icon: CalendarDays },
   ];
 }
 
-/** 设置/报告问题/加入社区,收进 rail 最底部(纯图标,名字只在 tooltip)。 */
+/**
+ * rail 最底部只保留设置（REQ-060，Archie 2026-12-01）：报告问题/加入社区
+ * 移入 设置 → 关于 tab（AboutTab 已有 Discord 链接与新增的报告问题入口）。
+ */
 export function getSidebarRailFooterItems(t: TFunction): readonly WorkbenchRailFooterItem[] {
   return [
     { id: 'settings', label: t('actions.settings'), icon: Settings },
-    { id: 'report-issue', label: t('actions.reportIssue'), icon: Bug, href: GITHUB_ISSUES_URL },
-    { id: 'join-community', label: t('actions.joinCommunity'), icon: DiscordIcon, href: DISCORD_INVITE_URL },
   ];
 }
 
