@@ -11,7 +11,7 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
-import { ImageIcon, XIcon, ArrowDownIcon, Loader2, Link2 as Link2Icon } from 'lucide-react';
+import { PaperclipIcon, XIcon, ArrowDownIcon, Loader2, Link2 as Link2Icon } from 'lucide-react';
 
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { useVoiceAvailable } from '../../hooks/useVoiceAvailable';
@@ -465,7 +465,7 @@ export default function ChatComposer({
               tooltip={{ content: t('input.attachImages') }}
               onClick={openImagePicker}
             >
-              <ImageIcon />
+              <PaperclipIcon />
             </PromptInputButton>
 
             {onVoiceTranscript && voiceAvailable && (

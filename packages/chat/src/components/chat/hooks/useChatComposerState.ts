@@ -493,6 +493,8 @@ export function useChatComposerState({
   }, []);
 
   const handleImageFiles = useCallback((files: File[]) => {
+    const isImage = (file: File) => file.type?.startsWith('image/');
+    const maxBytes = (file: File) => (isImage(file) ? 5 * 1024 * 1024 : 50 * 1024 * 1024);
     const validFiles = files.filter((file) => {
       try {
         if (!file || typeof file !== 'object') {
@@ -500,15 +502,12 @@ export function useChatComposerState({
           return false;
         }
 
-        if (!file.type || !file.type.startsWith('image/')) {
-          return false;
-        }
-
-        if (!file.size || file.size > 5 * 1024 * 1024) {
+        // 空文件拒绝；图片 5MB、其它格式 50MB
+        if (!file.size || file.size > maxBytes(file)) {
           const fileName = file.name || 'Unknown file';
           setImageErrors((previous) => {
             const next = new Map(previous);
-            next.set(fileName, 'File too large (max 5MB)');
+            next.set(fileName, isImage(file) ? 'File too large (max 5MB)' : 'File too large (max 50MB)');
             return next;
           });
           return false;
@@ -552,10 +551,11 @@ export function useChatComposerState({
   );
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
-    accept: {
-      'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'],
-    },
-    maxSize: 5 * 1024 * 1024,
+    // REQ-060 走查：万向文件上传——任意格式（回形针按钮，wanxiang 同款）。
+    // 图片走 base64 内嵌（5MB×5）；其它格式同样经 upload-images 端点转
+    // 临时文件并以路径注入 prompt，agent 可直接读取。
+    accept: undefined,
+    maxSize: 50 * 1024 * 1024,
     maxFiles: 5,
     onDrop: handleImageFiles,
     noClick: true,

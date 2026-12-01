@@ -1300,7 +1300,9 @@ app.post('/api/projects/:projectId/upload-images', authenticateToken, async (req
         const fs = (await import('fs')).promises;
         const os = (await import('os')).default;
 
-        // Configure multer for image uploads
+        // REQ-060 走查：万向文件上传——任意格式（图片 5MB、其它 50MB，共 5 个）。
+        // 非图片同样转 base64 data URL 走 handleImages 落临时文件，
+        // agent 经 prompt 中的路径直接读取。
         const storage = multer.diskStorage({
             destination: async (req, file, cb) => {
                 const uploadDir = path.join(os.tmpdir(), 'claude-ui-uploads', String(req.user.id));
@@ -1315,11 +1317,13 @@ app.post('/api/projects/:projectId/upload-images', authenticateToken, async (req
         });
 
         const fileFilter = (req, file, cb) => {
-            const allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
-            if (allowedMimes.includes(file.mimetype)) {
-                cb(null, true);
+            // 拒绝可执行与脚本类（安全底线）；其余格式放行
+            const blocked = ['.exe', '.bat', '.cmd', '.sh', '.ps1', '.msi', '.com', '.scr', '.vbs', '.dll'];
+            const ext = path.extname(file.originalname || '').toLowerCase();
+            if (blocked.includes(ext)) {
+                cb(new Error('Executable and script files are not allowed.'));
             } else {
-                cb(new Error('Invalid file type. Only JPEG, PNG, GIF, WebP, and SVG are allowed.'));
+                cb(null, true);
             }
         };
 
@@ -1327,7 +1331,7 @@ app.post('/api/projects/:projectId/upload-images', authenticateToken, async (req
             storage,
             fileFilter,
             limits: {
-                fileSize: 5 * 1024 * 1024, // 5MB
+                fileSize: 50 * 1024 * 1024, // 图片 5MB 由前端限制；其它格式 50MB
                 files: 5
             }
         });
@@ -1339,7 +1343,7 @@ app.post('/api/projects/:projectId/upload-images', authenticateToken, async (req
             }
 
             if (!req.files || req.files.length === 0) {
-                return res.status(400).json({ error: 'No image files provided' });
+                return res.status(400).json({ error: 'No files provided' });
             }
 
             try {
