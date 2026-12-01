@@ -173,10 +173,11 @@ test('sessionSearchStateDb：upsert→get 往返、delete、list 过滤', () => 
     assert.equal(sessionSearchStateDb.get('s2'), null);
     assert.deepEqual(sessionSearchStateDb.listNeedsRebuild(), []);
 
-    // phase
-    assert.equal(sessionSearchStateDb.getSearchPhase(), 'single');
-    sessionSearchStateDb.setSearchPhase('multi');
-    assert.equal(sessionSearchStateDb.getSearchPhase(), 'multi');
+    // phase（不假设缺省值：迁移测试可能先在同一个库里把它设过；只验证 set→get 往返）
+    const phaseBefore = sessionSearchStateDb.getSearchPhase();
+    const nextPhase = phaseBefore === 'multi' ? 'migrating' : 'multi';
+    sessionSearchStateDb.setSearchPhase(nextPhase);
+    assert.equal(sessionSearchStateDb.getSearchPhase(), nextPhase);
   } finally {
     process.env.DATABASE_PATH = prev;
     closeConnection();

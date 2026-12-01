@@ -13,9 +13,11 @@ import {
   USER_NOTIFICATION_PREFERENCES_TABLE_SCHEMA_SQL,
   VAPID_KEYS_TABLE_SCHEMA_SQL,
   TEAM_MESSAGES_TABLE_SCHEMA_SQL,
+  SESSION_SEARCH_STATE_TABLE_SCHEMA_SQL,
 } from '@/modules/database/schema.js';
 import { projectsDb } from '@/modules/database/repositories/projects.db.js';
 import { attributeSessionProjectPath } from '@/shared/utils.js';
+import { appConfigDb } from '@/modules/database/repositories/app-config.js';
 
 const SQLITE_UUID_SQL = `
 lower(hex(randomblob(4))) || '-' ||
@@ -512,6 +514,40 @@ const mergeCaseDuplicateProjects = (db: Database): void => {
   }
 };
 
+/**
+ * REQ-059 — session_search 增量索引的结构迁移（幂等，只建结构不扫 JSONL）。
+ *
+ * 阶段（app_config 的 `session_search.phase`，缺省 single）：
+ *  - 全新库（无 session_search 表）：INIT_SCHEMA_SQL 已建多行最终结构 → multi。
+ *  - 旧库（session_search 存在但缺 block_no 列）：旧单行结构 → 建 session_search_v2
+ *    影子表与 state 表 → migrating（后台迁移与全量重扫完成后由索引器切换）。
+ *  - 已有 block_no（新结构已就位）→ multi。
+ *
+ * FTS5 虚拟表不能 ALTER TABLE；影子表由 INIT/此迁移的 CREATE IF NOT EXISTS 提供。
+ */
+const migrateSessionSearchToIncremental = (db: Database): void => {
+  db.exec(SESSION_SEARCH_STATE_TABLE_SCHEMA_SQL);
+
+  const searchTableInfo = getTableInfo(db, 'session_search');
+  const hasBlockNo = searchTableInfo.some((c) => c.name === 'block_no');
+
+  if (searchTableInfo.length === 0) {
+    // 全新库：INIT_SCHEMA_SQL 已创建多行最终结构（session_search 本身含 block_no）
+    appConfigDb.set('session_search.phase', 'multi');
+    return;
+  }
+
+  if (!hasBlockNo) {
+    // 旧单行结构 → 建/确保影子表，标记 migrating；旧表继续服务查询
+    db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS session_search_v2 USING fts5(content, session_id UNINDEXED, provider UNINDEXED, project_path UNINDEXED, block_no UNINDEXED, tokenize = 'trigram')");
+    appConfigDb.set('session_search.phase', 'migrating');
+    return;
+  }
+
+  // 新结构已就位（含 block_no）→ multi
+  appConfigDb.set('session_search.phase', 'multi');
+};
+
 export const runMigrations = (db: Database) => {
   try {
     const usersTableInfo = db.prepare('PRAGMA table_info(users)').all() as { name: string }[];
@@ -623,6 +659,8 @@ export const runMigrations = (db: Database) => {
        WHERE project_path LIKE '%.worktree%'
          AND NOT EXISTS (SELECT 1 FROM sessions WHERE sessions.project_path = projects.project_path)`
     ).run();
+
+    migrateSessionSearchToIncremental(db);
 
     console.log('Database migrations completed successfully');
   } catch (error: any) {

@@ -127,13 +127,46 @@ CREATE TABLE IF NOT EXISTS app_config (
 `;
 
 export const SESSION_SEARCH_TABLE_SCHEMA_SQL = `
--- 会话全文搜索（FTS5 trigram 倒排索引）。详见 docs/superpowers/specs/2026-07-02-session-fulltext-search-design.md
+-- 会话全文搜索（FTS5 trigram 倒排索引）。
+-- REQ-059：从「一个会话一行」升级为「一个会话多块（按消息边界分块）」，
+-- block_no 记录块在会话内的顺序（从 0 起）。
+-- 详见 docs/superpowers/specs/2026-12-01-req059-session-search-incremental-index-design.md
 CREATE VIRTUAL TABLE IF NOT EXISTS session_search USING fts5(
   content,
   session_id UNINDEXED,
   provider UNINDEXED,
   project_path UNINDEXED,
+  block_no UNINDEXED,
   tokenize = 'trigram'
+);
+
+-- REQ-059 影子多行表（migrating 阶段由后台迁移填充；旧库的最终结构）。
+-- 列结构与 session_search 相同——切换时改名为 session_search。
+CREATE VIRTUAL TABLE IF NOT EXISTS session_search_v2 USING fts5(
+  content,
+  session_id UNINDEXED,
+  provider UNINDEXED,
+  project_path UNINDEXED,
+  block_no UNINDEXED,
+  tokenize = 'trigram'
+);
+`;
+
+export const SESSION_SEARCH_STATE_TABLE_SCHEMA_SQL = `
+-- REQ-059 每会话索引进度与 token 统计（增量更新的核心状态）。
+-- read_offset/file_size：源 JSONL 已处理到的字节偏移与当时大小；
+-- tokens：该会话全部块的 trigram token 数（含每块边界 +2 补偿）；
+-- needs_rebuild：迁移期旧索引无 offset，标记需从源文件全量重建；
+-- source_missing：源 JSONL 已被 provider 清理，保留旧索引不再增量。
+CREATE TABLE IF NOT EXISTS session_search_state (
+    session_id TEXT PRIMARY KEY,
+    jsonl_path TEXT,
+    read_offset INTEGER NOT NULL DEFAULT 0,
+    file_size INTEGER NOT NULL DEFAULT 0,
+    tokens INTEGER NOT NULL DEFAULT 0,
+    needs_rebuild BOOLEAN NOT NULL DEFAULT 0,
+    source_missing BOOLEAN NOT NULL DEFAULT 0,
+    updated_at TEXT
 );
 `;
 
@@ -294,6 +327,8 @@ ${LAST_SCANNED_AT_SQL}
 ${APP_CONFIG_TABLE_SCHEMA_SQL}
 
 ${SESSION_SEARCH_TABLE_SCHEMA_SQL}
+
+${SESSION_SEARCH_STATE_TABLE_SCHEMA_SQL}
 
 ${SESSION_COMPACTIONS_TABLE_SCHEMA_SQL}
 
