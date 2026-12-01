@@ -199,7 +199,7 @@
     "placeholderDefault": "输入您的消息...",
     "disabled": "输入已禁用",
     "attachFiles": "附加文件",
-    "attachImages": "附加图片",
+    "attachImages": "附加文件",
     "removeImage": "移除图片",
     "dropImagesHere": "将图片拖放到这里",
     "send": "发送",
