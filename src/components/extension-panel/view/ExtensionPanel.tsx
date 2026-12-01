@@ -6,6 +6,7 @@ import GitPanel from '../../git-panel/view/GitPanel';
 import { KanbanPanel } from '@planrla/kanban';
 import { CronPromptsPanel } from '@planrla/scheduler';
 import FileTree from '../../file-tree/view/FileTree';
+import { BackgroundTasksContent } from '../../background-tasks/view/BackgroundTasksPanel';
 import ErrorBoundary from '../../main-content/view/ErrorBoundary';
 import { OverviewPage } from '../../workbench/pages/OverviewPage';
 import { InboxPage } from '../../workbench/pages/InboxPage';
@@ -252,22 +253,9 @@ export default function ExtensionPanel({
         {activeTabId === 'cron' && (
           <CronPromptsPanel isVisible />
         )}
-        {/* REQ-060 续：后台任务 tab——点击 tab 时打开原 modal（面板本体不变）。
-            onOpenBackgroundTasks 由 AppContent 传入（setShowBackgroundTasks）。 */}
-        {activeTabId === 'backgroundTasks' && (
-          <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-            <p className="text-sm text-muted-foreground">{t('tabs.backgroundTasks')}</p>
-            <button
-              type="button"
-              onClick={() => onOpenBackgroundTasks?.()}
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              {t('tabs.backgroundTasks')}
-            </button>
-          </div>
-        )}
-        {/* REQ-060：工作台页面从 rail 移入扩展栏。滚动容器包一层，页面内部
-            自带响应式断点（sm/xl），面板 ~50% 宽度下正常折行。 */}
+        {/* REQ-060 续：后台任务——内容直接嵌入扩展栏 tab（不再开 modal）。 */}
+        {activeTabId === 'backgroundTasks' && <BackgroundTasksContent />}
+
         {activeTabId === 'overview' && (
           <div className="h-full overflow-y-auto">
             <ErrorBoundary showDetails>
