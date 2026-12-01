@@ -1256,6 +1256,108 @@ export async function extractFirstValidJsonlData<T>(
   return null;
 }
 
+/** 尾部倒读时每块的大小。标题状态行总是追加在文件末尾，通常第一块就能命中。 */
+const TITLE_SCAN_CHUNK_BYTES = 256 * 1024;
+/**
+ * 向前扫描的硬上限。标题行离末尾超过这个距离时放弃（返回 undefined），避免在
+ * 极端文件上无限倒读。16MB 远大于任何正常的"标题之后又追加"的内容。
+ */
+const TITLE_SCAN_MAX_BYTES = 16 * 1024 * 1024;
+
+/**
+ * 从会话 JSONL 文件末尾向前查找标题状态行，返回最近的一条。
+ *
+ * Claude Code 把 `ai-title` / `custom-title` / `last-prompt` 当作状态行，
+ * 每次更新都追加到文件末尾，所以只需要倒着读文件尾部，不必读整个文件。
+ * 之前的做法是 `readFile` + `split`：一个 500MB 的会话要占约 930MB 堆内存，
+ * 1.5GB 的会话会把 Node 默认堆直接撑爆（API 进程 OOM 退出）。
+ *
+ * 从末尾按块向前读，块与块之间正确拼接被截断的行；找不到返回 undefined。
+ */
+export async function readSessionTitleFromEnd(
+  filePath: string,
+  sessionId: string
+): Promise<string | undefined> {
+  let handle: fs.promises.FileHandle | null = null;
+  try {
+    handle = await fs.promises.open(filePath, 'r');
+    const { size } = await handle.stat();
+    if (size === 0) {
+      return undefined;
+    }
+
+    const limit = Math.min(size, TITLE_SCAN_MAX_BYTES);
+    let chunkEnd = size; // 当前块的结束偏移（不含）
+    let carry = ''; // 块开头被截断的半行，留待和前一块的结尾拼接
+
+    while (chunkEnd > size - limit) {
+      const chunkStart = Math.max(size - limit, chunkEnd - TITLE_SCAN_CHUNK_BYTES);
+      const buffer = Buffer.alloc(chunkEnd - chunkStart);
+      await handle.read(buffer, 0, buffer.length, chunkStart);
+
+      const text = buffer.toString('utf8');
+      // 当前块的第一行是被截断的半行（除非正好从文件开头开始）
+      const firstLineIsPartial = chunkStart > 0;
+      const lines = text.split('\n');
+      const head = firstLineIsPartial ? lines.shift() ?? '' : '';
+      // 最末尾那行如果后面没有换行，它是完整的；拼上后一块带来的半行
+      lines[lines.length - 1] += carry;
+
+      for (let index = lines.length - 1; index >= 0; index -= 1) {
+        const title = extractTitleStateRow(lines[index], sessionId);
+        if (title !== undefined) {
+          return title;
+        }
+      }
+
+      if (!firstLineIsPartial) {
+        break; // 已经读到文件开头
+      }
+      carry = head + carry;
+      chunkEnd = chunkStart;
+    }
+  } catch {
+    // 文件不存在或不可读时同步流程不应中断，与之前的行为保持一致。
+  } finally {
+    await handle?.close().catch(() => {});
+  }
+
+  return undefined;
+}
+
+/** 解析一行，若是属于该 session 的标题状态行则返回标题，否则返回 undefined。 */
+function extractTitleStateRow(line: string, sessionId: string): string | undefined {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed[0] !== '{') {
+    return undefined;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return undefined;
+  }
+
+  const data = parsed as Record<string, unknown>;
+  // 与原 extractSessionAiTitleFromEnd 保持一致：必须是对应类型的行，且 session 匹配
+  const eventType = typeof data.type === 'string' ? data.type : undefined;
+  if (data.sessionId !== sessionId) {
+    return undefined;
+  }
+
+  const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+  const aiTitle = text(data.aiTitle);
+  const lastPrompt = text(data.lastPrompt);
+  const customTitle = text(data.customTitle);
+
+  if (eventType === 'ai-title' && aiTitle?.trim()) return aiTitle;
+  if (eventType === 'custom-title' && customTitle?.trim()) return customTitle;
+  if (eventType === 'last-prompt' && lastPrompt?.trim()) return lastPrompt;
+
+  return undefined;
+}
+
 /**
  * Message-level fork helper: streams a source NDJSON/JSONL file line by line
  * into targetPath, stopping after writing the line whose timestamp reaches
