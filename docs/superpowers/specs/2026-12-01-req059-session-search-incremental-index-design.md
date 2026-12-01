@@ -188,6 +188,8 @@ FTS5 的 bm25 文档行数和平均长度基于全表，即使 `searchSessions` 
 | `migrating` | 旧表仍在；影子多行表后台构建 | 仍查旧表，不暴露迁移中间态 |
 | `multi` | 多行影子表已原子替换为 `session_search` | 按会话重算 BM25 |
 
+**切换后立即对账一次**（实施中发现的行为增强，E2E 发现）：影子行复制只覆盖「旧索引已有的会话」，从未索引过的会话不在其中；切换成功后必须立即执行 `reconcileOnStartup`（补齐 + 孤儿清理），否则这些会话会持续缺失。真实环境验证：切换后 reconcile 469/469（补齐 433 + 追平 36）。
+
 `runMigrations` 只创建状态表、检测旧/新 FTS schema、准备影子表并标记阶段；不在数据库初始化函数内扫描 JSONL。新库由 `INIT_SCHEMA_SQL` 创建最终多行表并置 `multi`。旧库置 `migrating`，`server/index.js` 在 `server.listen` 后启动后台迁移、全量重扫与原子切换。
 
 ### 影子表迁移与原子切换
