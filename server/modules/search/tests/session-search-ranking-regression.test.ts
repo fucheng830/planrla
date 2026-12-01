@@ -393,6 +393,14 @@ test('语料覆盖度: 40 条消息、32 个查询、≥20 个查询命中 ≥3 
 });
 
 test('排序回归: 32 个查询上「多行重算」与「单行 bm25」的排序完全一致', () => {
+  // 两侧各自按 (score, session_id) 显式排序后比较完整序列：
+  // 不依赖 SQL 的默认返回行序（FTS5 MATCH 不保证行序），也不依赖 Map 插入顺序。
+  const orderOf = (m: RankMap): Array<[string, number]> =>
+    [...m.entries()].sort((a, b) => {
+      if (Math.abs(a[1] - b[1]) <= EPS) return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
+      return a[1] - b[1];
+    });
+
   for (const q of QUERIES) {
     const base = singleRank(singleDb, q);
     const mine = blockRank(blockDb, q);
@@ -404,7 +412,7 @@ test('排序回归: 32 个查询上「多行重算」与「单行 bm25」的排�
       `命中集合大小不同: ${q} base=[${idsBase}] mine=[${idsMine}]`,
     );
 
-    // 数值一致（弱于排序但更锋利：公式/分块/计数任何一处偏差都会先在这里爆）
+    // 数值一致（更锋利：公式/分块/计数任何一处偏差都会先在这里爆）
     for (const sid of idsBase) {
       const bs = base.get(sid)!;
       const ms = mine.get(sid)!;
@@ -414,17 +422,14 @@ test('排序回归: 32 个查询上「多行重算」与「单行 bm25」的排�
       );
     }
 
-    // 排序一致：EPS 内并列跳过，其余要求相对次序完全一致
-    const rankMine = new Map(idsMine.map((id, i) => [id, i]));
-    for (let i = 0; i < idsBase.length; i++) {
-      for (let j = i + 1; j < idsBase.length; j++) {
-        const delta = Math.abs(base.get(idsBase[i])! - base.get(idsBase[j])!);
-        if (delta <= EPS) continue;
-        assert.ok(
-          rankMine.get(idsBase[i])! < rankMine.get(idsBase[j])!,
-          `次序颠倒: ${q} ${idsBase[i]}(base=${base.get(idsBase[i])}) 应排在 ${idsBase[j]}(base=${base.get(idsBase[j])}) 之前, mine 位置 ${rankMine.get(idsBase[i])} vs ${rankMine.get(idsBase[j])}`,
-        );
-      }
-    }
+    // 排序一致：两侧按 (score, sid) 显式排序，序列必须完全相同
+    // （EPS 内的并列两侧都按 sid 同序排列，因此天然一致）
+    const orderBase = orderOf(base).map(([sid]) => sid);
+    const orderMine = orderOf(mine).map(([sid]) => sid);
+    assert.deepEqual(
+      orderBase,
+      orderMine,
+      `次序不一致: ${q}\n  base=[${orderBase.join(', ')}]\n  mine=[${orderMine.join(', ')}]`,
+    );
   }
 });
