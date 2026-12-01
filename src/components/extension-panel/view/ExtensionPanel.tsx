@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarClock, FileText, Folder, GitBranch, Globe, KanbanSquare, Plus, X } from 'lucide-react';
+import { CalendarClock, FileText, Folder, GitBranch, Globe, Inbox, KanbanSquare, LayoutDashboard, Plus, Route, X } from 'lucide-react';
 
 import GitPanel from '../../git-panel/view/GitPanel';
 import { KanbanPanel } from '@planrla/kanban';
 import { CronPromptsPanel } from '@planrla/scheduler';
 import FileTree from '../../file-tree/view/FileTree';
+import ErrorBoundary from '../../main-content/view/ErrorBoundary';
+import { OverviewPage } from '../../workbench/pages/OverviewPage';
+import { InboxPage } from '../../workbench/pages/InboxPage';
+import { WorkflowPage } from '../../workbench/pages/WorkflowPage';
 import type { Project } from '../../../types/app';
 import type { SettingsMainTab } from '../../settings/types/types';
 import type { ExtensionTabId, StaticExtensionTabId } from '../hooks/useExtensionPanel';
@@ -16,6 +20,8 @@ import { createReviewFileOpenHandler, type ExtensionFileOpenOptions } from './su
 
 type ExtensionPanelProps = {
   selectedProject: Project;
+  /** All projects (OverviewPage/WorkflowPage project pickers). */
+  projects: Project[];
   onFileOpen?: (filePath: string, options?: ExtensionFileOpenOptions) => void;
   onShowSettings?: (tab?: SettingsMainTab) => void;
   /** Controlled tab state — owned by useExtensionPanel in AppContent so the
@@ -36,6 +42,10 @@ const TAB_META: Record<StaticExtensionTabId, { labelKey: string; icon: typeof Fi
   browser: { labelKey: 'extensionPanel.tabs.browser', icon: Globe },
   kanban: { labelKey: 'tabs.kanban', icon: KanbanSquare },
   cron: { labelKey: 'tabs.cron', icon: CalendarClock },
+  // REQ-060：工作台页面从 rail 移入扩展栏（Archie 2026-12-01）
+  overview: { labelKey: 'common:tabs.overview', icon: LayoutDashboard },
+  inbox: { labelKey: 'common:tabs.inbox', icon: Inbox },
+  workflow: { labelKey: 'common:tabs.workflow', icon: Route },
   // REQ-059 验收后隐藏 browserUse（智能体浏览器会话）入口——功能代码保留，
   // 需要恢复时把 browserUse 加回 TAB_META 即可。
 };
@@ -48,6 +58,7 @@ const MIN_PANEL_WIDTH = 300;
  */
 export default function ExtensionPanel({
   selectedProject,
+  projects,
   onFileOpen,
   onShowSettings,
   openTabs,
@@ -236,6 +247,34 @@ export default function ExtensionPanel({
         )}
         {activeTabId === 'cron' && (
           <CronPromptsPanel isVisible />
+        )}
+        {/* REQ-060：工作台页面从 rail 移入扩展栏。滚动容器包一层，页面内部
+            自带响应式断点（sm/xl），面板 ~50% 宽度下正常折行。 */}
+        {activeTabId === 'overview' && (
+          <div className="h-full overflow-y-auto">
+            <ErrorBoundary showDetails>
+              <OverviewPage
+                project={selectedProject}
+                projects={projects}
+                onOpenWorkflow={() => onOpenTab('workflow')}
+                onOpenInbox={() => onOpenTab('inbox')}
+              />
+            </ErrorBoundary>
+          </div>
+        )}
+        {activeTabId === 'inbox' && (
+          <div className="h-full overflow-y-auto">
+            <ErrorBoundary showDetails>
+              <InboxPage project={selectedProject} />
+            </ErrorBoundary>
+          </div>
+        )}
+        {activeTabId === 'workflow' && (
+          <div className="h-full overflow-y-auto">
+            <ErrorBoundary showDetails>
+              <WorkflowPage projectName={selectedProject.displayName} projects={projects} />
+            </ErrorBoundary>
+          </div>
         )}
 
         {/* Per-project file trees — each open tab keeps its FileTree mounted so

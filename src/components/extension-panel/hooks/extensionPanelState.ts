@@ -2,7 +2,17 @@ import type { Project } from '../../../types/app';
 
 // REQ-059 验收后 browserUse（智能体浏览器会话）入口隐藏；功能代码保留，
 // 恢复入口时把 'browserUse' 加回本联合类型并补回 ExtensionPanel TAB_META。
-export type StaticExtensionTabId = 'markdown' | 'review' | 'browser' | 'kanban' | 'cron';
+export type StaticExtensionTabId =
+  | 'markdown'
+  | 'review'
+  | 'browser'
+  | 'kanban'
+  | 'cron'
+  // REQ-060：工作台页面（原 rail 的 overview/inbox/workflow）移入扩展栏。
+  // 这些 tab 的内容是全功能工作台页面（非面板小件），渲染在 ExtensionPanel。
+  | 'overview'
+  | 'inbox'
+  | 'workflow';
 export type ProjectFileTabId = `files:${string}`;
 export type ExtensionTabId = StaticExtensionTabId | ProjectFileTabId;
 export type ExtensionPanelState = {

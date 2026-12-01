@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Folder, X } from 'lucide-react';
 import { ChatInterface } from '@planrla/chat';
 
 import FileRefContextMenu from '../../chat/view/FileRefContextMenu';
 import ExtensionPanel from '../../extension-panel/view/ExtensionPanel';
-import type { ExtensionPanelController, ExtensionTabId } from '../../extension-panel/hooks/useExtensionPanel';
+import type { ExtensionTabId } from '../../extension-panel/hooks/useExtensionPanel';
 import { isProjectFileTab } from '../../extension-panel/hooks/extensionPanelState';
 import FileTree from '../../file-tree/view/FileTree';
 import GitRepositoryModal from '../../git-panel/view/modals/GitRepositoryModal';
@@ -15,10 +14,6 @@ import { usePaletteOpsRegister } from '../../../contexts/PaletteOpsContext';
 import { useUiPreferences } from '../../../hooks/useUiPreferences';
 import { useEditorSidebar } from '../../code-editor/hooks/useEditorSidebar';
 import EditorSidebar from '../../code-editor/view/EditorSidebar';
-import { OverviewPage } from '../../workbench/pages/OverviewPage';
-import { InboxPage } from '../../workbench/pages/InboxPage';
-import { WorkflowPage } from '../../workbench/pages/WorkflowPage';
-import { SchedulePage } from '../../workbench/pages/SchedulePage';
 
 import MainContentHeader from './subcomponents/MainContentHeader';
 import MainContentStateView from './subcomponents/MainContentStateView';
@@ -49,11 +44,9 @@ function MainContent({
   onForkAtMessage,
   extensionPanel,
 }: MainContentProps) {
-  const { t } = useTranslation();
   const { preferences } = useUiPreferences();
   const { autoExpandTools, showRawParameters, showThinking, autoScrollToBottom, sendByCtrlEnter } = preferences;
 
-  const [browserUseEnabled, setBrowserUseEnabled] = useState(false);
   // REQ-058 — panel controller is owned by AppContent (shared with the sidebar).
   const {
     isOpen: isExtensionOpen,
@@ -187,51 +180,15 @@ function MainContent({
             </div>
           )}
 
-          {activeTab === 'overview' && (
-            <div className="h-full">
-              <ErrorBoundary showDetails>
-                <OverviewPage
-                  project={selectedProject}
-                  projects={projects}
-                  onOpenWorkflow={() => setActiveTab('workflow')}
-                  onOpenInbox={() => setActiveTab('inbox')}
-                />
-              </ErrorBoundary>
-            </div>
-          )}
-
-          {activeTab === 'inbox' && (
-            <div className="h-full">
-              <ErrorBoundary showDetails>
-                <InboxPage project={selectedProject} />
-              </ErrorBoundary>
-            </div>
-          )}
-
-          {activeTab === 'workflow' && (
-            <div className="h-full">
-              <ErrorBoundary showDetails>
-                <WorkflowPage projectName={selectedProject.displayName} projects={projects} />
-              </ErrorBoundary>
-            </div>
-          )}
-
-          {activeTab === 'schedule' && (
-            <div className="h-full">
-              <ErrorBoundary showDetails>
-                <SchedulePage
-                  projectId={selectedProject.projectId}
-                  projectPath={selectedProject.fullPath ?? selectedProject.path ?? ''}
-                />
-              </ErrorBoundary>
-            </div>
-          )}
+          {/* REQ-060：overview/inbox/workflow/schedule 工作台页面已移入右侧扩展栏
+              （ExtensionPanel 渲染），主区不再承载全屏工作台页。 */}
 
         </div>
 
         {isExtensionOpen && selectedProject && !isMobile && (
           <ExtensionPanel
             selectedProject={selectedProject}
+            projects={projects ?? []}
             // Review 标签带 diffInfo 打开（以 diff 形式展示）；项目文件树带其所属
             // 项目的 projectId；都不带时回退到当前选中项目。
             onFileOpen={(filePath, options) =>
@@ -262,7 +219,7 @@ function MainContent({
                 }}
               >
                 <X className="h-4 w-4" />
-                <span className="truncate max-w-40">
+                <span className="max-w-40 truncate">
                   {extensionActiveFileTab ? extensionFileProjects[extensionActiveFileTab]?.displayName : ''}
                 </span>
               </button>

@@ -1,4 +1,4 @@
-import { CalendarClock, type LucideIcon } from 'lucide-react';
+import { CalendarClock, Inbox, LayoutDashboard, Route, type LucideIcon } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -37,11 +37,31 @@ type PluginTab = {
 type TabDefinition = BuiltInTab | PluginTab;
 
 /**
- * Header quick buttons for things the left rail does NOT cover: cron toggles
- * a tab in the right-side extension panel; plugin tabs replace the main
- * content. Workbench pages (overview/inbox/workflow/schedule) live in the
- * rail only — no header duplicates.
+ * Header quick buttons (REQ-060)：工作台页面（总览/消息盒子/研发流程）从 rail
+ * 移入扩展栏后，顶栏在「定时」旁提供快捷入口；cron 切换扩展栏对应 tab；
+ * plugin tabs 替换主内容。
  */
+const OVERVIEW_TAB: BuiltInTab = {
+  kind: 'builtin',
+  id: 'overview',
+  labelKey: 'common:tabs.overview',
+  icon: LayoutDashboard,
+};
+
+const INBOX_TAB: BuiltInTab = {
+  kind: 'builtin',
+  id: 'inbox',
+  labelKey: 'common:tabs.inbox',
+  icon: Inbox,
+};
+
+const WORKFLOW_TAB: BuiltInTab = {
+  kind: 'builtin',
+  id: 'workflow',
+  labelKey: 'common:tabs.workflow',
+  icon: Route,
+};
+
 const CRON_TAB: BuiltInTab = {
   kind: 'builtin',
   id: 'cron',
@@ -58,7 +78,7 @@ export default function MainContentTabSwitcher({
   const { t } = useTranslation();
   const { plugins } = usePlugins();
 
-  const builtInTabs: BuiltInTab[] = [CRON_TAB];
+  const builtInTabs: BuiltInTab[] = [OVERVIEW_TAB, INBOX_TAB, WORKFLOW_TAB, CRON_TAB];
 
   const pluginTabs: PluginTab[] = plugins
     .filter((p) => p.enabled)
@@ -94,16 +114,9 @@ export default function MainContentTabSwitcher({
                   setActiveTab(isActive ? 'chat' : tab.id);
                   return;
                 }
-                // Workbench pages are full main-area views. Clicking the
-                // already-active page is a stable navigation action, not a
-                // hidden return-to-chat toggle.
-                const workbenchTarget = getWorkbenchPageTarget(tab.id);
-                if (workbenchTarget) {
-                  setActiveTab(workbenchTarget);
-                  return;
-                }
+                // REQ-060：工作台页面（总览/消息盒子/研发流程）与 cron 一样，
+                // 都切换右侧扩展栏对应 tab——主区不再渲染全屏工作台页。
                 if (tab.kind === 'builtin') {
-                  // Kanban/cron/browserUse live in the right-side extension panel.
                   onToggleExtensionTab?.(tab.id as ExtensionTabId);
                 }
               }}

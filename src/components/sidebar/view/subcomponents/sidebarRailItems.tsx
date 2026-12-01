@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { Bug, CalendarDays, Inbox, KanbanSquare, LayoutDashboard, MessageSquare, Settings } from 'lucide-react';
+import { Bug, CalendarDays, MessageSquare, Settings } from 'lucide-react';
 
 import type { WorkbenchRailFooterItem, WorkbenchRailItem } from '../../../workbench';
 
@@ -15,12 +15,13 @@ export function DiscordIcon({ className }: { className?: string }) {
   );
 }
 
+/**
+ * REQ-060（Archie 2026-12-01）：项目总览/研发流程移入右侧扩展栏（顶栏快捷按钮），
+ * 消息盒子入口隐藏。rail 只保留 会话/日程。
+ */
 export function getSidebarRailItems(t: TFunction, completedSessionsCount: number): readonly WorkbenchRailItem[] {
   return [
     { id: 'sessions', label: t('search.modeSessions'), icon: MessageSquare, badge: completedSessionsCount > 0 ? 'completed' : undefined },
-    { id: 'overview', label: t('common:tabs.overview', 'Overview'), icon: LayoutDashboard },
-    { id: 'inbox', label: t('common:tabs.inbox', 'Inbox'), icon: Inbox },
-    { id: 'workflow', label: t('common:tabs.workflow', 'Workflow'), icon: KanbanSquare },
     { id: 'schedule', label: t('common:tabs.schedule', 'Calendar'), icon: CalendarDays },
   ];
 }
