@@ -92,7 +92,7 @@ import { createA2aMcpRouter } from './modules/a2a/mcp.route.js';
 import { createA2aInboundRouter } from './modules/a2a/inbound.route.js';
 import { createA2aConfigRouter } from './modules/a2a/config.route.js';
 import { startA2aDiscovery } from './modules/a2a/discovery.service.js';
-import { isIndexEmpty, buildAllIndexes } from './modules/search/session-search-indexer.js';
+import { runSessionSearchBootstrap } from './modules/search/session-search-indexer.js';
 import voiceRoutes from './voice-proxy.js';
 import browserUseRoutes from './modules/browser-use/browser-use.routes.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
@@ -2000,17 +2000,19 @@ async function startServer() {
         // Configure Web Push (VAPID keys)
         configureWebPush();
 
-        // 首次全量构建会话搜索索引（后台，不阻塞 server.listen）
+        // REQ-059 — session_search 三阶段启动（后台，不阻塞 server.listen）：
+        //   migrating: 影子行复制 → 全量重扫 → 原子切换（首次升级，约 7.1GB 扫描）
+        //   multi:     对账（追平/补齐/孤儿清理）
+        //   single:    兼容旧库（正常装机不会出现；旧表继续服务）
         try {
-          if (isIndexEmpty()) {
-            console.log(`${c.info('[INFO]')} Session search index empty, building in background...`);
-            buildAllIndexes((done, total) => {
-              if (done % 50 === 0 || done === total) console.log(`${c.dim(`[search] indexing ${done}/${total}`)}`);
-            }).then(() => {
-              console.log(`${c.ok('[OK]')} Session search index built`);
-            }).catch(err => console.error('[search] background build failed:', err?.message));
-          }
-        } catch (e) { console.error('[search] index check failed:', e?.message); }
+          runSessionSearchBootstrap((label, done, total) => {
+            if (total > 0 && (done % 50 === 0 || done === total)) {
+              console.log(`${c.dim(`[search] ${label} ${done}/${total}`)}`);
+            }
+          }).then((summary) => {
+            console.log(`${c.ok('[OK]')} session search bootstrap done`, summary);
+          }).catch(err => console.error('[search] bootstrap failed:', err?.message));
+        } catch (e) { console.error('[search] bootstrap check failed:', e?.message); }
 
         // Check if running in production mode (dist folder exists)
         const distIndexPath = path.join(APP_ROOT, 'dist', 'index.html');

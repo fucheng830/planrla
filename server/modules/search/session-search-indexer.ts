@@ -109,6 +109,7 @@ function parseLine(line: string): LineParseResult {
 /**
  * 从文件 fromOffset 起读取到 endOffset（不含），按 \n 分行解析。
  * 只解析完整行（以 \n 结尾）；半行不消费——调用方以 stopOffset 续读。
+ * 分块读取（每段 8MB），原始 JSONL 不整份进内存（spec：逐行流式解析）。
  * 返回消息文本、新的停止位置（最后一个 \n 之后）与坏行数。
  */
 async function parseFromOffset(
@@ -120,26 +121,49 @@ async function parseFromOffset(
   try {
     const length = endOffset - fromOffset;
     if (length <= 0) return { texts: [], stopOffset: fromOffset, badLines: 0 };
-    const buffer = Buffer.alloc(length);
-    await handle.read(buffer, 0, length, fromOffset);
-    // 只处理到最后一个 \n（0x0A）：其后是半行（写入进行中），不消费
-    let lastNewline = -1;
-    for (let i = length - 1; i >= 0; i--) {
-      if (buffer[i] === 0x0a) {
-        lastNewline = i;
-        break;
-      }
-    }
-    if (lastNewline === -1) return { texts: [], stopOffset: fromOffset, badLines: 0 };
-    const complete = buffer.subarray(0, lastNewline + 1).toString('utf8');
+    const READ_CHUNK = 8 * 1024 * 1024;
     let badLines = 0;
     const texts: string[] = [];
-    for (const line of complete.split('\n')) {
-      const parsed = parseLine(line);
-      if (parsed.kind === 'message') texts.push(parsed.text);
-      else if (parsed.kind === 'bad') badLines++;
+    let carry = '';            // 跨读取块的半行前缀
+    let carryBytes = 0;        // carry 的字节数（含其后的换行）
+    let position = fromOffset; // 已消费到的文件偏移（含 carry 之后的换行）
+    let remaining = length;
+    while (remaining > 0) {
+      const toRead = Math.min(remaining, READ_CHUNK);
+      const buffer = Buffer.alloc(toRead);
+      await handle.read(buffer, 0, toRead, position);
+      // 本块内最后一个 \n：其后是半行（可能跨块），留作 carry
+      let lastNewline = -1;
+      for (let i = toRead - 1; i >= 0; i--) {
+        if (buffer[i] === 0x0a) {
+          lastNewline = i;
+          break;
+        }
+      }
+      const completePart = lastNewline >= 0 ? buffer.subarray(0, lastNewline + 1) : Buffer.alloc(0);
+      // carry（上个块的尾半行）+ 本块完整部分 = 可安全按行解析的字节
+      const safeBytes = Buffer.concat([Buffer.from(carry, 'utf8'), completePart]);
+      const safeText = safeBytes.toString('utf8');
+      const lines = safeText.split('\n');
+      // safeText 以 \n 结尾 → split 最后一个元素是空串（完整部分末尾），丢弃
+      if (lines.length > 0) lines.pop();
+      for (const line of lines) {
+        const parsed = parseLine(line);
+        if (parsed.kind === 'message') texts.push(parsed.text);
+        else if (parsed.kind === 'bad') badLines++;
+      }
+      position += carryBytes + lastNewline + 1;
+      // 新 carry：本块最后半个行（\n 之后到块尾）
+      if (lastNewline >= 0) {
+        carry = buffer.subarray(lastNewline + 1).toString('utf8');
+        carryBytes = toRead - lastNewline - 1;
+      } else {
+        carry = carry + buffer.toString('utf8');
+        carryBytes += toRead;
+      }
+      remaining -= toRead;
     }
-    return { texts, stopOffset: fromOffset + lastNewline + 1, badLines };
+    return { texts, stopOffset: position, badLines };
   } finally {
     await handle.close();
   }
