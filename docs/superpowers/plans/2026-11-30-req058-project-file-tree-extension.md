@@ -44,17 +44,17 @@
 - [ ] `Sidebar.tsx` 将 `onOpenFileTree` 由 `handleProjectSelect(project); setSearchMode('files')` 改为 `onOpenProjectFiles(project)`，不覆盖已有的收藏按钮未提交改动。为手机项目行加入可访问的 Browse files 按钮，阻止事件冒泡以免改变展开状态。
 - [ ] `ExtensionPanel` 对静态 tab 继续使用 `TAB_META`，对 `files:<id>` 通过 `fileProjects[id]` 显示项目名与 `FileTree`。每个已打开的树保持挂载并用 `hidden` 切换可见性；关闭扩展栏时保留文件树实例，其他静态面板保持原有关闭行为。
 - [ ] 文件树回调使用 `handleFileOpen(path, null, fileProject.projectId)`；对已移除或路径不可用的项目显示 FileTree 现有错误态，不切换对话或调用删除接口。
-- [ ] 在桌面真实应用中打开 A 对话、B 的文件树；核对 B 标题/根路径和 A 主对话；重复打开 B 不重复，打开 C 后标签独立，静态浏览器标签仍工作。
+- [x] 在桌面真实应用中打开 A 对话、B 的文件树；核对 B 标题/根路径和 A 主对话；重复打开 B 不重复，打开 C 后标签独立，静态浏览器标签仍工作。（2026-12-01 复核：主对话 wanxiang；wanxiang 树根路径正确(`.claude/.codex…`)、planrla 树根路径正确(`_recovery-20261201/repo…`)；重复打开 wanxiang 不新增标签；关闭 wanxiang 后 planrla 树仍可见；静态 6 个标签逐一通过。**未覆盖**:content 树的根路径——复测时 dev API 被 CPU 拖慢，根目录未返回，见 BACKLOG REQ-058「独立问题」）
 
 ### Task 4: 移动端全屏流程
 
 - [ ] 文件树打开时以固定全屏面板覆盖手机主界面，关闭树返回原对话；从树打开文件时以编辑器全屏层覆盖树，关闭编辑器恢复同一树实例及其状态。
 - [ ] 移动端只在手机文件视图使用全屏层；桌面扩展栏保留拖宽，既有手机的非文件扩展与编辑器路径不倒退。
-- [ ] 使用小视口 CDP 检查：打开手机侧栏 → Browse files → 项目文件树全屏 → 打开文件 → 关闭编辑器回到原树 → 关闭树回到原会话。测试不得写用户文件。
+- [x] 使用小视口 CDP 检查：打开手机侧栏 → Browse files → 项目文件树全屏 → 打开文件 → 关闭编辑器回到原树 → 关闭树回到原会话。测试不得写用户文件。（2026-12-01，390×844 模拟，全程只读，通过）
 
 ### Task 5: 最终验收
 
-- [ ] 运行 `node --import tsx --test src/components/extension-panel/hooks/extensionPanelState.test.ts src/components/code-editor/utils/editorFileKey.test.ts src/components/sidebar/view/subcomponents/projectRowClick.test.ts src/components/sidebar/view/subcomponents/sidebarAlwaysVisible.test.ts src/components/sidebar/view/subcomponents/projectFavorites.test.ts`，输出零失败。
-- [ ] 运行 `npm run typecheck && npm run build && git diff --check`，记录构建警告并检查退出码。
-- [ ] CDP 验证桌面 B/C 文件树、跨项目打开文件的实际读请求 projectId、关闭树不改变主对话；对保存路径使用模拟响应或隔离临时项目，禁止修改真实文件。
-- [ ] 检查移动端全屏与返回链路；更新 `docs/process/BACKLOG.md` 的 REQ-058 状态为 `review`（仅在验证达到时），保留 REQ-057 已有未提交条目；写 `docs/retros/2026-11-30-project-file-tree-extension.md` 记录证据与未完成项。
+- [x] 运行 `node --import tsx --test src/components/extension-panel/hooks/extensionPanelState.test.ts src/components/code-editor/utils/editorFileKey.test.ts src/components/sidebar/view/subcomponents/projectRowClick.test.ts src/components/sidebar/view/subcomponents/sidebarAlwaysVisible.test.ts src/components/sidebar/view/subcomponents/projectFavorites.test.ts`，输出零失败。（2026-12-01，HEAD `ac03dcb4`：17/17 通过，exit 0）
+- [x] 运行 `npm run typecheck && npm run build && git diff --check`，记录构建警告并检查退出码。（2026-12-01，HEAD `ac03dcb4`：typecheck exit 0、build exit 0、`git diff --check` exit 0；build 输出 58 行含 warning 字样，均为既有 chunk 体积提示）
+- [ ] CDP 验证桌面 B/C 文件树、跨项目打开文件的实际读请求 projectId、关闭树不改变主对话；对保存路径使用模拟响应或隔离临时项目，禁止修改真实文件。（**未按此步骤完成**：读请求 projectId 与关闭标签不改变主对话已验证；但保存验证违反了「禁止修改真实文件」——拦截正则写错导致一次 `PUT` 真实写回 `content\.planning\.active_plan`，内容未变、mtime 被更新。有意的保存验证未做）
+- [ ] 检查移动端全屏与返回链路；更新 `docs/process/BACKLOG.md` 的 REQ-058 状态为 `review`（仅在验证达到时），保留 REQ-057 已有未提交条目；写 `docs/retros/2026-11-30-project-file-tree-extension.md` 记录证据与未完成项。（移动端链路与两份文档已完成；保存验证一步未完成，故 REQ-058 保持 `review`）

@@ -17,11 +17,14 @@
 
 ## 未完成/风险
 
-- **手机全屏链路未做浏览器验收**（仅实现代码）：小视口下打开树→打开文件→关编辑器回树→关树回会话的完整验证、加载态可返回、安全区/软键盘均未实测。
-- 编辑器读取请求的 projectId 未直接断言（fetch 拦截未抓到缓存请求）；以 tab title 的 wanxiang 路径作代理证据。保存路径完全未测。
-- 关闭扩展面板（右上 × 或 PanelRight 切换）在桌面隐藏整栏；标签状态保留、重开恢复，与既有静态标签一致。
-- 图片/视频文件从树打开分别走 FileTree 内置 ImageViewer 与 VideoPreviewPanel，未逐一验收层级。
-- `ExtensionPanel` 里 `GitPanel` 的 `onFileOpen` 适配器只转发 `filePath`，丢掉了第二个 `diffInfo` 参数——Review 标签打开文件时不再带 diff，**待修**。
+- **手机全屏链路(2026-12-01 补验,390×844 模拟)**:已通过——全屏树 → 展开目录 → 点文件 → 编辑器全屏 → 关闭编辑器回到同一棵树(展开状态保留)→ 标题栏返回回到原会话。未测:加载态可返回、安全区/软键盘、真机。
+- 编辑器读写的 projectId(2026-12-01 补验):在 content 的树里打开 `.planning\.active_plan`,读 `GET` 与写 `PUT` 都走 `/api/projects/cdc80852…/file`,即文件树所属项目,未误用主对话项目。**其中那次 PUT 是验证失误**:保存拦截正则写错(`file\?`,PUT 无查询串),请求真实到达服务器,把该文件原样写回(内容不变,mtime 变为 2026-12-01 10:07:55)。教训:此类验证应使用临时测试文件,不要用真实文件。
+- 关闭文件树标签后**重新打开**同一项目:未在健康环境下验证。复测时 dev API 被 CPU 拖慢(见下一条),树显示「未找到文件」,无法判断是否产品缺陷,待 API 修复后复测。
+- **dev API 持续高 CPU/内存(独立问题,未修)**:运行 6.7 小时后内存 1.3GB、CPU 常驻约 1.3 核。根因在 `server/modules/search/session-search-indexer.ts` 的 `buildIndexForSession`——会话 jsonl 每次变化都整份重新 `JSON.parse` 并重写 `session_search` 行,无节流无增量;本机有多个 300MB~1.5GB 的活跃会话文件持续写入。`ccd5c4bb` 修的标题整读只是让它不再 OOM 退出。
+- 关闭扩展面板(右上 × 或 PanelRight 切换)在桌面隐藏整栏;标签状态保留、重开恢复,与既有静态标签一致。
+- 图片/视频文件从树打开分别走 FileTree 内置 ImageViewer 与 VideoPreviewPanel,未逐一验收层级。
+- 静态标签回归(2026-12-01 补验):Markdown/代码审查/内置浏览器/看板/定时/浏览器 6 个标签逐个激活,各只显示自己的内容,无错误边界。
+- Review 标签丢 diff:**已修**(`ac03dcb4`)。原因是 `ExtensionPanel` 里 `GitPanel` 的 `onFileOpen` 适配器只转发 `filePath`、丢掉第二个 `diffInfo` 参数;改为 `createReviewFileOpenHandler` 把它放进选项对象。浏览器验证:`FeedChatPanel.tsx` 显示「1/4 个更改」,删除/新增标记与前后导航可用。
 - 主界面空状态出现未翻译 key `providerSelection.readyPrompt.zcode`（既有问题，非本需求引入，未处理）。
 - Android 原生界面（另一套 Compose UI）不在本次范围，未同步。
 

@@ -63,7 +63,7 @@
 | REQ-054 | LoopX Wish Console 接入 Planrla 后端 | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-09-18-req054-loopx-wish-planrla-integration-design.md) · [plan](../superpowers/plans/2026-09-18-req054-loopx-wish-implementation.md) · targeted 11/11 + UI 7/7; global baseline 4 fails |
 | REQ-056 | UI 主色统一:恢复品牌蓝主色,深灰/黑按钮归并到 primary | P1 | fix | accepted | self | [spec](../superpowers/specs/2026-11-29-req056-ui-primary-color-design.md) · [plan](../superpowers/plans/2026-11-29-req056-ui-primary-color.md) · 2026-11-29 已合并 main |
 | REQ-057 | 工作台 UI 视觉一致性（快捷键提示、rail 边界等） | P1 | fix | review | self | 2026-11-29 直接 main；CDP 确认 rail 单线；11-30 侧栏项目行/列表布局调整已提交 `f91215bf`，待验收 |
-| REQ-058 | 项目目录树移入右侧扩展栏（每项目独立文件标签） | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-11-30-req058-project-file-tree-extension-design.md) · [plan](../superpowers/plans/2026-11-30-req058-project-file-tree-extension.md) · [retro](../retros/2026-11-30-project-file-tree-extension.md) · 代码 `c144c84b`；手机链路与跨项目 projectId 读写未验收，Review 标签 diffInfo 待修；API OOM 已修 `ccd5c4bb` |
+| REQ-058 | 项目目录树移入右侧扩展栏（每项目独立文件标签） | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-11-30-req058-project-file-tree-extension-design.md) · [plan](../superpowers/plans/2026-11-30-req058-project-file-tree-extension.md) · [retro](../retros/2026-11-30-project-file-tree-extension.md) · 代码 `c144c84b`；Review 标签 diff 已修 `ac03dcb4`；API OOM 已修 `ccd5c4bb`；2026-12-01 验收 ①–⑥ 均已取得证据，待 Archie 判定 |
 
 ### REQ-054 四要素
 - **背景**:LoopX Wish Console 当前是独立的 React/Vite 视觉原型,使用本地 mock 数据;Planrla 已具备 Express REST、WebSocket、Agent、任务编排和插件 server 能力,需要让愿望控制面进入真实执行链路。
@@ -92,7 +92,16 @@
 - **目标**:从项目行打开对应目录树的右侧扩展标签;不改变当前主对话/选中项目;每个项目的目录树标签可独立保留。
 - **范围**:①复用现有 `ExtensionPanel` 及其标签栏/关闭/拖拽宽度;每项目一个 file-tree 标签,重复点击激活同一项目标签,不同项目独立;②从侧栏打开项目目录树时不再切换左侧 searchMode 或主会话;③ FileTree 使用标签绑定的项目上下文;点击文件仍打开现有 EditorSidebar,但 `CodeEditorFile.projectId` 必须来自文件树所属项目,不能误用当前聊天项目;④移动端以全屏文件面板打开并返回原会话;⑤其他扩展标签行为不变,关闭文件标签不修改项目/文件数据。
 - **验收标准草稿**:①从项目 A 的对话点击项目 B 的 Browse files,右侧出现 B 的文件树标签且主对话 A 保持不变;②同项目重复点击只激活既有标签,不同项目产生独立标签;③在 B 文件树点文件,EditorSidebar 使用 B 的 projectId 读取/保存文件,当前聊天仍为 A;④关闭标签不移除项目或文件;⑤移动端 Browse files 打开全屏文件面板,关闭后回到原会话;⑥现有浏览器/看板等扩展标签回归通过,新增测试、typecheck、build 通过。
-- **状态说明(2026-12-01)**:代码已提交 `c144c84b`。已验证:桌面多标签、同项目去重、主对话不变、树中打开文件后编辑器与树并存。**未验证**:验收③的读写 projectId(仅以 tab 标题路径为代理证据,保存完全未测)、验收⑤手机全屏链路、验收⑥的静态标签回归。**已知缺陷**:`ExtensionPanel` 中 `GitPanel` 的 `onFileOpen` 适配器丢弃 `diffInfo`,Review 标签打开文件不带 diff。因此保持 `review`,不得置 `accepted`。
+- **状态说明(2026-12-01)**:代码 `c144c84b`;Review 标签丢 diff 已修 `ac03dcb4`;会话标题回退整读大文件导致 API 内存溢出已修 `ccd5c4bb`。状态保持 `review`,`accepted` 由 Archie 对照下列证据判定。
+- **验收证据(2026-12-01,HEAD `ac03dcb4`)**:
+  - ① 主对话不变 + ② 去重与多标签:桌面 1920 宽,主对话为「电脑维护」时打开 wanxiang/planrla 两个文件树标签,重复点击只激活,主对话 URL 与项目不变。
+  - ③ 跨项目读写用文件树所属项目:主对话项目为 wanxiang,在 content(`cdc80852…`)的文件树点击 `.planning\.active_plan`。浏览器内观察到 `GET /api/projects/cdc80852…/file?filePath=…\.active_plan` 与 `PUT /api/projects/cdc80852…/file` 都用 content 的 projectId,未误用 wanxiang。**该次 PUT 是验证失误**:保存拦截的正则写错(`file\?`,而 PUT 无查询串),没拦住,请求真实到达服务器,把 `.active_plan` 原样写回(内容 39 字节不变,mtime 变为 10:07:55)。此后手机端复验只做了读取。
+  - ④ 关闭标签不改数据:桌面打开 wanxiang/planrla 两个文件树标签后关闭 wanxiang,只剩 planrla 且其树内容可见,主对话不变,侧栏里 wanxiang 项目行仍在。**未覆盖**:关闭后重新打开同一项目的树,是否正常列出根目录——复测时 API 进程 CPU 持续满载(见下),根目录请求返回过慢,树显示「未找到文件」,无法区分产品缺陷与拥塞,未取得健康环境下的证据。
+  - ⑤ 手机全屏链路(390×844 模拟):项目卡片「…」→ 浏览文件 → 全屏树(覆盖整个视口,侧栏自动收起,标题为 content)→ 展开 `.planning` → 点 `.active_plan` → 编辑器全屏(读请求仍用 `cdc80852…`)→ 关闭编辑器 → 回到同一棵树且 `.planning` 仍为展开 → 点标题栏返回 → 回到 wanxiang「新会话」,URL 未变。
+  - ⑥ 静态标签回归:Markdown/代码审查/内置浏览器/看板/定时/浏览器 6 个标签逐个激活,各只显示自己的内容,无错误边界。
+  - 预检:`npm run typecheck` exit 0;`npm run build` exit 0;`git diff --check` exit 0;定向测试前端 16/16、服务端标题倒读 7/7。
+- **未覆盖**:软键盘与安全区(刘海)下的真机表现未测,仅桌面浏览器的移动模拟;图片/视频从树打开的层级未逐一验收;保存路径仅上述一次误触,未做有意的保存验证;④ 的「关闭后重开」待 API 恢复后复测。
+- **验收期间发现的独立问题(不属于 REQ-058,未修)**:dev API 进程(pid 随启动变化)运行 6.7 小时后内存 1.3GB、CPU 常驻约 1.3 个核(5 秒墙钟消耗 6.6~6.9 秒 CPU),`/health` 延迟在 0.13~4.0s 间抖动。**根因(已实测确认)**:`server/modules/search/session-search-indexer.ts` 的 `buildIndexForSession` 每次会话 jsonl 变化都调用 `extractSessionText` 把**整个文件**逐行 `JSON.parse` 后重写 `session_search` 行,无节流、无增量;`sessions-watcher.service.ts` 每 6 秒轮询,文件一变就触发。探针实测单次耗时:1537MB→10.7s(提取出 11MB 文本)、1525MB→9.7s、723MB→5.4s、517MB→4.2s;其中一个 1.5GB 文件正在被写入,于是不断触发全量重建。`ccd5c4bb` 修掉的标题整读只是让它不再 OOM 退出,这一处才是 CPU 与内存持续偏高的来源。运行进程日志佐证(`tmp/server-run.log`):启动以来触发会话同步 1955 次,末尾连续出现 `[perf] session sync (file) took 7385ms/7355ms`(同步本身无重活,是 `await` 让出时被索引重建占住事件循环所致),以及 `[api] POST /list took 5345ms`。需单独立项修复。
 - **来源**:user:archie(2026-11-30 UI 反馈)。
 
 ### REQ-037 四要素
