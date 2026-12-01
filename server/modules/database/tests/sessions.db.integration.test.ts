@@ -52,22 +52,26 @@ test('session archive queries hide archived rows from active project views', asy
   });
 });
 
-test('createSession reactivates archived rows when the session becomes active again', async () => {
+test('createSession upsert preserves archived state (86d19687 防止归档会话被意外翻回)', async () => {
   await withIsolatedDatabase(() => {
     sessionsDb.createSession('session-reused', 'claude', '/workspace/demo-project', 'First Name');
     sessionsDb.updateSessionIsArchived('session-reused', true);
 
+    // 同一 provider session 再次 createSession（upsert）：名称更新，但归档状态保持——
+    // 86d19687 之前硬编码 isArchived=0 会把已归档会话意外翻回未归档。
     sessionsDb.createSession('session-reused', 'claude', '/workspace/demo-project', 'Updated Name');
 
     const activeSessions = sessionsDb.getAllSessions();
     const archivedSessions = sessionsDb.getArchivedSessions();
     const restoredSession = sessionsDb.getSessionById('session-reused');
 
-    assert.equal(activeSessions.length, 1);
-    assert.equal(activeSessions[0]?.session_id, 'session-reused');
-    assert.equal(activeSessions[0]?.custom_name, 'Updated Name');
-    assert.equal(archivedSessions.length, 0);
-    assert.equal(restoredSession?.isArchived, 0);
+    // 归档状态保留：仍只在归档列表里，活动列表不含
+    assert.equal(activeSessions.length, 0);
+    assert.equal(archivedSessions.length, 1);
+    assert.equal(archivedSessions[0]?.session_id, 'session-reused');
+    // 名称已更新
+    assert.equal(restoredSession?.custom_name, 'Updated Name');
+    assert.equal(restoredSession?.isArchived, 1);
   });
 });
 
