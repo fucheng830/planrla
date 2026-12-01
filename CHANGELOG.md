@@ -3,6 +3,92 @@
 All notable changes to Planrla will be documented in this file.
 
 
+## [0.16.0](https://github.com/fucheng830/planrla/compare/v0.15.0-dev...v0.16.0) (2026-12-01)
+
+### New Features
+
+* **db:** REQ-059 影子表/状态表结构与三阶段幂等迁移 ([4189e0e](https://github.com/fucheng830/planrla/commit/4189e0e1e4e43f4a716d0a37db0b812b8a56414c))
+* **extension:** 项目目录树移入右侧扩展栏 (REQ-058) ([c144c84](https://github.com/fucheng830/planrla/commit/c144c84b8c13e445c1b7365532b754d2eb54f780))
+* **search:** 按消息提取与分块的纯函数 (REQ-059) ([117c16d](https://github.com/fucheng830/planrla/commit/117c16d115bf157ab1d1649e8d039e4b3e146559))
+* **search:** 增量/全量索引器与影子迁移 (REQ-059 Task 5) ([25be471](https://github.com/fucheng830/planrla/commit/25be4710a7991beacefa10f43ccf31766f2428f4))
+* **search:** BM25 重算、query 切词与状态仓储 (REQ-059) ([27d1ab6](https://github.com/fucheng830/planrla/commit/27d1ab636e8cc244fe3727453dad616dc660f665))
+* **search:** multi 阶段查询分流与同步器增量接线 (REQ-059 Task 6) ([1213436](https://github.com/fucheng830/planrla/commit/12134361692a875943832d539ebbc2f1e3a1966e))
+* **server:** REQ-059 三阶段启动接线 + 大文件分块读修复 (Task 7) ([7ddf356](https://github.com/fucheng830/planrla/commit/7ddf356374b9f9f8b5a31235217cb55ba36a2712))
+* **sidebar:** 精简项目行与列表布局 (REQ-057) ([f91215b](https://github.com/fucheng830/planrla/commit/f91215bf362b46bbbcbd2f7b8cfd8f74312c094e))
+* **ui:** 工作台页面移入右侧扩展栏，消息盒子入口隐藏 (REQ-060) ([a8fad63](https://github.com/fucheng830/planrla/commit/a8fad631d308af9f5224f37b5e53bc9340fad704))
+
+### Bug Fixes
+
+* **chat:** 助手消息头去掉重复的 provider code chip (REQ-057) ([9397f7b](https://github.com/fucheng830/planrla/commit/9397f7bf48fc0e7dca68338bc2435c666972525f))
+* **chat:** turn 文件编辑卡不再显示 +0 -0,文件数按去重统计 (REQ-057) ([14df715](https://github.com/fucheng830/planrla/commit/14df7154975d47297ecd3d6f9a711aa4823e5eac))
+* **extension:** Review 标签打开文件时保留 diff (REQ-058) ([ac03dcb](https://github.com/fucheng830/planrla/commit/ac03dcb4b4eaaff7b6961a195df05d9f3043ca2b))
+* **file-tree+sidebar:** 修复文件树加载闪空状态 + 清理死代码 (REQ-057 走查遗留) ([866aa78](https://github.com/fucheng830/planrla/commit/866aa78301f0d9750e4be6640c463c6fb9ffed35))
+* **i18n:** browserUse 标签改为「浏览器会话」以区分内置浏览器 ([30be701](https://github.com/fucheng830/planrla/commit/30be701f478d319e2938bc2641c08f73a82c8dfd))
+* **search:** 切换后立即对账补齐未索引会话 + E2E 验收证据 (REQ-059) ([46979f1](https://github.com/fucheng830/planrla/commit/46979f1ca1e0b4c91f88a31fce6e3376de572981))
+* **server:** 会话标题改为倒读文件尾部,修复 API 内存溢出 (REQ-058) ([ccd5c4b](https://github.com/fucheng830/planrla/commit/ccd5c4bbc4931e553f5011be5ee52f1ba39fac2e))
+* **sidebar:** rail「会话」不再切进无出口的旧会话列表,聊天页下默认高亮 (REQ-057) ([905f83e](https://github.com/fucheng830/planrla/commit/905f83efcc35a95f7bf94962da12795598c4750f))
+* **ui:** 代码块复制按钮改浅色玻璃态，贴深色代码块不再发灰 (REQ-057) ([04b9ca1](https://github.com/fucheng830/planrla/commit/04b9ca1915fe7488a68a430c9e3c500c2df380c2))
+* **ui:** 对齐左侧导航与收件箱，标清 provider 连接态 (REQ-057) ([63f91e8](https://github.com/fucheng830/planrla/commit/63f91e89110f6a5c09ceb263bf2fdc53d3eea495))
+* **ui:** 工作台 rail 去掉重复内侧边线,只保留外框单线 (REQ-057) ([ac1104e](https://github.com/fucheng830/planrla/commit/ac1104eff9943975ed62fc28ecf6dff176a93418))
+* **ui:** 工作台页面顶栏不再重复页内标题 (REQ-057) ([0643195](https://github.com/fucheng830/planrla/commit/06431953297fe50d87196e7389f7e2a997694e0f))
+* **ui:** 工作台页面整体隐藏顶栏 (REQ-057) ([78ac04b](https://github.com/fucheng830/planrla/commit/78ac04bccca5e08cc3fb4759b81d43162fbad08a))
+* **ui:** 画布底色改纯白,分隔只靠边线与卡片阴影 (REQ-057) ([eded4d5](https://github.com/fucheng830/planrla/commit/eded4d5cfa145d8f2db5b2c300665b9099565b7a))
+* **ui:** 恢复品牌蓝主色并把深灰登录按钮归并到 primary (REQ-056) ([dbe9db2](https://github.com/fucheng830/planrla/commit/dbe9db2422e9daaa0bdefb31c8a557762a4bed73))
+* **ui:** 将快捷键提示移入输入框占位 (REQ-057) ([f395e40](https://github.com/fucheng830/planrla/commit/f395e401295c9acce8224e61f3c0c320f5067015))
+* **ui:** 居中新会话标题组并拉开副标题间距 (REQ-057) ([3df04f8](https://github.com/fucheng830/planrla/commit/3df04f821a413bea53c9fb8fa473fa07f2c6c1a9))
+* **ui:** 卡片边框改用 line-strong,与 rail 分隔线粗细感一致 (REQ-057) ([8ae0d0d](https://github.com/fucheng830/planrla/commit/8ae0d0d7646ce25d1d4be0360e1242494c3e47e5)), closes [c6d3e2/#d2dbe7](https://github.com/c6d3e2/planrla/issues/d2dbe7)
+* **ui:** 卡片边框统一用 --ds-border,与 rail 分隔线同色同感 (REQ-057) ([a6d0ef8](https://github.com/fucheng830/planrla/commit/a6d0ef8091e1831ad8758f6685b8a7673f0cacb9))
+* **ui:** 日程任务移入扩展栏；报告问题/加入社区移入设置 (REQ-060 续) ([542f019](https://github.com/fucheng830/planrla/commit/542f019a47af608bd33b78339e3b83f85f5ccb45))
+* **ui:** 日程页日历居中并限宽,不再贴左满铺 (REQ-057) ([527b284](https://github.com/fucheng830/planrla/commit/527b284a0775a79b0a56e1b560e732630dff296f))
+* **ui:** 设置弹窗关闭按钮移到标题栏最右 (REQ-057) ([8078aec](https://github.com/fucheng830/planrla/commit/8078aec5eda305148f6b0f0e2801e6a869bec3f1))
+* **ui:** 统一各页面左侧分隔线视觉 (REQ-057) ([8b9daa1](https://github.com/fucheng830/planrla/commit/8b9daa17a85105f68fdbf0bc2c3b99fb6cf5d1e1))
+* **ui:** 消息盒子卡片贴齐 rail 边线,消除不一致空隙 (REQ-057) ([4b0b49a](https://github.com/fucheng830/planrla/commit/4b0b49a3cc4343f102fc2d89c124c269bbcfe239))
+* **ui:** 消息盒子收件箱面板补左边线 (REQ-057) ([ba1fc41](https://github.com/fucheng830/planrla/commit/ba1fc410b372c2c1f43f30b78b0699455467d3a6))
+* **ui:** 斜杠命令按钮改为 / 图标，插件安装按钮归并主色 (REQ-057) ([688f7bf](https://github.com/fucheng830/planrla/commit/688f7bfa4b7f6a7897db83b35689597775e387e7))
+* **ui:** 移除 rail 顶部 Planrla logo 占位 ([c383b49](https://github.com/fucheng830/planrla/commit/c383b49df62f9b19455d3f722349eed951725bba))
+* **ui:** 移除顶栏终端切换图标 (shell 入口) ([48a657c](https://github.com/fucheng830/planrla/commit/48a657c712aea1dd1590a9fbe0e7b90a2df1d4e6))
+* **ui:** 隐藏浏览器会话（browserUse）功能入口 (REQ-059 验收后隐藏) ([f4b7ac4](https://github.com/fucheng830/planrla/commit/f4b7ac4e33e211aa108e99972565cc679ec6a231))
+* **ui:** 增加新会话标题与项目副标题间距 (REQ-057) ([69bc4b2](https://github.com/fucheng830/planrla/commit/69bc4b28344f5b6e13c63b68b0c3625383c9db12))
+* **ui:** 助手消息头显示真实 provider,不再写死 Codex (REQ-057) ([0c6d458](https://github.com/fucheng830/planrla/commit/0c6d458dd827a7d3647725e0ca0a33b094d60e2f))
+* **ui:** turn 头改为折叠箭头+16px 图标规范 (REQ-057) ([434a1fc](https://github.com/fucheng830/planrla/commit/434a1fcfa45a2dd28f301d6aa50b5063c8525489))
+* **ui:** turn 头用 provider logo 替换通用箭头 (REQ-057) ([3a79b4d](https://github.com/fucheng830/planrla/commit/3a79b4db37986d8045f446f07484eed41be7b690))
+
+### Refactoring
+
+* **tasks:** 后台任务面板按钮改为图标 ([252d34c](https://github.com/fucheng830/planrla/commit/252d34c8945477f84175dd3d29f670fe8583d1d5))
+
+### Documentation
+
+* 记录 API 内存溢出的根因与修复 ([1d992db](https://github.com/fucheng830/planrla/commit/1d992db150e6c0264a77cda05d3956d8ff8cb518))
+* **backlog:** 补录 REQ-060（工作台页面重排）accepted 条目 ([4339404](https://github.com/fucheng830/planrla/commit/4339404a8578055f4032642a845411142e3a493a))
+* **backlog:** 回填 REQ-037/034 为 accepted ([65329cb](https://github.com/fucheng830/planrla/commit/65329cb824741b0a9c9bc9cebcf440b7165f31f5))
+* **contributing:** 贡献条款对齐 GPL-3.0(inbound=outbound) ([effef0c](https://github.com/fucheng830/planrla/commit/effef0c88cf80967eb0875a4779ae186793a9283))
+* **license:** NOTICE 改 GPL 合规声明并补上游 AGPL-3.0 致源 ([c6e9b19](https://github.com/fucheng830/planrla/commit/c6e9b19ca97bddf11231bc3d14f13ee75d5d2309))
+* **process:** 补回 REQ-058 规格计划并回填 REQ-057/058 条目 ([6da033a](https://github.com/fucheng830/planrla/commit/6da033a59fec83a8a1dfa5153921638d1ed4889c))
+* **process:** 立项 REQ-059 会话搜索索引增量更新,并更正 REQ-058 的两处记录 ([d22ceea](https://github.com/fucheng830/planrla/commit/d22ceeaa300f06586c7e9d19372ac02b7ba9a2c2))
+* **process:** REQ-057 补记 rail「会话」回归修复与验证结果 ([124fe1b](https://github.com/fucheng830/planrla/commit/124fe1bd01beb10721d05330e4b73a8212cc0eca))
+* **process:** REQ-057/058 Archie 验收通过，review → accepted ([3095803](https://github.com/fucheng830/planrla/commit/30958038f46a30bba4f47486cdbab98914400166))
+* **readme:** npm 包未发布前移除全部 npx 指引,防引流落地踩空 ([a9dd4ec](https://github.com/fucheng830/planrla/commit/a9dd4ece1da05dbf5848808c32623f23ed0967bb))
+* **req-058:** 补录验收证据并记录会话索引全量重建问题 ([0ffd32f](https://github.com/fucheng830/planrla/commit/0ffd32fbe6b05d288ad674f46851f6194da9769d))
+* **req-059:** 补录标准 2 的 30 分钟采样结果（字面 FAIL，改善约 7 倍） ([b1b462b](https://github.com/fucheng830/planrla/commit/b1b462b9167026b8305a671b387ecf28c223abca))
+* **req-059:** 会话搜索索引增量更新的 spec 与调研结论 ([0123fb5](https://github.com/fucheng830/planrla/commit/0123fb5427eb385357e89a75fd61931b48853785))
+* **req-059:** 实施计划（排序基线 → 增量索引 → 影子迁移 → 分流接线） ([7ca8baf](https://github.com/fucheng830/planrla/commit/7ca8baf928fe5b326d73604f93cd73d749a2b6ef))
+* **req-059:** 同步归档范围、孤儿选择与首次全量重扫数据 ([3cb59d2](https://github.com/fucheng830/planrla/commit/3cb59d2c657040af376c828b1a2f3e259d79d80a))
+* **req-059:** 修正增量索引 spec 的 token 计数、迁移窗口与首次重扫规模 ([56d2c18](https://github.com/fucheng830/planrla/commit/56d2c18fce37964bb90aeffe4d9becf6bbc6ffde))
+* **req-059:** 验收证据与回顾 (REQ-059 Task 8) ([174dc2d](https://github.com/fucheng830/planrla/commit/174dc2d117d7d233617c44b619bb788f8189b385))
+* **req-059:** Archie 验收通过，状态 review → accepted ([ce73115](https://github.com/fucheng830/planrla/commit/ce73115bb0ef7be26fb010062e97404208f8a0d6))
+
+### Maintenance
+
+* 建立 0.16.0-dev 开发通道 ([3854f22](https://github.com/fucheng830/planrla/commit/3854f2298bd731ae57126749ecddba9ad1c54a15))
+* 移除 UI→Kimi 强制分流指令并同步 lockfile 版本 ([213ce81](https://github.com/fucheng830/planrla/commit/213ce811b7fc8028f1ea4175aafbdb0f4725c020))
+
+### Tests
+
+* **db:** 归档保留测试对齐 86d19687 的有意行为变更 ([4195264](https://github.com/fucheng830/planrla/commit/41952648ec0e770916a7db7c1ed1db020d612e69))
+* **search:** 固化 REQ-059 排序回归基线（单行 vs 多行重算） ([c1fb245](https://github.com/fucheng830/planrla/commit/c1fb2455289906dd809e771a27f18ba120b7611c))
+* **search:** 排序断言改为显式 (score, sid) 排序比较 ([fca2e3b](https://github.com/fucheng830/planrla/commit/fca2e3bed4a4629e79e8776f615ab9ed95303b83))
+
 ## [0.15.0-dev](https://github.com/fucheng830/planrla/compare/v0.14.0...v0.15.0) (开发线 · 2026-08-21 起打包,未正式发布)
 
 ### New Features
