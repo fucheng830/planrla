@@ -370,7 +370,6 @@ function AppContentInner() {
             allPickerSessions={allPickerSessions}
             projects={projects}
             onForkAtMessage={handleForkAtMessage}
-            onToggleTerminalPanel={toggleTerminalPanel}
             extensionPanel={extensionPanel}
           />
         </KanbanProvider>

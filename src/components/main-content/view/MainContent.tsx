@@ -48,7 +48,6 @@ function MainContent({
   allPickerSessions,
   projects,
   onForkAtMessage,
-  onToggleTerminalPanel,
   extensionPanel,
 }: MainContentProps) {
   const { t } = useTranslation();
@@ -146,7 +145,6 @@ function MainContent({
       <MainContentHeader
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        onToggleTerminalPanel={onToggleTerminalPanel}
         onToggleExtension={toggleExtensionPanel}
         isExtensionOpen={isExtensionOpen}
         extensionActiveTab={isExtensionOpen ? extensionActiveTab : null}

@@ -40,8 +40,6 @@ export type MainContentProps = {
   projects?: Project[];
   /** Message-level fork: branches a new conversation from a specific message. */
   onForkAtMessage?: (sessionId: string, upToTimestamp: string | number) => void;
-  /** Toggle the bottom terminal panel (shell tab is now a panel toggle). */
-  onToggleTerminalPanel?: () => void;
   /** REQ-058 — extension panel controller owned by AppContent (shared with
    *  the sidebar so project rows can open per-project file trees). */
   extensionPanel: ExtensionPanelController;
@@ -50,9 +48,6 @@ export type MainContentProps = {
 export type MainContentHeaderProps = {
   activeTab: AppTab;
   setActiveTab: Dispatch<SetStateAction<AppTab>>;
-  /** When set, the shell tab toggles the bottom terminal panel instead of
-   *  switching to a full-screen shell tab. */
-  onToggleTerminalPanel?: () => void;
   /** Toggle the right-side extension panel (Markdown/Review/Browser/Kanban/Cron). */
   onToggleExtension?: () => void;
   isExtensionOpen?: boolean;

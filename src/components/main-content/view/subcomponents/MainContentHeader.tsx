@@ -11,7 +11,6 @@ import MainContentTitle from './MainContentTitle';
 export default function MainContentHeader({
   activeTab,
   setActiveTab,
-  onToggleTerminalPanel,
   onToggleExtension,
   isExtensionOpen,
   extensionActiveTab,
@@ -49,7 +48,6 @@ export default function MainContentHeader({
               activeTab={activeTab}
               setActiveTab={setActiveTab}
               shouldShowBrowserTab={shouldShowBrowserTab}
-              onToggleTerminalPanel={onToggleTerminalPanel}
               extensionActiveTab={extensionActiveTab}
               onToggleExtensionTab={onToggleExtensionTab}
             />

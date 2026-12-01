@@ -1,4 +1,4 @@
-import { Terminal, MonitorPlay, CalendarClock, type LucideIcon } from 'lucide-react';
+import { MonitorPlay, CalendarClock, type LucideIcon } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,8 +13,6 @@ type MainContentTabSwitcherProps = {
   activeTab: AppTab;
   setActiveTab: Dispatch<SetStateAction<AppTab>>;
   shouldShowBrowserTab: boolean;
-  /** When set, clicking the shell tab toggles the bottom terminal panel. */
-  onToggleTerminalPanel?: () => void;
   /** Active tab inside the right-side extension panel (null when closed/none). */
   extensionActiveTab?: ExtensionTabId | null;
   /** Toggle a tab inside the right-side extension panel. */
@@ -23,9 +21,8 @@ type MainContentTabSwitcherProps = {
 
 type BuiltInTab = {
   kind: 'builtin';
-  /** 'shell' toggles the bottom terminal panel; workbench pages replace the
-   *  main area; the rest are extension-panel tabs. */
-  id: 'shell' | 'overview' | 'inbox' | 'workflow' | 'schedule' | ExtensionTabId;
+  /** Workbench pages replace the main area; the rest are extension-panel tabs. */
+  id: 'overview' | 'inbox' | 'workflow' | 'schedule' | ExtensionTabId;
   labelKey: string;
   icon: LucideIcon;
 };
@@ -41,18 +38,11 @@ type PluginTab = {
 type TabDefinition = BuiltInTab | PluginTab;
 
 /**
- * Header quick buttons for things the left rail does NOT cover: the shell
- * toggles the bottom terminal panel; cron/browserUse toggle tabs in the
- * right-side extension panel; plugin tabs replace the main content. Workbench
- * pages (overview/inbox/workflow/schedule) live in the rail only — no header
- * duplicates.
+ * Header quick buttons for things the left rail does NOT cover: cron/browserUse
+ * toggle tabs in the right-side extension panel; plugin tabs replace the main
+ * content. Workbench pages (overview/inbox/workflow/schedule) live in the rail
+ * only — no header duplicates.
  */
-const BASE_TABS: BuiltInTab[] = [
-  { kind: 'builtin', id: 'shell', labelKey: 'tabs.shell', icon: Terminal },
-  // 'git' is intentionally not here: its entry point moved to the branch
-  // indicator next to the project name in MainContentTitle.
-];
-
 const BROWSER_TAB: BuiltInTab = {
   kind: 'builtin',
   id: 'browserUse',
@@ -71,7 +61,6 @@ export default function MainContentTabSwitcher({
   activeTab,
   setActiveTab,
   shouldShowBrowserTab,
-  onToggleTerminalPanel,
   extensionActiveTab,
   onToggleExtensionTab,
 }: MainContentTabSwitcherProps) {
@@ -79,7 +68,6 @@ export default function MainContentTabSwitcher({
   const { plugins } = usePlugins();
 
   const builtInTabs: BuiltInTab[] = [
-    ...BASE_TABS,
     CRON_TAB,
     ...(shouldShowBrowserTab ? [BROWSER_TAB] : []),
   ];
@@ -104,7 +92,7 @@ export default function MainContentTabSwitcher({
             ? tab.id === activeTab
             : getWorkbenchPageTarget(tab.id) !== null
               ? tab.id === activeTab
-              : tab.id !== 'shell' && tab.id === extensionActiveTab;
+              : tab.id === extensionActiveTab;
         const displayLabel = tab.kind === 'builtin' ? t(tab.labelKey) : tab.label;
 
         return (
@@ -116,12 +104,6 @@ export default function MainContentTabSwitcher({
                   // Chat is the base view: clicking the active plugin's icon
                   // returns to it.
                   setActiveTab(isActive ? 'chat' : tab.id);
-                  return;
-                }
-                // Shell toggles the bottom terminal panel instead of
-                // switching to a full-screen shell tab.
-                if (tab.id === 'shell') {
-                  onToggleTerminalPanel?.();
                   return;
                 }
                 // Workbench pages are full main-area views. Clicking the
