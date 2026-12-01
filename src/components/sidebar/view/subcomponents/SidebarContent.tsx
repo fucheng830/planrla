@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Archive, ChevronLeft, Copy, Edit2, Folder, FolderOpen, FolderTree, MessageSquare, Network, Pin, PinOff, RefreshCw, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { FixedSizeList as List, type ListChildComponentProps } from 'react-window';
 import type { TFunction } from 'i18next';
@@ -480,23 +480,6 @@ export default function SidebarContent({
       return itemB.lastActivityTime - itemA.lastActivityTime;
     });
 
-  // Flat session list virtualization (react-window needs a px height).
-  // Rows measured uniform at 55px + 4px gap in the old space-y-1 layout.
-  const SESSION_ROW_STRIDE = 55 + 4;
-  const sessionListRef = useRef<HTMLDivElement | null>(null);
-  const [sessionListHeight, setSessionListHeight] = useState(0);
-  const hasFlatSessions = searchMode === 'sessions' && conversationListItems.length > 0;
-  useEffect(() => {
-    if (!hasFlatSessions) return;
-    const el = sessionListRef.current;
-    if (!el) return;
-    const update = () => setSessionListHeight(el.clientHeight);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasFlatSessions]);
-
   // Drag-to-resize the expanded sidebar. Width persists in localStorage;
   // collapsed rail mode ignores it.
   const SIDEBAR_WIDTH_KEY = 'ui.sidebar-width';
@@ -758,80 +741,6 @@ export default function SidebarContent({
               ))}
             </div>
           ) : null
-        ) : searchMode === 'sessions' ? (
-          conversationListItems.length === 0 ? (
-            <div className="px-4 py-12 text-center md:py-8">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-muted md:mb-3">
-                <MessageSquare className="h-6 w-6 text-muted-foreground" />
-              </div>
-              <h3 className="mb-2 text-base font-medium text-foreground md:mb-1">
-                {t('sessions.noSessions')}
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                {t('search.sessionsEmptyDescription', 'Completed sessions will appear here in newest-first order.')}
-              </p>
-            </div>
-          ) : (
-            <div className="flex h-full flex-col px-2">
-              <div className="flex items-center justify-between px-1 pb-1">
-                <p className="text-xs text-muted-foreground">
-                  {t('search.sessionsListCount', {
-                    count: conversationListItems.length,
-                    defaultValue: '{{count}} sessions',
-                  })}
-                </p>
-                {completedSessionsCount > 0 && (
-                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                    {t('search.completedNoticeCount', {
-                      count: completedSessionsCount,
-                      defaultValue: '{{count}} new',
-                    })}
-                  </span>
-                )}
-              </div>
-              <div ref={sessionListRef} className="min-h-0 flex-1">
-                {sessionListHeight > 0 && (
-                  <List
-                    height={sessionListHeight}
-                    itemCount={conversationListItems.length}
-                    itemSize={SESSION_ROW_STRIDE}
-                    width="100%"
-                    overscanCount={6}
-                  >
-                    {({ index, style }: ListChildComponentProps) => {
-                      const { project, session } = conversationListItems[index];
-                      const completion = completedSessions.get(session.id);
-                      const isSelected = projectListProps.selectedSession?.id === session.id;
-                      const status: SessionTaskStatus =
-                        projectListProps.activeSessions.get(session.id)?.taskStatus ?? completion?.status ?? 'idle';
-                      const sessionTitle = getSessionName(session, t);
-                      const sessionDate = getSessionDate(session);
-                      const age = Number.isNaN(sessionDate.getTime()) ? '' : formatCompactArchivedAge(sessionDate.toISOString());
-
-                      return (
-                        <div style={style}>
-                          <FlatSessionRow
-                            key={`${project.projectId}-${session.id}`}
-                            project={project}
-                            session={session}
-                            sessionTitle={sessionTitle}
-                            age={age}
-                            status={status}
-                            isSelected={isSelected}
-                            onClick={() => onConversationResultClick(project.projectId, session.id, session.__provider)}
-                            onDeleteSession={projectListProps.onDeleteSession}
-                            onSaveEditingSession={projectListProps.onSaveEditingSession}
-                            onRefresh={() => onRefresh()}
-                            t={t}
-                          />
-                        </div>
-                      );
-                    }}
-                  </List>
-                )}
-              </div>
-            </div>
-          )
         ) : searchMode === 'archived' ? (
           <div>
             {/* chip 行移除后归档视图的返回入口(回到项目列表)。 */}

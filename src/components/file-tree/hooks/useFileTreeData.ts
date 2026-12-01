@@ -10,6 +10,8 @@ const ROOT_KEY = '';
 export type UseFileTreeDataResult = {
   entriesByDir: Map<string, DirCache>;
   loadingDir: Set<string>;
+  /** 根目录是否有「在途或已完成」的请求（区分加载中与真空目录）。 */
+  hasRootRequest: boolean;
   errorDir: Map<string, string>;
   /** 展开或刷新时调用：缓存有效则 no-op，否则 fetch。 */
   ensureDir: (dir: string) => void;
@@ -63,8 +65,13 @@ export function useFileTreeData(selectedProject: Project | null): UseFileTreeDat
       const msg = error instanceof Error ? error.message : String(error);
       setErrorDir((prev) => { const n = new Map(prev); n.set(dir, msg); return n; });
     } finally {
-      setLoadingDir((prev) => { const n = new Set(prev); n.delete(dir); return n; });
-      abortRefByDir.current.delete(dir);
+      // 只清理自己这轮的 loading 标记：并发两次 fetchDir 同一 dir 时，
+      // 先完成的一方不得抹掉仍在途一方的标记（StrictMode 双发请求的间隙
+      // 曾因此闪「未找到文件」空状态，见 REQ-057 走查）。
+      if (abortRefByDir.current.get(dir) === controller) {
+        setLoadingDir((prev) => { const n = new Set(prev); n.delete(dir); return n; });
+        abortRefByDir.current.delete(dir);
+      }
     }
   }, [projectId]);
 
@@ -99,5 +106,10 @@ export function useFileTreeData(selectedProject: Project | null): UseFileTreeDat
     };
   }, [projectId, refreshTick, fetchDir]);
 
-  return { entriesByDir, loadingDir, errorDir, ensureDir, refreshDir, refreshAll };
+  // 根目录是否有「在途或已完成」的请求：单一可靠来源，供 FileTree 区分
+  // 「加载中」与「确实为空」——StrictMode 双发请求的间隙 loadingDir 可能
+  // 短暂为空，只看它会在加载期间闪「未找到文件」空状态。
+  const hasRootRequest = entriesByDir.has(ROOT_KEY) || abortRefByDir.current.has(ROOT_KEY);
+
+  return { entriesByDir, loadingDir, errorDir, ensureDir, refreshDir, refreshAll, hasRootRequest };
 }

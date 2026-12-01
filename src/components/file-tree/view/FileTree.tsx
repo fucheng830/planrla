@@ -56,7 +56,7 @@ export default function FileTree({ selectedProject, onFileOpen, compact, headerP
     }
   }, [toast]);
 
-  const { entriesByDir, loadingDir, errorDir, ensureDir, refreshAll } = useFileTreeData(selectedProject);
+  const { entriesByDir, loadingDir, errorDir, ensureDir, refreshAll, hasRootRequest } = useFileTreeData(selectedProject);
   const { viewMode, changeViewMode } = useFileTreeViewMode();
   const { expandedDirs, toggleDirectory, collapseAll } = useExpandedDirectories();
   // 搜索适配增量缓存（FT10）：搜所有已缓存目录的 entries（含未展开但已 fetch 的）。
@@ -167,8 +167,9 @@ export default function FileTree({ selectedProject, onFileOpen, compact, headerP
 
   const hasAnyEntries = entriesByDir.size > 0;
 
-  // loading 态:根目录缓存未就绪 → 全屏 loading 占位。
-  const rootLoading = loadingDir.has('') && entriesByDir.size === 0;
+  // loading 态:根目录请求在途（或尚无任何结果）→ loading 占位，不得闪
+  // 「未找到文件」空状态（REQ-057 走查：StrictMode 双发间隙曾闪 1~2 秒）。
+  const rootLoading = loadingDir.has('') || (hasRootRequest && entriesByDir.size === 0);
 
   // 容器测高(react-window 需 px height)。
   const containerRef = useRef<HTMLDivElement>(null);
