@@ -90,6 +90,10 @@ export default function SidebarProjectSessions({
     return null;
   }
 
+  // REQ-060 走查：Load more 按钮只在用户点过「展开显示」（可见全部已有会话）
+  // 且服务端还有更多分页时才出现——项目行刚展开时不该出现。
+  const showLoadMore = expandedAll && hasMoreSessions;
+
   const hasSessions = sessions.length > 0;
   const visibleSessions = expandedAll ? sessions : sessions.slice(0, 5);
   const hiddenCount = sessions.length - visibleSessions.length;
@@ -152,11 +156,11 @@ export default function SidebarProjectSessions({
             </button>
           )}
 
-          {hasMoreSessions && (
+          {showLoadMore && (
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 w-full justify-center text-xs text-muted-foreground hover:text-foreground"
+              className="h-8 w-full justify-start text-xs text-muted-foreground hover:text-foreground"
               onClick={() => onLoadMoreSessions(project.projectId)}
               disabled={isLoadingMoreSessions}
             >
