@@ -22,7 +22,7 @@
     "shell": "终端",
     "files": "文件",
     "git": "源代码管理",
-    "browser": "浏览器",
+    "browser": "浏览器会话",
     "kanban": "看板",
     "cron": "定时",
     "overview": "项目总览",
