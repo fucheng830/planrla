@@ -64,7 +64,7 @@
 | REQ-056 | UI 主色统一:恢复品牌蓝主色,深灰/黑按钮归并到 primary | P1 | fix | accepted | self | [spec](../superpowers/specs/2026-11-29-req056-ui-primary-color-design.md) · [plan](../superpowers/plans/2026-11-29-req056-ui-primary-color.md) · 2026-11-29 已合并 main |
 | REQ-057 | 工作台 UI 视觉一致性（快捷键提示、rail 边界等） | P1 | fix | review | self | 2026-11-29 直接 main；CDP 确认 rail 单线；11-30 侧栏项目行/列表布局调整已提交 `f91215bf`；12-01 修复其回归：rail「会话」不再切进无出口的旧会话列表 `905f83ef`；待验收 |
 | REQ-058 | 项目目录树移入右侧扩展栏（每项目独立文件标签） | P1 | feat | review | user:archie | [spec](../superpowers/specs/2026-11-30-req058-project-file-tree-extension-design.md) · [plan](../superpowers/plans/2026-11-30-req058-project-file-tree-extension.md) · [retro](../retros/2026-11-30-project-file-tree-extension.md) · 代码 `c144c84b`；Review 标签 diff 已修 `ac03dcb4`；API OOM 已修 `ccd5c4bb`；2026-12-01 验收 ①–⑥ 均已取得证据，待 Archie 判定 |
-| REQ-059 | 会话搜索索引改为增量更新(大会话全量重建拖慢 API) | P1 | fix | spec | user:archie | [spec](../superpowers/specs/2026-12-01-req059-session-search-incremental-index-design.md) · 2026-12-01 设计已获 Archie 认可；后续验证修正了精确 phrase 计数、迁移方式和首次重扫量，已更新 spec，待复核修订版 |
+| REQ-059 | 会话搜索索引改为增量更新(大会话全量重建拖慢 API) | P1 | fix | review | user:archie | [spec](../superpowers/specs/2026-12-01-req059-session-search-incremental-index-design.md) · [plan](../superpowers/plans/2026-12-01-req059-session-search-incremental-index.md) · [retro](../retros/2026-12-01-req059-search-index-incremental.md) · 已实施 `c1fb2455..7ddf3563`（8 任务 TDD）；首次重扫 652 文件/7.1GB 完成、原子切换 phase=multi、旧索引 1577 行继续服务过全程；待验收 |
 
 ### REQ-054 四要素
 - **背景**:LoopX Wish Console 当前是独立的 React/Vite 视觉原型,使用本地 mock 数据;Planrla 已具备 Express REST、WebSocket、Agent、任务编排和插件 server 能力,需要让愿望控制面进入真实执行链路。
