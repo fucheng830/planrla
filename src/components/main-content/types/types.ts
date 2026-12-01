@@ -57,7 +57,6 @@ export type MainContentHeaderProps = {
   onToggleExtensionTab?: (id: ExtensionTabId) => void;
   selectedProject: Project;
   selectedSession: ProjectSession | null;
-  shouldShowBrowserTab: boolean;
   isMobile: boolean;
   onMenuClick: () => void;
 };

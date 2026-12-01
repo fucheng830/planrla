@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarClock, FileText, Folder, GitBranch, Globe, KanbanSquare, MonitorPlay, Plus, X } from 'lucide-react';
+import { CalendarClock, FileText, Folder, GitBranch, Globe, KanbanSquare, Plus, X } from 'lucide-react';
 
 import GitPanel from '../../git-panel/view/GitPanel';
 import { KanbanPanel } from '@planrla/kanban';
 import { CronPromptsPanel } from '@planrla/scheduler';
-import { BrowserUsePanel } from '@planrla/browser-use';
 import FileTree from '../../file-tree/view/FileTree';
 import type { Project } from '../../../types/app';
 import type { SettingsMainTab } from '../../settings/types/types';
@@ -37,7 +36,8 @@ const TAB_META: Record<StaticExtensionTabId, { labelKey: string; icon: typeof Fi
   browser: { labelKey: 'extensionPanel.tabs.browser', icon: Globe },
   kanban: { labelKey: 'tabs.kanban', icon: KanbanSquare },
   cron: { labelKey: 'tabs.cron', icon: CalendarClock },
-  browserUse: { labelKey: 'tabs.browser', icon: MonitorPlay },
+  // REQ-059 验收后隐藏 browserUse（智能体浏览器会话）入口——功能代码保留，
+  // 需要恢复时把 browserUse 加回 TAB_META 即可。
 };
 
 const MIN_PANEL_WIDTH = 300;
@@ -236,9 +236,6 @@ export default function ExtensionPanel({
         )}
         {activeTabId === 'cron' && (
           <CronPromptsPanel isVisible />
-        )}
-        {activeTabId === 'browserUse' && (
-          <BrowserUsePanel isVisible onShowSettings={onShowSettings ?? (() => {})} />
         )}
 
         {/* Per-project file trees — each open tab keeps its FileTree mounted so

@@ -13,7 +13,6 @@ import PluginTabContent from '../../plugins/view/PluginTabContent';
 import type { MainContentProps } from '../types/types';
 import { usePaletteOpsRegister } from '../../../contexts/PaletteOpsContext';
 import { useUiPreferences } from '../../../hooks/useUiPreferences';
-import { authenticatedFetch } from '../../../utils/api';
 import { useEditorSidebar } from '../../code-editor/hooks/useEditorSidebar';
 import EditorSidebar from '../../code-editor/view/EditorSidebar';
 import { OverviewPage } from '../../workbench/pages/OverviewPage';
@@ -73,8 +72,6 @@ function MainContent({
   const extensionFileTabs: ExtensionTabId[] = extensionTabs.filter(isProjectFileTab);
   const extensionActiveFileTab = extensionActiveTab !== null && isProjectFileTab(extensionActiveTab) ? extensionActiveTab : null;
 
-  const shouldShowBrowserTab = browserUseEnabled;
-
   const {
     editingFile,
     openFiles,
@@ -93,22 +90,6 @@ function MainContent({
     selectedProject,
     isMobile,
   });
-
-  const loadBrowserUseSettings = useCallback(async () => {
-    try {
-      const response = await authenticatedFetch('/api/browser-use/settings');
-      const data = await response.json();
-      setBrowserUseEnabled(Boolean(response.ok && data?.success !== false && data?.data?.settings?.enabled));
-    } catch {
-      setBrowserUseEnabled(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadBrowserUseSettings();
-    window.addEventListener('browserUseSettingsChanged', loadBrowserUseSettings);
-    return () => window.removeEventListener('browserUseSettingsChanged', loadBrowserUseSettings);
-  }, [loadBrowserUseSettings]);
 
   useEffect(() => {
     if (activeTab === 'git' && selectedProject) {
@@ -151,7 +132,6 @@ function MainContent({
         onToggleExtensionTab={toggleExtensionTab}
         selectedProject={selectedProject}
         selectedSession={selectedSession}
-        shouldShowBrowserTab={shouldShowBrowserTab}
         isMobile={isMobile}
         onMenuClick={onMenuClick}
       />

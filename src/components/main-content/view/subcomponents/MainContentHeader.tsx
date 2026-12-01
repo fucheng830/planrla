@@ -17,7 +17,6 @@ export default function MainContentHeader({
   onToggleExtensionTab,
   selectedProject,
   selectedSession,
-  shouldShowBrowserTab,
   isMobile,
   onMenuClick,
 }: MainContentHeaderProps) {
@@ -47,7 +46,6 @@ export default function MainContentHeader({
             <MainContentTabSwitcher
               activeTab={activeTab}
               setActiveTab={setActiveTab}
-              shouldShowBrowserTab={shouldShowBrowserTab}
               extensionActiveTab={extensionActiveTab}
               onToggleExtensionTab={onToggleExtensionTab}
             />

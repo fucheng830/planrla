@@ -1,4 +1,4 @@
-import { MonitorPlay, CalendarClock, type LucideIcon } from 'lucide-react';
+import { CalendarClock, type LucideIcon } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -12,7 +12,6 @@ import { getWorkbenchPageTarget } from './mainContentTabSwitcherModel';
 type MainContentTabSwitcherProps = {
   activeTab: AppTab;
   setActiveTab: Dispatch<SetStateAction<AppTab>>;
-  shouldShowBrowserTab: boolean;
   /** Active tab inside the right-side extension panel (null when closed/none). */
   extensionActiveTab?: ExtensionTabId | null;
   /** Toggle a tab inside the right-side extension panel. */
@@ -38,18 +37,11 @@ type PluginTab = {
 type TabDefinition = BuiltInTab | PluginTab;
 
 /**
- * Header quick buttons for things the left rail does NOT cover: cron/browserUse
- * toggle tabs in the right-side extension panel; plugin tabs replace the main
- * content. Workbench pages (overview/inbox/workflow/schedule) live in the rail
- * only — no header duplicates.
+ * Header quick buttons for things the left rail does NOT cover: cron toggles
+ * a tab in the right-side extension panel; plugin tabs replace the main
+ * content. Workbench pages (overview/inbox/workflow/schedule) live in the
+ * rail only — no header duplicates.
  */
-const BROWSER_TAB: BuiltInTab = {
-  kind: 'builtin',
-  id: 'browserUse',
-  labelKey: 'tabs.browser',
-  icon: MonitorPlay,
-};
-
 const CRON_TAB: BuiltInTab = {
   kind: 'builtin',
   id: 'cron',
@@ -60,17 +52,13 @@ const CRON_TAB: BuiltInTab = {
 export default function MainContentTabSwitcher({
   activeTab,
   setActiveTab,
-  shouldShowBrowserTab,
   extensionActiveTab,
   onToggleExtensionTab,
 }: MainContentTabSwitcherProps) {
   const { t } = useTranslation();
   const { plugins } = usePlugins();
 
-  const builtInTabs: BuiltInTab[] = [
-    CRON_TAB,
-    ...(shouldShowBrowserTab ? [BROWSER_TAB] : []),
-  ];
+  const builtInTabs: BuiltInTab[] = [CRON_TAB];
 
   const pluginTabs: PluginTab[] = plugins
     .filter((p) => p.enabled)

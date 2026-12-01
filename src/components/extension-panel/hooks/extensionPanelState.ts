@@ -1,6 +1,8 @@
 import type { Project } from '../../../types/app';
 
-export type StaticExtensionTabId = 'markdown' | 'review' | 'browser' | 'kanban' | 'cron' | 'browserUse';
+// REQ-059 验收后 browserUse（智能体浏览器会话）入口隐藏；功能代码保留，
+// 恢复入口时把 'browserUse' 加回本联合类型并补回 ExtensionPanel TAB_META。
+export type StaticExtensionTabId = 'markdown' | 'review' | 'browser' | 'kanban' | 'cron';
 export type ProjectFileTabId = `files:${string}`;
 export type ExtensionTabId = StaticExtensionTabId | ProjectFileTabId;
 export type ExtensionPanelState = {
