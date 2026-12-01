@@ -11,6 +11,21 @@
 - **查询分流**：multi 走重算路径（不截断候选）；single/migrating 走旧 SQL 一字未改。`snippet` 按会话命中数最高的候选块 rowid 定位。
 - **同步器接线**：claude/codex 的 `buildIndexForSession` 调用点换为 `ensureSessionIndexed`（Map 队列合并 + 串行 drain）。
 
+## 验证（真实环境 E2E 验收，2026-12-01）
+
+对照 spec 验收标准 1–8 逐条取证（真实 API + 真实库副本 + 临时 fixtures）：
+
+| 标准 | 结果 | 证据 |
+|---|---|---|
+| 1 增量成本 | **PASS** | 867MB 大会话副本追加 87 字节：增量只读 87 字节、解析 0ms |
+| 2 卡顿/崩溃 | 采样中 | API wsMB=226（旧时代 1.3~2.8GB）；30 分钟 /health p99 采样进行中 |
+| 3 排序一致 | **PASS** | 真实切换后语料 13073 块/2927 会话，32 查询集合与严格次序全一致 |
+| 4 覆盖完整 | **PASS**（附已知限制） | Claude 会话全覆盖、孤儿 0、needs_rebuild 0、source_missing 864 保留；11 个 codex 会话行结构为 `{timestamp,ordinal,type,payload}`（无 message.content），从未被索引——既有行为延续（旧单行时代 773 条 codex 索引内容也是 0 条），非本需求回归 |
+| 5 文件变化 | **PASS** | 追加→截断→删除全生命周期：追加增量、截断全量重建无残留、删除保留+source_missing |
+| 6 迁移 | **PASS** | 真实 API 三次重启：第一次 rescan 214/219（5 个大会话触发 V8 上限 bug）、修复分块读后第二次 219/219+切换、第三次切换后对账 469/469 补齐 |
+| 7 测试/预检 | **PASS** | typecheck/build/git diff --check 全过；REQ-059 测试 37/37 |
+| 8 查询延迟 | **PASS** | 真实语料 32 查询：p50=76ms、p99=1382ms（目标 <1500ms）、max=1382ms（1084 命中的 user） |
+
 ## 验证（真实环境，2026-12-01）
 
 - **首次完整重扫**：219 个已有索引且源文件仍在（约 6.1GB）+ 433 个未索引但文件存在（约 1.1GB）。dev API 重启两次完成：第一次 214/219 成功、5 个 1.5GB/1.5GB 级大会话因 `Buffer.alloc` 整读触发 V8 上限失败——修复为 8MB 分块流式读后第二次重启全部完成。
@@ -21,9 +36,9 @@
 
 ## 未完成/遗留
 
-- **`npm run build` 未在最终 HEAD 上重跑**（typecheck/全量测试已过；Task 8 验收时补跑）。
+- **E2E 补录**：标准 2 的 30 分钟 p99 采样结果（采样器运行中）将补录到本文件与 BACKLOG。
 - **既有测试失败（与本需求无关，已用 `c1fb2455^` 基线验证）**：`sessions.db.integration.test.ts` 的「createSession reactivates archived rows」在干净基线上同样失败，疑似环境性（真实库 state 影响）或上游既有 bug，需单独立项排查。
-- **30 分钟 p99 采样未做**（验收标准 2）：切换刚完成，需在后续日常使用中观察。
+- **codex 行结构不支持**：11 个 codex 会话（`{timestamp,ordinal,type,payload}` 无 message.content）索引为空——既有行为延续（旧时代也是 0 条），如需支持要为 codex 加单独的文本提取适配，另立需求。
 - **质量审查 Minor 遗留**：Task 5 前应把 `extractSessionText` 收编为 `extractSessionTexts(...).join('\n')` 委托（消除同文件 26 行重复）；`session-search-chunk.test.ts` 应补 3998/3999+1 码点边界用例；测试临时文件清理建议对齐 Task 1 的 mkdtemp+after 模式。
 - **`session_search_v2`/`query_cut` 等影子结构**：切换后 v2 已改名删除；`query_tok` 一次性表常驻（每查询 DELETE+复用，体积小）。
 

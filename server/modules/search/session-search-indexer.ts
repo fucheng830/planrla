@@ -564,7 +564,14 @@ export async function runSessionSearchBootstrap(
     await migrateLegacyRows((d, t) => onProgress?.('migrate', d, t));
     await rescanAllSources((d, t) => onProgress?.('rescan', d, t));
     const swapped = await swapShadowTableIfReady();
-    return { phase, action: swapped ? 'switched' : 'swap-deferred' };
+    if (swapped) {
+      // 切换后立即对账一次：补齐「有源文件但旧索引没有」的会话（migrateLegacyRows
+      // 只复制旧索引行，从不索引的会话不在其中），并清理孤儿。
+      await reconcileOnStartup((d, t) => onProgress?.('reconcile', d, t));
+      return { phase: 'multi', action: 'switched+reconciled' };
+    }
+    // 仍有源文件扫描失败（needs_rebuild 未清）→ 下次启动继续
+    return { phase, action: 'swap-deferred' };
   }
   if (phase === 'multi') {
     await reconcileOnStartup((d, t) => onProgress?.('reconcile', d, t));
