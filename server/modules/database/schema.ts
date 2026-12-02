@@ -75,7 +75,9 @@ CREATE TABLE IF NOT EXISTS projects (
     project_path TEXT NOT NULL UNIQUE,
     custom_project_name TEXT DEFAULT NULL,
     isStarred BOOLEAN DEFAULT 0,
-    isArchived BOOLEAN DEFAULT 0
+    isArchived BOOLEAN DEFAULT 0,
+    -- REQ-062 主 Agent:项目绑定的主 Agent 会话(删会话时事务内断链)。
+    main_agent_session_id TEXT
 );
 
 -- 「已忘记」项目墓碑:从列表移除但保留会话数据的项目路径。会话同步扫到

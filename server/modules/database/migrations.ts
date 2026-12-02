@@ -646,6 +646,10 @@ export const runMigrations = (db: Database) => {
     addColumnToTableIfNotExists(db, 'sessions', sessionColumns61b, 'derive_kind', 'TEXT');
     db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_parent ON sessions(parent_session_id)');
 
+    // REQ-062 主 Agent 编排(2026-12-02):项目绑定的主 Agent 会话。
+    const projectColumns62 = (db.prepare('PRAGMA table_info(projects)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'projects', projectColumns62, 'main_agent_session_id', 'TEXT');
+
     // Backfill: kanban agent sessions used to be filed under their worktree
     // path (…/.worktree/kanban/<task>), registering fake projects. Move them
     // to the real project root, then drop the now-empty fake project rows.

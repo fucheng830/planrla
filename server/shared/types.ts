@@ -582,6 +582,7 @@ export type ProjectRepositoryRow = {
   isStarred: number;
   isArchived: number;
   sortIndex?: number | null;
+  main_agent_session_id?: string | null;
 };
 
 /**
