@@ -3,6 +3,7 @@ export {
   type OrchestratorIdentityDeps,
   type MainAgentValidation,
 } from './identity.js';
+export { createOrchestratorMcpRouter } from './orchestrator.routes.js';
 export {
   createWorkerStore,
   runWorker,
