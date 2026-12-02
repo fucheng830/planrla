@@ -29,4 +29,13 @@
 - worker writer 必须把 provider-native session id 写回 `sessions`；只记录在 worker Map 会让会话历史映射断开。
 - workers Map 重启即丢，子 session 与派生父子关系仍落库；后续若需要重启恢复 worker 结果，单独设计持久化需求。
 - 解绑/换绑/归档立即阻断新工具调用；已启动 worker 不受身份变化影响。
-- worker 完成主动唤醒、超时治理与 worker_list 留待 REQ-063+。
+
+## 方向修正（2026-12-02，Archie 反馈）
+
+REQ-062 验收后 Archie 展示其 wanxiang 实践（项目大管家 + 1-8号员工）并指出实现方向偏离。回访 wanxiang 会话记录（transcript `70272981`=项目大管家、`48b589fd`=5号员工等）核实：该模式的本质是**持久命名对等会话 + Claude Code 原生 cross-session messaging**（`ListAgents` 发现 peer、`SendMessage` 投递到 `\\.\pipe\LOCAL\cc-msg-*` 收件箱并唤醒接收方），会话间是同事关系而非主从。官方文档核实（agent-teams / cross-session-messaging / agent-sdk）：
+
+1. agent teams 仅在交互式 CLI 会话可用；Agent SDK（`query()`，即 planrla `server/claude-sdk.js` 的路线）与 `-p` 模式下**不存在 teammates**，命名 subagent 只是普通 subagent——REQ-062 的 derive_worker 走 SDK 路线，永远到不了对等会话模式。
+2. 原生 agent teams 也不对应该实践：teammate 由 lead 孵化、一队绑一会话、不能收编既有持久会话。
+3. 对等会话消息是纯文本；原生 Task 工具的任务列表只在单队内共享，跨会话任务板需要自建存储。
+
+**结论**：REQ-062 置 superseded（基建保留：REQ-061 树、绑定/徽标、后台面板）；orchestrator MCP 三工具与临时 worker 语义由 **REQ-063（对等会话编排）** 取代——planrla 托管持久命名 CLI 会话组，经 `CLAUDE_CODE_MESSAGING_SOCKET` 投递消息，先做两会话互发的 Windows 管道 spike。教训：**做编排特性前先确认目标平台的原生协作协议，自造协议前先问「用户在原生工具里是怎么干活的」。**
