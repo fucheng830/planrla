@@ -815,7 +815,7 @@ git add docs/process/BACKLOG.md docs/retros docs/superpowers/plans
 git commit -m "docs(req063): backlog 置 review"
 ```
 
-- [ ] **Step 4: 真实链路验收（需 Archie 授权，消耗 provider 配额）**
+- [x] **Step 4: 真实链路验收（Archie 已授权 2026-12-02）：roster/派工/二轮记忆全过（commit 9589db4d 证据）**
 
 绑定主 Agent → 对主 Agent 说「用 roster 看看手下有谁，然后派 1 号员工写一句诗」→ 验证同步返回 + 树上会话 → 「再派 1 号：把你刚才那句诗的最后一个字告诉我」→ **二轮记忆验证**。
 
