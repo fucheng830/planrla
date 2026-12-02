@@ -35,7 +35,12 @@ export function parseBacklog(md) {
     const m = line.match(/REQ-(\d{3})/);
     if (!m || !line.startsWith('|')) continue;
     const id = `REQ-${m[1]}`;
-    let claimedStatus = STATUSES.find(s => new RegExp(`\\b${s}\\b`, 'i').test(line));
+    // 状态只从「状态列」解析:整行 find-first 会被行内 spec/plan 链接文字误命中
+    // (如 `[spec](../specs/...)` 让 released 行被判成 spec,2026-12-02 实测 REQ-052 等多条误报)
+    // 表头: | ID | 标题 | 里程碑 | P | 类型 | 状态 | 来源 | spec | plan | 版本 |
+    // split('|') 索引: 0='' 1=ID 2=标题 3=里程碑 4=P 5=类型 6=状态
+    const statusCell = (line.split('|')[6] || '').trim();
+    let claimedStatus = STATUSES.find(s => new RegExp(`\\b${s}\\b`, 'i').test(statusCell));
     if (!claimedStatus) claimedStatus = /released/i.test(currentSection) ? 'released' : currentSection;
     const vm = line.match(/v0\.\d+\.\d+/);
     entries.push({ id, claimedStatus, claimedVersion: vm ? vm[0] : null, line: i + 1, section: currentSection, raw: line });
