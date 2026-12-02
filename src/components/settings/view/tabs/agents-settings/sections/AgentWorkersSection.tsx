@@ -1,8 +1,8 @@
 // REQ-063: 员工代理名册管理卡(项目设置 → agents → workers 分类)。
-// 项目下拉选项目 → 名册列表 + 新建表单(name/description/prompt/model/tools)。
+// 项目下拉选项目 → 名册列表 + 新建/编辑表单(name/description/prompt/model/tools)。
 // 仅 claude 项目可派工,但名册管理本身不限 provider——由 dispatch 时校验。
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bot, Plus, Trash2 } from 'lucide-react';
+import { Bot, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Input } from '../../../../../../shared/view/ui';
@@ -19,7 +19,9 @@ type ProjectAgent = {
   provider_session_id: string | null;
 };
 
-const emptyForm = { name: '', description: '', prompt: '', model: '', tools: '' };
+type AgentForm = { name: string; description: string; prompt: string; model: string; tools: string };
+
+const emptyForm: AgentForm = { name: '', description: '', prompt: '', model: '', tools: '' };
 
 export default function AgentWorkersSection({ projects }: { projects: SettingsProject[] }) {
   const { t } = useTranslation('settings');
@@ -27,8 +29,9 @@ export default function AgentWorkersSection({ projects }: { projects: SettingsPr
   const [agents, setAgents] = useState<ProjectAgent[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState(emptyForm);
+  // editingId: null=表单关闭; ''=新建; agent.id=编辑该员工。
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<AgentForm>(emptyForm);
   const [busy, setBusy] = useState(false);
 
   const projectOptions = useMemo(
@@ -70,7 +73,28 @@ export default function AgentWorkersSection({ projects }: { projects: SettingsPr
     void loadAgents(selectedProjectId);
   }, [selectedProjectId, loadAgents]);
 
-  const createAgent = async () => {
+  const openCreate = () => {
+    setForm(emptyForm);
+    setEditingId('');
+  };
+
+  const openEdit = (agent: ProjectAgent) => {
+    setForm({
+      name: agent.name,
+      description: agent.description,
+      prompt: agent.prompt,
+      model: agent.model ?? '',
+      tools: agent.tools?.join(', ') ?? '',
+    });
+    setEditingId(agent.id);
+  };
+
+  const closeForm = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+  };
+
+  const submitForm = async () => {
     if (!selectedProjectId || !form.name.trim() || !form.prompt.trim()) return;
     setBusy(true);
     setError(null);
@@ -79,23 +103,32 @@ export default function AgentWorkersSection({ projects }: { projects: SettingsPr
         .split(',')
         .map((tool) => tool.trim())
         .filter(Boolean);
-      const res = await authenticatedFetch(`/api/projects/${encodeURIComponent(selectedProjectId)}/agents`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: form.name.trim(),
-          description: form.description.trim(),
-          prompt: form.prompt,
-          model: form.model.trim() || null,
-          tools: tools.length > 0 ? tools : null,
-        }),
-      });
+      const payload = {
+        name: form.name.trim(),
+        description: form.description.trim(),
+        prompt: form.prompt,
+        model: form.model.trim() || null,
+        tools: tools.length > 0 ? tools : null,
+      };
+      const res = editingId === ''
+        ? await authenticatedFetch(`/api/projects/${encodeURIComponent(selectedProjectId)}/agents`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          })
+        : await authenticatedFetch(
+            `/api/projects/${encodeURIComponent(selectedProjectId)}/agents/${encodeURIComponent(String(editingId))}`,
+            {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            },
+          );
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { message?: string } | null;
         throw new Error(body?.message ?? `HTTP ${res.status}`);
       }
-      setForm(emptyForm);
-      setShowForm(false);
+      closeForm();
       await loadAgents(selectedProjectId);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -125,26 +158,21 @@ export default function AgentWorkersSection({ projects }: { projects: SettingsPr
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Bot className="h-5 w-5" />
-          <h3 className="text-lg font-semibold">{t('agents.workers.title', '员工代理')}</h3>
+          <h3 className="text-lg font-semibold">{t('workers.title')}</h3>
         </div>
-        <Button size="sm" disabled={!selectedProjectId} onClick={() => setShowForm(!showForm)}>
+        <Button size="sm" disabled={!selectedProjectId} onClick={openCreate}>
           <Plus className="mr-1 h-4 w-4" />
-          {t('agents.workers.addButton', '新增')}
+          {t('workers.addButton')}
         </Button>
       </div>
 
-      <p className="mb-3 text-sm text-muted-foreground">
-        {t(
-          'agents.workers.description',
-          '员工代理:为主 Agent 配置可派工的持久助手(角色+记忆跨派工保留)。仅 Claude 项目可派工。',
-        )}
-      </p>
+      <p className="mb-3 text-sm text-muted-foreground">{t('workers.description')}</p>
 
       {projectOptions.length === 0 ? (
-        <p className="text-sm italic text-muted-foreground">{t('agents.workers.noProjects', '暂无项目')}</p>
+        <p className="text-sm italic text-muted-foreground">{t('workers.noProjects')}</p>
       ) : (
         <label className="mb-4 flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">{t('agents.workers.projectLabel', '项目')}</span>
+          <span className="text-muted-foreground">{t('workers.projectLabel')}</span>
           <select
             className="rounded border bg-background px-2 py-1 text-sm"
             value={selectedProjectId}
@@ -161,40 +189,41 @@ export default function AgentWorkersSection({ projects }: { projects: SettingsPr
 
       {error && <p className="mb-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      {showForm && selectedProjectId && (
+      {editingId !== null && selectedProjectId && (
         <div className="mb-4 space-y-3 rounded-lg border bg-card p-4">
           <Input
-            placeholder={t('agents.workers.form.namePlaceholder', '名字(如 1号员工)')}
+            placeholder={t('workers.form.namePlaceholder')}
             value={form.name}
+            disabled={editingId !== ''}
             onChange={(event) => setForm({ ...form, name: event.target.value })}
           />
           <Input
-            placeholder={t('agents.workers.form.descriptionPlaceholder', '描述(主 Agent 何时派给它)')}
+            placeholder={t('workers.form.descriptionPlaceholder')}
             value={form.description}
             onChange={(event) => setForm({ ...form, description: event.target.value })}
           />
           <textarea
             className="min-h-[80px] w-full rounded border bg-background px-3 py-2 text-sm"
-            placeholder={t('agents.workers.form.promptPlaceholder', '角色系统提示词')}
+            placeholder={t('workers.form.promptPlaceholder')}
             value={form.prompt}
             onChange={(event) => setForm({ ...form, prompt: event.target.value })}
           />
           <Input
-            placeholder={t('agents.workers.form.modelPlaceholder', '模型(留空=继承主 Agent)')}
+            placeholder={t('workers.form.modelPlaceholder')}
             value={form.model}
             onChange={(event) => setForm({ ...form, model: event.target.value })}
           />
           <Input
-            placeholder={t('agents.workers.form.toolsPlaceholder', '工具白名单(逗号分隔,留空=继承)')}
+            placeholder={t('workers.form.toolsPlaceholder')}
             value={form.tools}
             onChange={(event) => setForm({ ...form, tools: event.target.value })}
           />
           <div className="flex gap-2">
-            <Button onClick={() => void createAgent()} disabled={busy}>
-              {t('agents.workers.form.addButton', '创建')}
+            <Button onClick={() => void submitForm()} disabled={busy}>
+              {editingId === '' ? t('workers.form.addButton') : t('workers.form.saveButton')}
             </Button>
-            <Button variant="outline" onClick={() => setShowForm(false)}>
-              {t('agents.workers.form.cancelButton', '取消')}
+            <Button variant="outline" onClick={closeForm}>
+              {t('workers.form.cancelButton')}
             </Button>
           </div>
         </div>
@@ -202,9 +231,9 @@ export default function AgentWorkersSection({ projects }: { projects: SettingsPr
 
       <div className="space-y-2">
         {!selectedProjectId ? null : loading ? (
-          <p className="text-sm text-muted-foreground">{t('agents.workers.loading', '加载中…')}</p>
+          <p className="text-sm text-muted-foreground">{t('workers.loading')}</p>
         ) : agents.length === 0 ? (
-          <p className="text-sm italic text-muted-foreground">{t('agents.workers.empty', '该项目还没有员工代理')}</p>
+          <p className="text-sm italic text-muted-foreground">{t('workers.empty')}</p>
         ) : (
           agents.map((agent) => (
             <div key={agent.id} className="flex items-center justify-between rounded-lg border p-3">
@@ -214,12 +243,13 @@ export default function AgentWorkersSection({ projects }: { projects: SettingsPr
                 {agent.model && <div className="text-xs text-muted-foreground">model: {agent.model}</div>}
                 {agent.tools && <div className="text-xs text-muted-foreground">tools: {agent.tools.join(', ')}</div>}
                 <div className="mt-1 text-xs text-muted-foreground">
-                  {agent.provider_session_id
-                    ? t('agents.workers.trained', '已训练(有派工记忆)')
-                    : t('agents.workers.untrained', '未派工')}
+                  {agent.provider_session_id ? t('workers.trained') : t('workers.untrained')}
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => openEdit(agent)}>
+                  <Pencil className="h-4 w-4" />
+                </Button>
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => void deleteAgent(agent.id)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>

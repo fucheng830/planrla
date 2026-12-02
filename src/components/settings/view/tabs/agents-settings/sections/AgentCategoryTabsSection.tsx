@@ -35,7 +35,7 @@ export default function AgentCategoryTabsSection({
             })}
             {category === 'defaults' && t('tabs.defaults', { defaultValue: 'Defaults' })}
             {category === 'a2a' && t('tabs.a2a', { defaultValue: 'A2A Agents' })}
-            {category === 'workers' && t('tabs.workers', { defaultValue: '员工代理' })}
+            {category === 'workers' && t('workers.title', { defaultValue: '员工代理' })}
           </button>
         ))}
       </div>

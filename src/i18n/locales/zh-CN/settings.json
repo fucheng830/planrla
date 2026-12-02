@@ -614,6 +614,28 @@
     },
     "error": "错误：{{error}}"
   },
+  "workers": {
+    "title": "员工代理",
+    "addButton": "新增",
+    "editButton": "编辑",
+    "description": "员工代理：为主 Agent 配置可派工的持久助手（角色+记忆跨派工保留）。仅 Claude 项目可派工。",
+    "noProjects": "暂无项目",
+    "projectLabel": "项目",
+    "loading": "加载中…",
+    "empty": "该项目还没有员工代理",
+    "trained": "已训练（有派工记忆）",
+    "untrained": "未派工",
+    "form": {
+      "namePlaceholder": "名字（如 1号员工）",
+      "descriptionPlaceholder": "描述（主 Agent 何时派给它）",
+      "promptPlaceholder": "角色系统提示词",
+      "modelPlaceholder": "模型（留空=继承主 Agent）",
+      "toolsPlaceholder": "工具白名单（逗号分隔，留空=继承）",
+      "addButton": "创建",
+      "saveButton": "保存",
+      "cancelButton": "取消"
+    }
+  },
   "permissions": {
     "title": "权限设置",
     "skipPermissions": {
