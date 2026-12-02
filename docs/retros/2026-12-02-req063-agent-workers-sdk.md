@@ -51,4 +51,4 @@
 
 - Archie 授权后跑真实链路：绑定主 Agent →「roster 看看手下有谁，派 1 号写一句诗」→ 二轮记忆验证。
 - 合并 main + worktree 清理按 finishing-a-development-branch 流程，待验收。
-- main 仓库 `tmp/req063-spike.md`、`tmp/req063-spike/` 是 spike 期临时材料，验收收尾时归档或清理（BACKLOG 链接指向它，届时改链正式档）。
+- main 仓库 spike 期临时材料（`tmp/req063-spike.md`、`tmp/req063-spike/`、`tmp/req063-socket-probe.py`）已于验收合并后清理（未入 git，tmp 目录 gitignore 内）；BACKLOG 无临时档链接残留。
