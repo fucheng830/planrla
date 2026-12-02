@@ -640,6 +640,28 @@
     },
     "error": "Error: {{error}}"
   },
+  "workers": {
+    "title": "Worker Agents",
+    "addButton": "Add",
+    "editButton": "Edit",
+    "description": "Worker agents: persistent assistants your main agent can dispatch tasks to (role + memory retained across dispatches). Claude projects only.",
+    "noProjects": "No projects yet",
+    "projectLabel": "Project",
+    "loading": "Loading…",
+    "empty": "No worker agents in this project",
+    "trained": "Trained (has dispatch memory)",
+    "untrained": "Never dispatched",
+    "form": {
+      "namePlaceholder": "Name (e.g. Worker-1)",
+      "descriptionPlaceholder": "Description (when the main agent should dispatch to it)",
+      "promptPlaceholder": "Role system prompt",
+      "modelPlaceholder": "Model (blank = inherit main agent)",
+      "toolsPlaceholder": "Tool allowlist (comma-separated, blank = inherit)",
+      "addButton": "Create",
+      "saveButton": "Save",
+      "cancelButton": "Cancel"
+    }
+  },
   "permissions": {
     "title": "Permission Settings",
     "skipPermissions": {

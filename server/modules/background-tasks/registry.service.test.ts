@@ -399,7 +399,7 @@ test('registry: orchestrator worker 状态映射与专属 detail', () => {
   assert.equal(backgroundTaskRegistry.get('orchestrator:w-1')?.status, 'completed');
 });
 
-test('registry: orchestrator stop 走真实 dispatcher,未配置时不伪造停止', async () => {
+test('registry: orchestrator 类型不可停(REQ-063 同步派工无 stop 语义)', async () => {
   reset();
   backgroundTaskRegistry.setDeps({ now: () => 1000 });
   backgroundTaskRegistry.upsertOrchestrator({
@@ -407,21 +407,6 @@ test('registry: orchestrator stop 走真实 dispatcher,未配置时不伪造停�
     title: 'test worker', state: 'running',
   });
   const rejected = await backgroundTaskRegistry.stopTask('orchestrator:w-2');
-  assert.match(rejected.error ?? '', /dispatcher is not configured/);
-  assert.equal(rejected.task?.status, 'running');
-
-  backgroundTaskRegistry.setDeps({
-    now: () => 1000,
-    stopOrchestrator: async (workerId) => {
-      assert.equal(workerId, 'w-2');
-      backgroundTaskRegistry.upsertOrchestrator({
-        workerId, parentSessionId: 'ma-1', provider: 'claude',
-        title: 'test worker', state: 'failed', error: 'stopped by user',
-      });
-      return { stopped: true };
-    },
-  });
-  const stopped = await backgroundTaskRegistry.stopTask('orchestrator:w-2');
-  assert.equal(stopped.task?.status, 'failed');
-  assert.equal(stopped.task?.error, 'stopped by user');
+  // stopTask 对 orchestrator 走「其他 producer」分支:仅状态标记为 killed
+  assert.equal(rejected.task?.status, 'killed');
 });
