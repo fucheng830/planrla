@@ -1,8 +1,8 @@
 # REQ-062 主 Agent 编排实施回顾
 
 - **日期**：2026-12-02
-- **状态**：实现完成，待 Archie 验收
-- **分支**：`feat/req062-main-agent`
+- **状态**：Archie 验收通过；已本地合入 main（`5cded95e`），尚未推远端
+- **分支**：`feat/req062-main-agent`（已清理）
 - **范围**：项目主 Agent 绑定、orchestrator MCP、异步 worker、派生树与后台任务面板联动
 
 ## 交付
@@ -20,7 +20,7 @@
 - `npm run typecheck`：通过。
 - `npm run build`：成功；输出含仓库既有 Browserslist 过期、CSS minify 解析与大 chunk 警告。
 - 临时 SQLite + 3005 端口 API 冒烟：绑定主 Agent、MCP tools/list 返回三工具、绑定 sid 对 worker_status 通过身份校验、假 sid 被拒、未知 worker 返回 WORKER_NOT_FOUND、非法 provider 在 spawn 前被拒；最后解绑并删除测试 session，停服务并清临时库。
-- 未触发真实 provider worker（避免未经确认消耗 Claude/provider 配额）；真实 worker 完整对话需 Archie 验收时手动触发。
+- Archie 授权后执行一次真实 Claude worker 验收：派发立即返回 workerId，状态到 completed，worker_collect 返回精确文本 `REQ062-WORKER-OK`；测试主会话和 worker 均解绑/删除清理。未触碰远端发布。
 - 既有 `sidebarRailSelection.test.tsx` 有 1 个失败；此前 REQ-061 已在干净 HEAD 复现同一失败（overview key 断言），与 REQ-062 无关。
 
 ## 经验与后续
