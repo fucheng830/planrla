@@ -124,6 +124,13 @@ export function parseSpecsPlans(baseDir) {
   return result;
 }
 
+// 人工裁决豁免表:状态与 commit 启发式冲突时,以 BACKLOG 人工注记为准(附理由)。
+// MISLABEL 抑制:启发式会把「blocked(分支丢失)」「accepted(工具自身验收)」压成 released。
+const STATUS_EXEMPTS = {
+  'REQ-009': '分支 feat/req009-requirements 已丢失(2026-12-01 仓库重建事故),blocked 待人工重开/废弃',
+  'REQ-040': '工具自身 2026-12-02 验收修复后置 accepted;released@v0.8.6 是旧版占位,非本工具交付',
+};
+
 // 拿 backlog 条目 + specs 映射 + git 真相对账,返回偏差数组
 export function findDeviations({ backlogEntries, specsMap, cwd = process.cwd(), exec = defaultExec }) {
   const deviations = [];
@@ -152,6 +159,8 @@ export function findDeviations({ backlogEntries, specsMap, cwd = process.cwd(), 
   }
   // MISLABEL + STRANDED: 对每个 backlog id 推导 truth
   for (const [id, occs] of Object.entries(byId)) {
+    // 人工裁决豁免:BACKLOG 注记优先于 commit 启发式(见 STATUS_EXEMPTS)
+    if (STATUS_EXEMPTS[id]) continue;
     const claimed = occs[0];
     const truth = deriveTruth(id, { cwd, exec });
     if (truth.status === 'released' && !/released/i.test(claimed.claimedStatus)) {
