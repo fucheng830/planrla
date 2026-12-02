@@ -201,6 +201,24 @@ function hasServerEchoForLocalUser(
   });
 }
 
+/** REQ-064: same-window test for realtime user echo collapse (local row first). */
+function isWithinLocalUserDedupeWindow(
+  localMessage: NormalizedMessage,
+  echoMessage: NormalizedMessage,
+): boolean {
+  const localTime = readMessageTime(localMessage);
+  const echoTime = readMessageTime(echoMessage);
+  if (localTime === null || echoTime === null) {
+    // Unparseable timestamps cannot be ordered — treat as out of window so
+    // genuinely different rows never collapse on a technicality.
+    return false;
+  }
+  return (
+    echoTime >= localTime - LOCAL_USER_DEDUPE_CLOCK_SKEW_MS
+    && echoTime - localTime <= LOCAL_USER_DEDUPE_WINDOW_MS
+  );
+}
+
 function compareMessagesChronologically(a: NormalizedMessage, b: NormalizedMessage): number {
   const timeA = readMessageTime(a) ?? 0;
   const timeB = readMessageTime(b) ?? 0;
@@ -393,23 +411,66 @@ function pruneRealtimeSupersededByServer(
   });
 }
 
-function computeMerged(server: NormalizedMessage[], realtime: NormalizedMessage[]): NormalizedMessage[] {
+/**
+ * REQ-064: collapse same-window duplicate user rows that live inside the
+ * realtime array itself. One send produces a `local_*` optimistic row plus a
+ * websocket echo of the same text (random provider id, never equal to the
+ * REST id), and nothing deduped realtime-against-realtime — two identical
+ * bubbles. Each `local_*` user row absorbs same-text echo rows within the
+ * send window; `local_*` rows never collapse with each other, so genuinely
+ * repeated sends (each with a fresh `local_*` id) still render as separate
+ * bubbles. Image metadata only exists on the local row, so the absorbing row
+ * is the one carrying images when there is one.
+ */
+export function dedupeRealtimeUserEchoes(
+  realtimeMessages: NormalizedMessage[],
+): NormalizedMessage[] {
+  const out: NormalizedMessage[] = [];
+  for (const message of realtimeMessages) {
+    const fingerprint = userTextFingerprint(message);
+    if (fingerprint !== null && !message.id.startsWith('local_')) {
+      const absorbing = out.find((kept) =>
+        kept.kind === 'text'
+        && kept.role === 'user'
+        && kept.id.startsWith('local_')
+        && userTextFingerprint(kept) === fingerprint
+        && isWithinLocalUserDedupeWindow(kept, message),
+      );
+      if (absorbing) {
+        // Prefer the row with image metadata (local rows carry it; echoes don't).
+        if (!absorbing.images?.length && message.images?.length) {
+          const idx = out.indexOf(absorbing);
+          out[idx] = message;
+        }
+        continue;
+      }
+    }
+    out.push(message);
+  }
+  return out;
+}
+
+/** REQ-064: exported for unit tests — pure merge of server + realtime rows. */
+export function computeMerged(server: NormalizedMessage[], realtime: NormalizedMessage[]): NormalizedMessage[] {
   if (realtime.length === 0) {
     return dedupeAdjacentAssistantEchoes(server);
   }
   if (server.length === 0) {
-    return dedupeAdjacentAssistantEchoes(realtime);
+    return dedupeAdjacentAssistantEchoes(dedupeRealtimeUserEchoes(realtime));
   }
 
   const serverIds = new Set(server.map((message) => message.id));
-  const extra = realtime.filter((message) => {
+  const collapsedRealtime = dedupeRealtimeUserEchoes(realtime);
+  const extra = collapsedRealtime.filter((message) => {
     if (serverIds.has(message.id)) {
       return false;
     }
-    // Optimistic user rows use `local_*` ids; once the same text exists on the
-    // server-backed copy from the same send window, drop the realtime echo to
-    // avoid duplicate bubbles without hiding repeated prompts from history.
-    if (message.id.startsWith('local_')) {
+    // REQ-064: any realtime user text row (optimistic `local_*` rows and
+    // websocket echo rows alike) is dropped once the same text exists on the
+    // server-backed copy from the same send window — avoids duplicate bubbles
+    // without hiding repeated prompts from history (those carry fresh `local_*`
+    // ids and out-of-window timestamps, so they survive this check).
+    if (message.kind === 'text' && message.role === 'user') {
       if (hasServerEchoForLocalUser(message, server)) {
         return false;
       }
