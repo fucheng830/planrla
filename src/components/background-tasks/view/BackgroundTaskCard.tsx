@@ -10,6 +10,7 @@ const TYPE_LABEL: Record<BackgroundTaskType, string> = {
   a2a: 'a2a',
   chat: 'chat',
   bash: 'bash',
+  orchestrator: 'worker',
 };
 
 const TYPE_COLOR: Record<BackgroundTaskType, string> = {
@@ -17,6 +18,7 @@ const TYPE_COLOR: Record<BackgroundTaskType, string> = {
   a2a: 'bg-purple-500/10 text-purple-600 dark:text-purple-400',
   chat: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400',
   bash: 'bg-slate-500/10 text-slate-600 dark:text-slate-300',
+  orchestrator: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
 };
 
 function StatusBadge({ status }: { status: BackgroundTaskStatus }) {

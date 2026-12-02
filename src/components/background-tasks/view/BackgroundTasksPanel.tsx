@@ -18,6 +18,7 @@ const FILTERS: Array<{ key: 'all' | BackgroundTaskType; label: string }> = [
   { key: 'a2a', label: 'a2a' },
   { key: 'chat', label: 'chat' },
   { key: 'bash', label: 'bash' },
+  { key: 'orchestrator', label: 'worker' },
 ];
 
 /**
@@ -143,7 +144,7 @@ export function BackgroundTasksPanel({ isOpen, onClose }: { isOpen: boolean; onC
       onClick={onClose}
     >
       <div
-        className="ds-surface-raised flex h-[80vh] w-full max-w-2xl flex-col rounded-md overflow-hidden"
+        className="ds-surface-raised flex h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-md"
         onClick={(e) => e.stopPropagation()}
       >
         <BackgroundTasksContent onClose={onClose} />

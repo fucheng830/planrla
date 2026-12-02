@@ -15,6 +15,7 @@ export { backgroundTaskRegistry } from '@/modules/background-tasks/registry.serv
 export type {
   BackgroundTaskBroadcaster,
   BashKillDispatcher,
+  OrchestratorStopDispatcher,
   RegistryDeps,
 } from '@/modules/background-tasks/registry.service.js';
 export { backgroundTaskRoutes } from '@/modules/background-tasks/registry.routes.js';

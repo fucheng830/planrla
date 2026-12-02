@@ -1,9 +1,11 @@
 // server/modules/background-tasks/registry.service.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+
+import type { NormalizedMessage } from '@/shared/types.js';
+
 import { backgroundTaskRegistry } from './registry.service.js';
 import { parseBashTaskEvent } from './bash-parser.js';
-import type { NormalizedMessage } from '@/shared/types.js';
 
 function reset(): void {
   backgroundTaskRegistry.clearAll();
@@ -376,4 +378,50 @@ test('registry: 四类聚合 list 排序(lastActivityAt desc)', () => {
   assert.equal(list[0].type, 'bash'); // 最新
   const types = new Set(list.map((t) => t.type));
   assert.ok(types.has('kanban') && types.has('a2a') && types.has('chat') && types.has('bash'));
+});
+
+test('registry: orchestrator worker 状态映射与专属 detail', () => {
+  reset();
+  backgroundTaskRegistry.setDeps({ now: () => 1000 });
+  backgroundTaskRegistry.upsertOrchestrator({
+    workerId: 'w-1', parentSessionId: 'ma-1', provider: 'claude',
+    title: '修复登录错误', state: 'running',
+  });
+  const task = backgroundTaskRegistry.get('orchestrator:w-1');
+  assert.equal(task?.type, 'orchestrator');
+  assert.equal(task?.status, 'running');
+  assert.equal(task?.detail.type, 'orchestrator');
+
+  backgroundTaskRegistry.upsertOrchestrator({
+    workerId: 'w-1', parentSessionId: 'ma-1', provider: 'claude',
+    title: '修复登录错误', state: 'completed',
+  });
+  assert.equal(backgroundTaskRegistry.get('orchestrator:w-1')?.status, 'completed');
+});
+
+test('registry: orchestrator stop 走真实 dispatcher,未配置时不伪造停止', async () => {
+  reset();
+  backgroundTaskRegistry.setDeps({ now: () => 1000 });
+  backgroundTaskRegistry.upsertOrchestrator({
+    workerId: 'w-2', parentSessionId: 'ma-1', provider: 'claude',
+    title: 'test worker', state: 'running',
+  });
+  const rejected = await backgroundTaskRegistry.stopTask('orchestrator:w-2');
+  assert.match(rejected.error ?? '', /dispatcher is not configured/);
+  assert.equal(rejected.task?.status, 'running');
+
+  backgroundTaskRegistry.setDeps({
+    now: () => 1000,
+    stopOrchestrator: async (workerId) => {
+      assert.equal(workerId, 'w-2');
+      backgroundTaskRegistry.upsertOrchestrator({
+        workerId, parentSessionId: 'ma-1', provider: 'claude',
+        title: 'test worker', state: 'failed', error: 'stopped by user',
+      });
+      return { stopped: true };
+    },
+  });
+  const stopped = await backgroundTaskRegistry.stopTask('orchestrator:w-2');
+  assert.equal(stopped.task?.status, 'failed');
+  assert.equal(stopped.task?.error, 'stopped by user');
 });
