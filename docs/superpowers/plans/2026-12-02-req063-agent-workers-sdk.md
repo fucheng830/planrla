@@ -61,7 +61,7 @@
 - Create: `server/modules/database/repositories/project-agents.db.ts`、`server/modules/database/tests/project-agents.test.ts`
 - Modify: `server/modules/projects/projects.routes.ts`
 
-- [ ] **Step 1: 写失败测试**（隔离库模式）
+- [x] **Step 1: 写失败测试**（隔离库模式）
 
 ```typescript
 // server/modules/database/tests/project-agents.test.ts
@@ -158,12 +158,12 @@ test('getByName 命中与未命中', async () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `npm run test 2>&1 | grep -E "project-agents is not|Cannot find module.*project-agents" | head -2`
 Expected: FAIL
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 ① `schema.ts`（cron_prompt_runs 之后追加常量并在 migrations 引用一致——照 `TEAM_MESSAGES_TABLE_SCHEMA_SQL` 模式）：
 
@@ -328,12 +328,12 @@ router.delete('/:projectId/agents/:agentId', asyncHandler(async (req, res) => {
 
 import `projectAgentsDb`（走 database barrel）。
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `npm run test 2>&1 | grep -E "# (tests|pass|fail)" && npm run typecheck 2>&1 | tail -1`
 Expected: 全 PASS + 0 error
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add server/modules/database server/modules/projects/projects.routes.ts
@@ -349,7 +349,7 @@ git commit -m "feat(req063): 员工名册表与crud api"
 - Delete: `server/modules/orchestrator/orchestrator.routes.ts`、`server/modules/orchestrator/worker.service.ts`、`server/modules/orchestrator/tests/`（identity.test 迁到 team/tests）
 - Modify: `server/index.js`、`server/modules/websocket/services/chat-websocket.service.ts`、`server/modules/background-tasks/registry.service.ts`（upsertOrchestrator 保留，stopOrchestrator deps 移除）、`src/components/background-tasks/view/BackgroundTasksPanel.tsx`（无需动——先确认）
 
-- [ ] **Step 1: 写失败测试（roster.compile）**
+- [x] **Step 1: 写失败测试（roster.compile）**
 
 ```typescript
 // server/modules/team/tests/roster-compile.test.ts
@@ -377,7 +377,7 @@ test('空名册编译为 undefined(注入层跳过)', () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**，然后实现：
+- [x] **Step 2: 跑测试确认失败**，然后实现：
 
 `roster.compile.ts`：
 
@@ -420,7 +420,7 @@ export function compileAgents(roster: RosterEntry[]): Record<string, CompiledAge
 
 `team/identity.ts`：从 `orchestrator/identity.ts` **原样迁移**（`validateMainAgent` + 类型）。`team/index.ts`：barrel（roster.compile + identity + 后续 dispatch/team.routes）。
 
-- [ ] **Step 3: orchestrator 退役**
+- [x] **Step 3: orchestrator 退役**
 
 ① 删 `orchestrator/orchestrator.routes.ts`、`orchestrator/worker.service.ts`、`orchestrator/index.ts`、`orchestrator/tests/worker-state.test.ts`；`identity.ts` 与 `tests/identity.test.ts` **迁入 team/**（identity.test 改 import 路径）。
 ② `server/index.js`：删 orchestrator import/挂载块、`stopOrchestrator` deps（backgroundTaskRegistry.setDeps 恢复为 broadcast+killBash 两项）、`stopWorker`/`createOrchestratorMcpRouter` import。
@@ -428,12 +428,12 @@ export function compileAgents(roster: RosterEntry[]): Record<string, CompiledAge
 ④ `chat-websocket.service.ts`：注入块改名——`planrla-orchestrator`→`planrla-team`、URL `/api/mcp/orchestrator`→`/api/mcp/team`（REQ-062 注释同步更新）。
 ⑤ `a2a/index.ts` 的 `filterOutbound` 导出保留（team dispatch 要用）。
 
-- [ ] **Step 4: 验证**
+- [x] **Step 4: 验证**
 
 Run: `npm run typecheck 2>&1 | tail -2 && npm run test 2>&1 | grep -E "# (tests|pass|fail)"`
 Expected: 0 error（若有 orchestrator 残留引用此处即爆）+ 全 PASS（identity 迁移后原测试仍绿）
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add -A server src
@@ -447,7 +447,7 @@ git commit -m "feat(req063): 名册编译纯函数+orchestrator退役"
 **Files:**
 - Create: `server/modules/team/dispatch.service.ts`、`server/modules/team/tests/dispatch.test.ts`
 
-- [ ] **Step 1: 写失败测试（锁与锚逻辑，query 注入 mock）**
+- [x] **Step 1: 写失败测试（锁与锚逻辑，query 注入 mock）**
 
 ```typescript
 // server/modules/team/tests/dispatch.test.ts
@@ -523,7 +523,7 @@ test('resume 失败自动降级新会话', async () => {
 });
 ```
 
-- [ ] **Step 2: 确认失败后实现 dispatch.service.ts**
+- [x] **Step 2: 确认失败后实现 dispatch.service.ts**
 
 ```typescript
 // REQ-063: dispatch_agent 运行时。同步跑一轮 SDK query,收集文本,推进 resume 锚。
@@ -649,12 +649,12 @@ function createClaudeQueryExecutor(): QueryExecutor {
 
 （SDK message 确切 shape 以 node_modules 类型/一次真实 probe 为准——Task 6 冒烟时会暴露，实施时允许微调收集分支，但 **不经过 queryClaudeSDK** 的决策不变。）
 
-- [ ] **Step 3: 跑测试 + typecheck**
+- [x] **Step 3: 跑测试 + typecheck**
 
 Run: `node --import tsx --test server/modules/team/tests/dispatch.test.ts 2>&1 | grep -E "# (pass|fail)" && npm run typecheck 2>&1 | tail -1`
 Expected: 4 PASS + 0 error
 
-- [ ] **Step 4: 提交**
+- [x] **Step 4: 提交**
 
 ```bash
 git add server/modules/team
@@ -669,7 +669,7 @@ git commit -m "feat(req063): dispatch 运行时与并发锁"
 - Create: `server/modules/team/team.routes.ts`（照 orchestrator.routes.ts 骨架：loopback 守卫/jsonRpc 三件套/TOOL_DEFS）
 - Modify: `server/modules/team/index.ts`、`server/index.js`、`chat-websocket.service.ts`
 
-- [ ] **Step 1: team.routes.ts**
+- [x] **Step 1: team.routes.ts**
 
 工具定义：
 
@@ -709,18 +709,18 @@ const TOOL_DEFS = [
    - 返回 `textResponse(result.reply)`。
 4. 挂载（server/index.js）：`app.use('/api/mcp/team', createTeamMcpRouter({ getProjectByMainAgentSessionId }))`——放在原 orchestrator 挂载位置。
 
-- [ ] **Step 2: chat-websocket 注入更新**（Task 2 已改名字；本 Task 确认最终态）+ MCP 单测
+- [x] **Step 2: chat-websocket 注入更新**（Task 2 已改名字；本 Task 确认最终态）+ MCP 单测
 
 `server/modules/team/tests/team-routes.test.ts`：照 `kanban/tests/mcp-route.test.ts` 的 supertest/直接 router 调用模式（读该文件照抄 harness）——覆盖：假 sid 拒绝、roster 空/非空、dispatch 名册无人、（dispatch 全链路靠 Task 6 真实冒烟，单测不打真 query——deps.query 可注入 team.routes 工厂）。
 
 注意：`createTeamMcpRouter` deps 设计成 `{ identity: OrchestratorIdentityDeps; dispatch: DispatchCore }` 便于单测注入假 dispatch。
 
-- [ ] **Step 3: 验证**
+- [x] **Step 3: 验证**
 
 Run: `npm run typecheck 2>&1 | tail -1 && npm run test 2>&1 | grep -E "# (tests|pass|fail)"`
 Expected: 0 error + 全 PASS
 
-- [ ] **Step 4: 提交**
+- [x] **Step 4: 提交**
 
 ```bash
 git add server/modules/team server/index.js server/modules/websocket
@@ -734,7 +734,7 @@ git commit -m "feat(req063): team mcp 两工具与主agent注入"
 **Files:**
 - Modify: `src/types/app.ts`、`src/utils/api.js`、`src/components/settings/`（实施时 grep `main-agent`/`MainAgent` 定位项目设置挂载点；若无现成项目设置区，放 `src/components/settings/` 的 provider 设置同级 tab 或项目右键菜单「员工代理」弹层——**以最小侵入为准，实施时定案并记录在 commit message**）
 
-- [ ] **Step 1: 类型与 API**
+- [x] **Step 1: 类型与 API**
 
 ```typescript
 // src/types/app.ts
@@ -770,7 +770,7 @@ deleteProjectAgent: (projectId, agentId) =>
   }),
 ```
 
-- [ ] **Step 2: 名册卡组件**
+- [x] **Step 2: 名册卡组件**
 
 最小形态（照项目设置现有卡片风格——实施时先读同目录一张卡抄结构）：
 - 列表：名字/描述/模型/最近活动（providerSessionId 有无→「已训练/未训练」不敏感展示可省）
@@ -778,12 +778,12 @@ deleteProjectAgent: (projectId, agentId) =>
 - 删除：confirm 后调 delete
 - i18n：zh-CN + en 两份 JSON（照 REQ-062 的 sidebar.json 模式，放 settings 命名空间）
 
-- [ ] **Step 3: 验证**
+- [x] **Step 3: 验证**
 
 Run: `npm run typecheck 2>&1 | tail -1 && npx eslint <改动文件> 2>&1 | tail -2`
 Expected: 0 error
 
-- [ ] **Step 4: 提交**
+- [x] **Step 4: 提交**
 
 ```bash
 git add src
@@ -794,13 +794,13 @@ git commit -m "feat(req063): 项目设置员工名册管理卡"
 
 ### Task 6: E2E 冒烟 + 文档收尾
 
-- [ ] **Step 1: 三道门**
+- [x] **Step 1: 三道门**
 
 ```bash
 npm run typecheck && npm run build && git diff --check
 ```
 
-- [ ] **Step 2: API 冒烟（临时库 + 3005 独立 server，照 REQ-062 冒烟模式）**
+- [x] **Step 2: API 冒烟（临时库 + 3005 独立 server，照 REQ-062 冒烟模式）**
 
 1. 登录 → 建 2 名员工名册 → 主 Agent 会话绑定
 2. MCP 直调 `roster` → 返回两人
@@ -808,10 +808,10 @@ npm run typecheck && npm run build && git diff --check
 4. 假 sid 拒绝、无此人派工报错、名册 CRUD 全走一遍
 5. 清理：解绑 + 删测试会话 + 停 server 清临时库
 
-- [ ] **Step 3: BACKLOG 置 review + retro 落档**
+- [x] **Step 3: BACKLOG 置 review + retro 落档**（retro: `docs/retros/2026-12-02-req063-agent-workers-sdk.md`）
 
 ```bash
-git add docs/process/BACKLOG.md
+git add docs/process/BACKLOG.md docs/retros docs/superpowers/plans
 git commit -m "docs(req063): backlog 置 review"
 ```
 
