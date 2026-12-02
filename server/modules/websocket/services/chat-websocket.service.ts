@@ -123,6 +123,21 @@ async function handleChatSend(
             }`,
           },
         };
+        // team MCP 工具免权限审批:server 自己注入的受信工具(loopback+sid 实时校验),
+        // 不能让主 Agent 每轮为派工弹确认框(kanban runner 同理默认 bypass)。
+        // 注意通道:mapCliOptionsToSDK 只认 toolsSettings.allowedTools,顶层
+        // allowedTools 会被忽略;这里合并进 toolsSettings(保留前端已有白名单)。
+        const TEAM_MCP_TOOLS = ['mcp__planrla-team__roster', 'mcp__planrla-team__dispatch_agent'];
+        const toolsSettings = (runtimeOptions.toolsSettings && typeof runtimeOptions.toolsSettings === 'object'
+          ? runtimeOptions.toolsSettings
+          : {}) as Record<string, unknown>;
+        const existingAllowed = Array.isArray(toolsSettings.allowedTools)
+          ? (toolsSettings.allowedTools as unknown[]).filter((t): t is string => typeof t === 'string')
+          : [];
+        runtimeOptions.toolsSettings = {
+          ...toolsSettings,
+          allowedTools: [...existingAllowed, ...TEAM_MCP_TOOLS.filter((t) => !existingAllowed.includes(t))],
+        };
         const roster = projectAgentsDb.listByProject(mainAgentProject.project_id);
         const compiledAgents = compileAgents(
           roster.map((agent) => ({
