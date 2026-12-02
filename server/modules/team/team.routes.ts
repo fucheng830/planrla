@@ -66,6 +66,15 @@ function readSid(req: Request): string | null {
   return typeof sid === 'string' && sid.length > 0 ? sid : null;
 }
 
+// 员工权限模式:chat 注入点把主 Agent 本轮生效的权限模式编码进 MCP URL(spec
+// 「沿用主 Agent 会话默认」)。白名单校验,缺失/非法 → undefined(执行器兜底 dontAsk)。
+const WORKER_PERMISSION_MODES = new Set(['default', 'acceptEdits', 'bypassPermissions', 'plan', 'dontAsk', 'auto']);
+
+function readWorkerPermissionMode(req: Request): string | undefined {
+  const pm = req.query.pm;
+  return typeof pm === 'string' && WORKER_PERMISSION_MODES.has(pm) ? pm : undefined;
+}
+
 export type TeamMcpDeps = {
   identity: OrchestratorIdentityDeps;
   /** 可注入假执行器做单测;生产用 dispatchCore(自带真实 query 执行器)。 */
@@ -159,7 +168,16 @@ export function createTeamMcpRouter(deps: TeamMcpDeps): Router {
           mainAgentSessionId: sid!,
           name: workerName,
           prompt,
-          agentRow: { id: agent.id, providerSessionId: agent.provider_session_id },
+          agentRow: {
+            id: agent.id,
+            providerSessionId: agent.provider_session_id,
+            prompt: agent.prompt,
+            description: agent.description,
+            tools: agent.tools,
+            model: agent.model,
+          },
+          // 员工权限沿用主 Agent 会话设置(URL query pm);缺失时执行器兜底 dontAsk。
+          permissionMode: readWorkerPermissionMode(req),
           cwd: projectPath ?? process.cwd(),
         });
         projectAgentsDb.setProviderSessionId(agent.id, result.providerSessionId);

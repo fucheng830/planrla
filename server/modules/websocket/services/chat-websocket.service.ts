@@ -107,11 +107,20 @@ async function handleChatSend(
           ? runtimeOptions.mcpServers as Record<string, unknown>
           : {};
         const port = process.env.SERVER_PORT || '3001';
+        // pm:本轮主 Agent 生效的权限模式,dispatch 时透传给员工轮(白名单校验在路由);
+        // 主 Agent bypass → 员工 bypass,否则员工轮 dontAsk(不静默放权)。
+        const mainAgentPermissionMode = typeof runtimeOptions.permissionMode === 'string'
+          ? runtimeOptions.permissionMode
+          : (runtimeOptions.toolsSettings as Record<string, unknown> | undefined)?.skipPermissions === true
+            ? 'bypassPermissions'
+            : undefined;
         runtimeOptions.mcpServers = {
           ...existingMcpServers,
           'planrla-team': {
             type: 'http',
-            url: `http://127.0.0.1:${port}/api/mcp/team?sid=${encodeURIComponent(sessionId)}`,
+            url: `http://127.0.0.1:${port}/api/mcp/team?sid=${encodeURIComponent(sessionId)}${
+              mainAgentPermissionMode ? `&pm=${encodeURIComponent(mainAgentPermissionMode)}` : ''
+            }`,
           },
         };
         const roster = projectAgentsDb.listByProject(mainAgentProject.project_id);

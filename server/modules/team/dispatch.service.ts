@@ -16,7 +16,19 @@ export type DispatchInput = {
   mainAgentSessionId: string;
   name: string;
   prompt: string;
-  agentRow: { id: string; providerSessionId: string | null };
+  agentRow: {
+    id: string;
+    providerSessionId: string | null;
+    /** 员工角色系统提示词(SDK AgentDefinition.prompt);续轮 resume 时也重注入。 */
+    prompt: string;
+    description: string;
+    /** 工具白名单;null=继承全部。 */
+    tools: string[] | null;
+    /** 模型;null=继承主 Agent 模型。 */
+    model: string | null;
+  };
+  /** 主 Agent 本轮生效的权限模式(URL pm 透传);缺失时执行器兜底 dontAsk。 */
+  permissionMode?: string;
   cwd: string;
 };
 
@@ -80,10 +92,16 @@ export function createDispatchCore(deps: {
       busy.add(k);
       try {
         let resume = input.agentRow.providerSessionId ?? undefined;
-        // app 会话行:首轮 deriveSession 建(树上可见);续轮复用既有行(resume 查回)
+        // app 会话行:续轮按 resume 锚查回;查不到(行被删)视为首轮重建。
+        // 空串哨兵:锚在但行丢了 → 降级为首轮(deriveSession 建新行),不能让
+        // assignProviderSessionId('') 静默丢挂靠。
         let appSessionId = resume
           ? sessions.getAppSessionIdByProviderSessionId('claude', resume) ?? ''
           : '';
+        if (resume && !appSessionId) {
+          console.warn(`[team] resume anchor ${resume.slice(0, 8)}… has no app session row for ${input.name}, rebuilding`);
+          resume = undefined;
+        }
         // 外层循环:resume 失效(CLI 清理了 transcript)降级一次
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -97,11 +115,25 @@ export function createDispatchCore(deps: {
               });
             }
             const outcome = await deps.query(input.prompt, {
+              // 角色卡:员工轮不注入 team MCP(不能转派),但必须带自己的角色
+              // 提示词与工具/模型约束——首轮与续轮(resume)都要注入,否则续轮裸跑。
+              // workerName 供执行器落 SDK agents 键(员工名)。
+              workerName: input.name,
+              permissionMode: input.permissionMode,
+              agent: {
+                description: input.agentRow.description,
+                prompt: input.agentRow.prompt,
+                ...(input.agentRow.tools && input.agentRow.tools.length > 0 ? { tools: input.agentRow.tools } : {}),
+                ...(input.agentRow.model ? { model: input.agentRow.model } : {}),
+                maxTurns: 200,
+              },
               ...(resume ? { resume } : {}),
               cwd: input.cwd,
             });
             // resume 链推进:锚存名册行;app 行挂 provider id(历史映射)
-            sessions.assignProviderSessionId(appSessionId, outcome.sessionId);
+            if (appSessionId) {
+              sessions.assignProviderSessionId(appSessionId, outcome.sessionId);
+            }
             return {
               reply: filterOutbound(outcome.reply),
               providerSessionId: outcome.sessionId,
@@ -135,16 +167,31 @@ export function isBusy(projectId: string, name: string): boolean {
 /**
  * 真实执行器:直连 SDK query(不经 queryClaudeSDK——它绑定 writer/ws)。
  * 收集 assistant 文本块 + result 终帧;捕获 provider-native session id 作 resume 锚。
+ *
+ * options.agent 是员工角色卡(由 dispatchCore 组装),此处落成 SDK 顶层 `agents`
+ * 单条目映射——SDK 以「员工名 = 唯一 agent + Agent tool 强制指派」的方式跑该员工,
+ * resume 续轮同样重注入(角色定义不随 transcript 持久化)。
+ * permissionMode 沿用主 Agent 会话设置(spec §team MCP ⑤):主 Agent 走 bypass 时
+ * 员工自动同等(bypass 不接受 canUseTool);主 Agent 默认模式时员工轮无 writer/ws
+ * 可接权限请求,故兜底 'dontAsk'(只跑预批工具,其余拒绝——绝不静默放权)。
  */
 function createClaudeQueryExecutor(): QueryExecutor {
   return async (prompt, options) => {
     const { query } = await import('@anthropic-ai/claude-agent-sdk');
     let reply = '';
     let sessionId = '';
-    const q = query({
-      prompt,
-      options: { ...options, permissionMode: 'bypassPermissions', maxTurns: 200 },
-    });
+    const { agent, permissionMode, ...rest } = options as {
+      agent?: { description: string; prompt: string; tools?: string[]; model?: string; maxTurns: number };
+      permissionMode?: string;
+    };
+    const sdkOptions: Record<string, unknown> = { ...rest };
+    if (agent) {
+      const agentName = (rest as { workerName?: string }).workerName ?? 'worker';
+      sdkOptions.agents = { [agentName]: agent };
+    }
+    // 员工轮无 UI 接权限请求:bypass 主 Agent → bypass;否则 dontAsk(拒绝未预批调用)。
+    sdkOptions.permissionMode = permissionMode === 'bypassPermissions' ? 'bypassPermissions' : 'dontAsk';
+    const q = query({ prompt, options: sdkOptions as Parameters<typeof query>[0]['options'] });
     for await (const message of q) {
       const typed = message as {
         session_id?: string;
