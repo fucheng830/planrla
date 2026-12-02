@@ -74,7 +74,10 @@
     "copyLogPath": "复制日志路径",
     "copied": "已复制!",
     "openInExplorer": "在资源管理器中打开",
-    "goToConfig": "前往配置"
+    "goToConfig": "前往配置",
+    "setMainAgent": "设为主 Agent",
+    "unsetMainAgent": "取消主 Agent",
+    "mainAgentBadge": "主 Agent"
   },
   "navigation": {
     "chat": "聊天",

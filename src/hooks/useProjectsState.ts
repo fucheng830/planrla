@@ -436,6 +436,14 @@ export function useProjectsState({
     await fetchProjects({ showLoadingState: false, forceSync: true });
   }, [fetchProjects]);
 
+  // REQ-062: sidebar context-menu mutations can refresh project metadata without
+  // threading another callback through every sidebar row component.
+  useEffect(() => {
+    const refresh = () => { void fetchProjects({ showLoadingState: false }); };
+    window.addEventListener('planrla:refresh-projects', refresh);
+    return () => window.removeEventListener('planrla:refresh-projects', refresh);
+  }, [fetchProjects]);
+
   const registerOptimisticSession = useCallback(({
     sessionId: newSessionId,
     provider,

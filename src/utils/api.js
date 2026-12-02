@@ -78,6 +78,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ displayName }),
     }),
+  setProjectMainAgent: (projectId, sessionId) =>
+    authenticatedFetch(`/api/projects/${encodeURIComponent(projectId)}/main-agent`, {
+      method: 'PUT',
+      body: JSON.stringify({ sessionId }),
+    }),
   restoreProject: (projectId) =>
     authenticatedFetch(`/api/projects/${encodeURIComponent(projectId)}/restore`, {
       method: 'POST',
