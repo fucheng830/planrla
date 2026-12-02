@@ -37,7 +37,7 @@ test('sessions 表迁移后带 parent_session_id / derive_kind 列且默认 NULL
 
     const row = getConnection()
       .prepare('SELECT parent_session_id, derive_kind FROM sessions LIMIT 1')
-      .get();
+      .get() as { parent_session_id: string | null; derive_kind: string | null } | undefined;
     // 空表 get() 返回 undefined;有行时两列必须为 NULL
     if (row) {
       assert.equal(row.parent_session_id, null);
