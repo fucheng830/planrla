@@ -544,6 +544,29 @@ router.get(
   }),
 );
 
+// REQ-061: 派生新会话(HTTP 入口)。REQ-062 主 Agent 与未来的 UI 派生按钮走这里;
+// 父存在/同项目/deriveKind 白名单校验在 sessionsService.deriveSession → repo 层。
+router.post(
+  '/sessions/derive',
+  asyncHandler(async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const provider = parseProvider(body.provider);
+    const projectPath = typeof body.projectPath === 'string' ? body.projectPath : '';
+    const parentSessionId = typeof body.parentSessionId === 'string' ? body.parentSessionId : '';
+    const deriveKind = body.deriveKind === 'a2a' || body.deriveKind === 'kanban' || body.deriveKind === 'manual'
+      ? body.deriveKind
+      : '';
+    if (!parentSessionId || !deriveKind) {
+      throw new AppError('parentSessionId and deriveKind (a2a|kanban|manual) are required.', {
+        code: 'DERIVE_PARAMS_REQUIRED',
+        statusCode: 400,
+      });
+    }
+    const result = sessionsService.deriveSession({ provider, projectPath, parentSessionId, deriveKind });
+    res.status(201).json(createApiSuccessResponse(result));
+  }),
+);
+
 router.get(
   '/sessions/archived',
   asyncHandler(async (_req: Request, res: Response) => {
