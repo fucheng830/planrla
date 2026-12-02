@@ -42,17 +42,11 @@ export type BashKillDispatcher = (
   bashTaskId: string,
 ) => Promise<{ killed: boolean; error?: string }>;
 
-export type OrchestratorStopDispatcher = (
-  workerId: string,
-) => Promise<{ stopped: boolean; error?: string }>;
-
 export interface RegistryDeps {
   /** WS 广播(可空 = 测试/未注入时不广播)。 */
   broadcast?: BackgroundTaskBroadcaster;
   /** bash kill 调度(可空 = 无法 kill,registry 直接 force-mark)。 */
   killBash?: BashKillDispatcher;
-  /** orchestrator worker 终止调度(可空时拒绝 stop,避免只改 UI 状态但进程继续跑)。 */
-  stopOrchestrator?: OrchestratorStopDispatcher;
   /** now() 注入(测试用)。 */
   now?: () => number;
 }
@@ -453,19 +447,8 @@ async function stopTask(taskId: string): Promise<{ task: BackgroundTask | null; 
     return { task: finalTask };
   }
 
-  if (task.type === 'orchestrator') {
-    if (task.detail.type !== 'orchestrator') return { task };
-    if (!deps.stopOrchestrator) {
-      return { task, error: 'orchestrator stop dispatcher is not configured' };
-    }
-    try {
-      const result = await deps.stopOrchestrator(task.detail.workerId);
-      if (!result.stopped) return { task, error: result.error ?? 'worker could not be stopped' };
-      return { task: tasks.get(taskId) ?? task };
-    } catch (error) {
-      return { task, error: error instanceof Error ? error.message : String(error) };
-    }
-  }
+  // REQ-063: orchestrator 类型不可停——员工派工同步跑完即停,无 stop 语义
+  // (历史卡片由 REQ-062 遗留,type union 保留兼容面板展示)。
 
   // 非 bash/orchestrator 类型:其他 producer 暂只做 registry 状态标记。
   const killed = patchStatus(task, 'killed');

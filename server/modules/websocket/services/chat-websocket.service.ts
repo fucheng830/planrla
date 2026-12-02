@@ -1,6 +1,7 @@
 import type { WebSocket } from 'ws';
 
-import { projectsDb, sessionsDb } from '@/modules/database/index.js';
+import { projectAgentsDb, projectsDb, sessionsDb } from '@/modules/database/index.js';
+import { compileAgents } from '@/modules/team/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
 import { connectedClients } from '@/modules/websocket/services/websocket-state.service.js';
 import type {
@@ -93,9 +94,11 @@ async function handleChatSend(
     projectPath: session.project_path ?? clientOptions.projectPath,
   };
 
-  // REQ-062: only Claude main-agent sessions receive orchestrator tools.
+  // REQ-062/063: only Claude main-agent sessions receive the team tools MCP.
   // The MCP URL carries this app session id; the route revalidates the binding
   // on every tool call so an unbind or rebind takes effect immediately.
+  // REQ-063 also injects the worker roster as SDK `agents` so the main agent
+  // can reference workers by name in its own Agent-tool calls.
   if (provider === 'claude') {
     try {
       const mainAgentProject = projectsDb.getProjectByMainAgentSessionId(sessionId);
@@ -106,15 +109,33 @@ async function handleChatSend(
         const port = process.env.SERVER_PORT || '3001';
         runtimeOptions.mcpServers = {
           ...existingMcpServers,
-          'planrla-orchestrator': {
+          'planrla-team': {
             type: 'http',
-            url: `http://127.0.0.1:${port}/api/mcp/orchestrator?sid=${encodeURIComponent(sessionId)}`,
+            url: `http://127.0.0.1:${port}/api/mcp/team?sid=${encodeURIComponent(sessionId)}`,
           },
         };
+        const roster = projectAgentsDb.listByProject(mainAgentProject.project_id);
+        const compiledAgents = compileAgents(
+          roster.map((agent) => ({
+            name: agent.name,
+            description: agent.description,
+            prompt: agent.prompt,
+            tools: agent.tools,
+            model: agent.model,
+          })),
+        );
+        if (compiledAgents) {
+          runtimeOptions.agents = {
+            ...(runtimeOptions.agents && typeof runtimeOptions.agents === 'object'
+              ? runtimeOptions.agents as Record<string, unknown>
+              : {}),
+            ...compiledAgents,
+          };
+        }
       }
     } catch (error) {
-      // MCP injection failure must not block an otherwise ordinary chat turn.
-      console.warn('[Chat] orchestrator MCP injection failed:', error);
+      // MCP/agents injection failure must not block an otherwise ordinary chat turn.
+      console.warn('[Chat] team MCP/agents injection failed:', error);
     }
   }
 

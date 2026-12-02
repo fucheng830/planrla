@@ -90,7 +90,7 @@ import {
 import { createA2aMcpRouter } from './modules/a2a/mcp.route.js';
 import { createA2aInboundRouter } from './modules/a2a/inbound.route.js';
 import { createA2aConfigRouter } from './modules/a2a/config.route.js';
-import { createOrchestratorMcpRouter, stopWorker } from './modules/orchestrator/index.js';
+import { createTeamMcpRouter } from './modules/team/index.js';
 import { startA2aDiscovery } from './modules/a2a/discovery.service.js';
 import { runSessionSearchBootstrap } from './modules/search/session-search-indexer.js';
 import voiceRoutes from './voice-proxy.js';
@@ -208,18 +208,10 @@ setChatApprovalListener((kind, approval) => {
 
 // REQ-046: 后台任务管理面板 — registry 广播器 + TTL sweeper(挂载点见下方 router mount)。
 // killBash 调度器:bash-kill.ts 的 killBashTask(它再调 claude-sdk.js 注入的 SDK stopTask)。
+// REQ-063: orchestrator stop 已退役(员工派工同步跑完即停,无 stop 语义)。
 backgroundTaskRegistry.setDeps({
   broadcast: (task, taskId) => broadcastBackgroundTaskChanged(wss, task, taskId),
   killBash: (appSessionId, bashTaskId) => killBashTask(appSessionId, bashTaskId),
-  stopOrchestrator: (workerId) => stopWorker(workerId, (provider, providerSessionId) => ({
-    claude: abortClaudeSDKSession,
-    cursor: abortCursorSession,
-    codex: abortCodexSession,
-    gemini: abortGeminiSession,
-    opencode: abortOpenCodeSession,
-    kimi: abortKimiSession,
-    zcode: abortZcodeSession,
-  })[provider](providerSessionId)),
 });
 backgroundTaskRegistry.startSweeper();
 
@@ -311,10 +303,10 @@ app.use('/api/mcp/kanban', createKanbanMcpRouter({ getKanban: () => getKanban() 
 // same pattern middleware/auth.js uses in platform mode.
 app.use('/api/mcp/a2a', createA2aMcpRouter({ getUserId: () => userDb.getFirstUser()?.id ?? null }));
 
-// REQ-062 main-agent orchestrator tools. The URL carries sid; every tool call
-// revalidates that it is still bound as a project's main agent.
-app.use('/api/mcp/orchestrator', createOrchestratorMcpRouter({
-  getProjectByMainAgentSessionId: (sid) => projectsDb.getProjectByMainAgentSessionId(sid),
+// REQ-063 main-agent team tools (roster/dispatch_agent). The URL carries sid;
+// every tool call revalidates that it is still bound as a project's main agent.
+app.use('/api/mcp/team', createTeamMcpRouter({
+  identity: { getProjectByMainAgentSessionId: (sid) => projectsDb.getProjectByMainAgentSessionId(sid) },
 }));
 
 // A2A inbound endpoint (REQ-020 S2, Task 5). Mounted BEFORE auth, alongside
