@@ -22,6 +22,9 @@ export function validateMainAgent(
   if (!project) {
     return { ok: false, error: 'not a main agent session' };
   }
+  if (project.isArchived) {
+    return { ok: false, error: 'main agent project is archived' };
+  }
 
   return { ok: true, project };
 }
