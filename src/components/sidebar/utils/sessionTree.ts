@@ -1,7 +1,7 @@
 // REQ-061 会话派生树:平表→树组装 + 状态聚合,纯函数零 React 依赖,可单测。
 // 设计见 docs/superpowers/specs/2026-12-02-req061-session-derivation-tree-design.md。
 
-import type { SessionTaskStatus } from '../../../../shared/taskStatus';
+import type { SessionTaskStatus } from '../../../shared/taskStatus';
 
 export type TreeSessionInput = {
   id: string;
