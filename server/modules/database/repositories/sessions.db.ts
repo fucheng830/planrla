@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { getConnection } from '@/modules/database/connection.js';
 import { projectsDb } from '@/modules/database/repositories/projects.db.js';
 import { attributeSessionProjectPath, normalizeProjectPath } from '@/shared/utils.js';
@@ -12,12 +14,14 @@ type SessionRow = {
   isArchived: number;
   a2a_exposed: number;
   isPinned: number;
+  parent_session_id: string | null;
+  derive_kind: string | null;
   created_at: string;
   updated_at: string;
 };
 
 const SESSION_ROW_COLUMNS =
-  'session_id, provider, provider_session_id, project_path, jsonl_path, custom_name, isArchived, a2a_exposed, isPinned, created_at, updated_at';
+  'session_id, provider, provider_session_id, project_path, jsonl_path, custom_name, isArchived, a2a_exposed, isPinned, parent_session_id, derive_kind, created_at, updated_at';
 
 const SQLITE_UTC_TIMESTAMP_REGEX = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
@@ -180,6 +184,54 @@ export const sessionsDb = {
     ).run(sessionId, provider, canonicalProjectPath);
 
     return sessionId;
+  },
+
+  /**
+   * REQ-061: 派生新会话(统一入口)。校验父存在且同项目后落 parent_session_id/derive_kind。
+   * app 层入口是 sessionsService.deriveSession;repo 层不做项目路径入参裁剪
+   * (调用方已保证),只做父校验与规范化落库。
+   */
+  deriveSession(input: {
+    provider: string;
+    projectPath: string;
+    parentSessionId: string;
+    deriveKind: 'a2a' | 'kanban' | 'manual';
+  }): string {
+    const DERIVE_KINDS = new Set(['a2a', 'kanban', 'manual']);
+    if (!DERIVE_KINDS.has(input.deriveKind)) {
+      throw new Error(`INVALID_DERIVE_KIND: ${input.deriveKind}`);
+    }
+    const parent = this.getSessionById(input.parentSessionId);
+    if (!parent) {
+      throw new Error(`SESSION_PARENT_NOT_FOUND: ${input.parentSessionId}`);
+    }
+    const db = getConnection();
+    const normalizedProjectPath = normalizeProjectPathForProvider(input.provider, input.projectPath);
+    const projectRecord = projectsDb.createProjectPath(normalizedProjectPath);
+    const canonicalProjectPath = projectRecord.project?.project_path ?? normalizedProjectPath;
+    if (parent.project_path !== canonicalProjectPath) {
+      throw new Error(`SESSION_PARENT_PROJECT_MISMATCH: parent=${parent.project_path} child=${canonicalProjectPath}`);
+    }
+    const sessionId = randomUUID();
+    db.prepare(
+      `INSERT INTO sessions (session_id, provider, provider_session_id, custom_name, project_path, jsonl_path, isArchived, parent_session_id, derive_kind, created_at, updated_at)
+       VALUES (?, ?, NULL, NULL, ?, NULL, 0, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+    ).run(sessionId, input.provider, canonicalProjectPath, input.parentSessionId, input.deriveKind);
+    return sessionId;
+  },
+
+  /**
+   * REQ-061: 事后补链(kanban/A2A 竞态路径用)。父 id 解析不到(磁盘扫描器还没建行)
+   * 时静默置 NULL——调用方决定是否重试,repo 不重试。
+   */
+  setSessionParent(sessionId: string, parentSessionId: string | null, deriveKind: 'a2a' | 'kanban' | 'manual'): void {
+    const db = getConnection();
+    if (parentSessionId !== null && !this.getSessionById(parentSessionId)) {
+      parentSessionId = null;
+    }
+    db.prepare(
+      'UPDATE sessions SET parent_session_id = ?, derive_kind = ?, updated_at = CURRENT_TIMESTAMP WHERE session_id = ?'
+    ).run(parentSessionId, deriveKind, sessionId);
   },
 
   /**
@@ -516,7 +568,13 @@ export const sessionsDb = {
 
   deleteSessionById(sessionId: string): boolean {
     const db = getConnection();
-    return db.prepare('DELETE FROM sessions WHERE session_id = ?').run(sessionId).changes > 0;
+    // REQ-061: 删会话时先把子的 parent_session_id 置 NULL(孤儿升顶层),再删行。
+    // 事务保证侧边栏不会观察到「子还挂着已删除的父」的中间态。
+    const detachAndDelete = db.transaction(() => {
+      db.prepare('UPDATE sessions SET parent_session_id = NULL WHERE parent_session_id = ?').run(sessionId);
+      return db.prepare('DELETE FROM sessions WHERE session_id = ?').run(sessionId).changes > 0;
+    });
+    return detachAndDelete();
   },
 
   /**

@@ -1,3 +1,7 @@
+import { existsSync, statSync } from 'node:fs';
+import { join, resolve as pathResolve } from 'node:path';
+import { homedir } from 'node:os';
+
 import express, { type Request, type Response } from 'express';
 
 import { providerAuthService } from '@/modules/providers/services/provider-auth.service.js';
@@ -5,10 +9,7 @@ import { providerCapabilitiesService } from '@/modules/providers/services/provid
 import { providerMcpService } from '@/modules/providers/services/mcp.service.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
 import { providerSkillsService } from '@/modules/providers/services/skills.service.js';
-import { existsSync, statSync } from 'node:fs';
-import { join, resolve as pathResolve } from 'node:path';
-import { homedir } from 'node:os';
-import { projectsDb } from '@/modules/database/repositories/projects.db.js';
+import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
 import type {
   LLMProvider,
@@ -511,6 +512,58 @@ router.get(
   asyncHandler(async (_req: Request, res: Response) => {
     const sessions = sessionsService.listRunningSessions();
     res.json(createApiSuccessResponse({ sessions }));
+  }),
+);
+
+// REQ-061 会话派生树:返回项目内全部会话(含归档,含分页未加载行)的平表,
+// 树在前端组装(环检测/孤儿收敛放前端好单测)。parentSessionId/deriveKind
+// 供前端组树;运行状态不在本端点(前端已有 activeSessions websocket 流)。
+router.get(
+  '/sessions/tree',
+  asyncHandler(async (req: Request, res: Response) => {
+    const projectPath = typeof req.query.project === 'string' ? req.query.project : '';
+    if (!projectPath.trim()) {
+      throw new AppError('project query parameter is required.', {
+        code: 'PROJECT_PATH_REQUIRED',
+        statusCode: 400,
+      });
+    }
+    const rows = sessionsDb.getSessionsByProjectPathIncludingArchived(projectPath.trim());
+    res.json(createApiSuccessResponse({
+      sessions: rows.map((row) => ({
+        id: row.session_id,
+        provider: row.provider,
+        parentSessionId: row.parent_session_id,
+        deriveKind: row.derive_kind,
+        isArchived: Boolean(row.isArchived),
+        isPinned: Boolean(row.isPinned),
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      })),
+    }));
+  }),
+);
+
+// REQ-061: 派生新会话(HTTP 入口)。REQ-062 主 Agent 与未来的 UI 派生按钮走这里;
+// 父存在/同项目/deriveKind 白名单校验在 sessionsService.deriveSession → repo 层。
+router.post(
+  '/sessions/derive',
+  asyncHandler(async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const provider = parseProvider(body.provider);
+    const projectPath = typeof body.projectPath === 'string' ? body.projectPath : '';
+    const parentSessionId = typeof body.parentSessionId === 'string' ? body.parentSessionId : '';
+    const deriveKind = body.deriveKind === 'a2a' || body.deriveKind === 'kanban' || body.deriveKind === 'manual'
+      ? body.deriveKind
+      : '';
+    if (!parentSessionId || !deriveKind) {
+      throw new AppError('parentSessionId and deriveKind (a2a|kanban|manual) are required.', {
+        code: 'DERIVE_PARAMS_REQUIRED',
+        statusCode: 400,
+      });
+    }
+    const result = sessionsService.deriveSession({ provider, projectPath, parentSessionId, deriveKind });
+    res.status(201).json(createApiSuccessResponse(result));
   }),
 );
 

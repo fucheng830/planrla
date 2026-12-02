@@ -175,6 +175,10 @@ async function buildSessionUpsertedEvent(updatedProviderSessionId: string): Prom
       summary: row.custom_name || '',
       messageCount: 0,
       lastActivity: row.updated_at ?? row.created_at ?? new Date().toISOString(),
+      // REQ-061 派生树:实时 upsert 也带父子关系,否则新派生会话先到前端时
+      // 缺字段被当顶层,要等下次全量刷新才回到树上。
+      parentSessionId: row.parent_session_id ?? null,
+      deriveKind: (row.derive_kind as 'a2a' | 'kanban' | 'manual' | null) ?? null,
     },
     project: project
       ? {

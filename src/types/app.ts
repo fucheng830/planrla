@@ -47,6 +47,9 @@ export interface ProjectSession {
   // the sidebar can sort pinned sessions first and offer "copy log path".
   isPinned?: boolean;
   jsonlPath?: string | null;
+  // REQ-061 派生树:真实派生父子关系(watcher 实时事件与 REST 列表都带)。
+  parentSessionId?: string | null;
+  deriveKind?: 'a2a' | 'kanban' | 'manual' | null;
   [key: string]: unknown;
 }
 

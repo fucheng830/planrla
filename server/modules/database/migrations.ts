@@ -637,6 +637,15 @@ export const runMigrations = (db: Database) => {
     // run 级历史表(移植 ZCode automation_runs)。
     db.exec(CRON_PROMPT_RUNS_TABLE_SCHEMA_SQL);
 
+    // REQ-061 会话派生树(2026-12-02):记录派生父子关系与渠道。
+    // A2A/kanban 第一版只标 derive_kind 不挂父(设计修正见 spec),挂父由 REQ-062 主 Agent 接入。
+    // 注意:同表连续加列,每列前必须重取 PRAGMA(columnNames 数组加过一列后就过期)。
+    const sessionColumns61 = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'sessions', sessionColumns61, 'parent_session_id', 'TEXT');
+    const sessionColumns61b = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'sessions', sessionColumns61b, 'derive_kind', 'TEXT');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_parent ON sessions(parent_session_id)');
+
     // Backfill: kanban agent sessions used to be filed under their worktree
     // path (…/.worktree/kanban/<task>), registering fake projects. Move them
     // to the real project root, then drop the now-empty fake project rows.

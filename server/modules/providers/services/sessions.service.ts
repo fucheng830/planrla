@@ -238,6 +238,32 @@ export const sessionsService = {
   },
 
   /**
+   * REQ-061: 派生新会话。校验项目路径非空(沿用 createAppSession 契约)后
+   * 落到 repo.deriveSession(父存在/同项目/deriveKind 白名单校验在 repo 层)。
+   */
+  deriveSession(input: {
+    provider: LLMProvider;
+    projectPath: string;
+    parentSessionId: string;
+    deriveKind: 'a2a' | 'kanban' | 'manual';
+  }): CreateAppSessionResult {
+    const normalizedProjectPath = input.projectPath.trim();
+    if (!normalizedProjectPath) {
+      throw new AppError('projectPath is required.', {
+        code: 'PROJECT_PATH_REQUIRED',
+        statusCode: 400,
+      });
+    }
+    const sessionId = sessionsDb.deriveSession({
+      provider: input.provider,
+      projectPath: normalizedProjectPath,
+      parentSessionId: input.parentSessionId,
+      deriveKind: input.deriveKind,
+    });
+    return { sessionId, provider: input.provider, projectPath: normalizedProjectPath };
+  },
+
+  /**
    * REQ-049 fork: copies a conversation's full transcript into a brand-new app
    * session so the user can branch off without touching the original.
    *
