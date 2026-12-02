@@ -102,6 +102,9 @@ CREATE TABLE IF NOT EXISTS sessions (
     isArchived BOOLEAN DEFAULT 0,
     a2a_exposed BOOLEAN DEFAULT 0,
     isPinned BOOLEAN DEFAULT 0,
+    -- REQ-061 会话派生树:真实派生父子关系与渠道(迁移给老库补列)。
+    parent_session_id TEXT,
+    derive_kind TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (session_id),
