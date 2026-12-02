@@ -20,6 +20,8 @@ export type SessionBatchRow = {
   a2a_exposed?: number | null;
   isPinned?: number | null;
   jsonl_path?: string | null;
+  parent_session_id?: string | null;
+  derive_kind?: string | null;
   rn: number;
   total: number;
 };
@@ -37,6 +39,9 @@ export type SessionSummary = {
   // the sidebar can sort pinned sessions first and offer "copy log path".
   isPinned?: boolean;
   jsonlPath?: string | null;
+  // REQ-061 派生树:前端组树数据源(分页列表也要带,否则被分页挡住的派生会话缺字段)。
+  parentSessionId?: string | null;
+  deriveKind?: 'a2a' | 'kanban' | 'manual' | null;
 };
 
 export type ProjectSessionPage = {
@@ -55,6 +60,8 @@ function mapRowToSummary(row: SessionBatchRow): SessionSummary {
     a2a_exposed: Boolean(row.a2a_exposed),
     isPinned: Boolean(row.isPinned),
     jsonlPath: row.jsonl_path ?? null,
+    parentSessionId: row.parent_session_id ?? null,
+    deriveKind: (row.derive_kind as 'a2a' | 'kanban' | 'manual' | null) ?? null,
   };
 }
 

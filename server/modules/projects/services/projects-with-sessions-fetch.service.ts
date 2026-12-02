@@ -23,6 +23,9 @@ type SessionSummary = {
   // the sidebar can sort pinned sessions first and offer "copy log path".
   isPinned?: boolean;
   jsonlPath?: string | null;
+  // REQ-061 派生树:前端组树数据源(与 project-session-grouping 的 SessionSummary 对齐)。
+  parentSessionId?: string | null;
+  deriveKind?: 'a2a' | 'kanban' | 'manual' | null;
 };
 
 type SessionRepositoryRow = {
@@ -34,6 +37,8 @@ type SessionRepositoryRow = {
   a2a_exposed?: number | null;
   isPinned?: number | null;
   jsonl_path?: string | null;
+  parent_session_id?: string | null;
+  derive_kind?: string | null;
 };
 
 export type ProjectListItem = {
@@ -144,6 +149,8 @@ function mapSessionRowToSummary(row: SessionRepositoryRow): SessionSummary {
     a2a_exposed: Boolean(row.a2a_exposed),
     isPinned: Boolean(row.isPinned),
     jsonlPath: row.jsonl_path ?? null,
+    parentSessionId: row.parent_session_id ?? null,
+    deriveKind: (row.derive_kind as 'a2a' | 'kanban' | 'manual' | null) ?? null,
   };
 }
 
