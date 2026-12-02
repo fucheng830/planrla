@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 
-import { sessionsDb } from '@/modules/database/index.js';
+import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
 import { connectedClients } from '@/modules/websocket/services/websocket-state.service.js';
 import type {
@@ -92,6 +92,31 @@ async function handleChatSend(
     cwd: clientOptions.cwd ?? session.project_path ?? undefined,
     projectPath: session.project_path ?? clientOptions.projectPath,
   };
+
+  // REQ-062: only Claude main-agent sessions receive orchestrator tools.
+  // The MCP URL carries this app session id; the route revalidates the binding
+  // on every tool call so an unbind or rebind takes effect immediately.
+  if (provider === 'claude') {
+    try {
+      const mainAgentProject = projectsDb.getProjectByMainAgentSessionId(sessionId);
+      if (mainAgentProject && !mainAgentProject.isArchived) {
+        const existingMcpServers = runtimeOptions.mcpServers && typeof runtimeOptions.mcpServers === 'object'
+          ? runtimeOptions.mcpServers as Record<string, unknown>
+          : {};
+        const port = process.env.SERVER_PORT || '3001';
+        runtimeOptions.mcpServers = {
+          ...existingMcpServers,
+          'planrla-orchestrator': {
+            type: 'http',
+            url: `http://127.0.0.1:${port}/api/mcp/orchestrator?sid=${encodeURIComponent(sessionId)}`,
+          },
+        };
+      }
+    } catch (error) {
+      // MCP injection failure must not block an otherwise ordinary chat turn.
+      console.warn('[Chat] orchestrator MCP injection failed:', error);
+    }
+  }
 
   try {
     await spawnFn(command, runtimeOptions, run.writer);
