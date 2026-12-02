@@ -178,16 +178,21 @@ export function isBusy(projectId: string, name: string): boolean {
 function createClaudeQueryExecutor(): QueryExecutor {
   return async (prompt, options) => {
     const { query } = await import('@anthropic-ai/claude-agent-sdk');
+    const { resolveClaudeCodeExecutablePath } = await import('@/shared/claude-cli-path.js');
     let reply = '';
     let sessionId = '';
-    const { agent, permissionMode, ...rest } = options as {
+    const { agent, permissionMode, workerName, ...rest } = options as {
       agent?: { description: string; prompt: string; tools?: string[]; model?: string; maxTurns: number };
       permissionMode?: string;
+      workerName?: string;
     };
     const sdkOptions: Record<string, unknown> = { ...rest };
+    // Windows 上 SDK 用裸 child_process.spawn,不认 npm shell shim——与
+    // claude-sdk.js 同款显式 resolve(该文件 L222 同因)。
+    sdkOptions.pathToClaudeCodeExecutable = resolveClaudeCodeExecutablePath(process.env.CLAUDE_CLI_PATH);
+    sdkOptions.env = { ...process.env };
     if (agent) {
-      const agentName = (rest as { workerName?: string }).workerName ?? 'worker';
-      sdkOptions.agents = { [agentName]: agent };
+      sdkOptions.agents = { [workerName ?? 'worker']: agent };
     }
     // 员工轮无 UI 接权限请求:bypass 主 Agent → bypass;否则 dontAsk(拒绝未预批调用)。
     sdkOptions.permissionMode = permissionMode === 'bypassPermissions' ? 'bypassPermissions' : 'dontAsk';
