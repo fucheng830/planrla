@@ -291,6 +291,24 @@ CREATE TABLE IF NOT EXISTS cron_prompt_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_cron_prompt_runs_task ON cron_prompt_runs(task_id, started_at DESC);
 `;
+
+export const PROJECT_AGENTS_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS project_agents (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    tools_json TEXT,
+    model TEXT,
+    provider_session_id TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (project_id, name)
+);
+CREATE INDEX IF NOT EXISTS idx_project_agents_project ON project_agents(project_id);
+`;
+
 export const INIT_SCHEMA_SQL = `
 -- Initialize authentication database
 PRAGMA foreign_keys = ON;
@@ -338,6 +356,8 @@ ${SESSION_SEARCH_STATE_TABLE_SCHEMA_SQL}
 ${SESSION_COMPACTIONS_TABLE_SCHEMA_SQL}
 
 ${A2A_AGENTS_TABLE_SCHEMA_SQL}
+
+${PROJECT_AGENTS_TABLE_SCHEMA_SQL}
 
 ${TEAM_MESSAGES_TABLE_SCHEMA_SQL}
 
