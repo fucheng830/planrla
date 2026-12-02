@@ -15,14 +15,15 @@
 // `bash-kill.ts`(SDK stopTask 调用,独立可测)。若本文件超 500 行,把 TTL
 // sweeper 拆到 `ttl-sweeper.ts`。
 
+import type { TaskAuxFlags, TaskStatus } from '@/modules/kanban/index.js';
+import type { LLMProvider } from '@/shared/types.js';
+
 import type { BackgroundTask, BackgroundTaskStatus } from './types.js';
 import {
   buildBackgroundTaskId,
   isStoppable,
   isTerminalStatus,
 } from './types.js';
-import type { TaskAuxFlags, TaskStatus } from '@/modules/kanban/index.js';
-import type { LLMProvider } from '@/shared/types.js';
 import type { BashRegistryOp } from './bash-parser.js';
 import { runSweep, startSweeper as startSweeperImpl } from './ttl-sweeper.js';
 
@@ -41,11 +42,17 @@ export type BashKillDispatcher = (
   bashTaskId: string,
 ) => Promise<{ killed: boolean; error?: string }>;
 
+export type OrchestratorStopDispatcher = (
+  workerId: string,
+) => Promise<{ stopped: boolean; error?: string }>;
+
 export interface RegistryDeps {
   /** WS 广播(可空 = 测试/未注入时不广播)。 */
   broadcast?: BackgroundTaskBroadcaster;
   /** bash kill 调度(可空 = 无法 kill,registry 直接 force-mark)。 */
   killBash?: BashKillDispatcher;
+  /** orchestrator worker 终止调度(可空时拒绝 stop,避免只改 UI 状态但进程继续跑)。 */
+  stopOrchestrator?: OrchestratorStopDispatcher;
   /** now() 注入(测试用)。 */
   now?: () => number;
 }
@@ -212,6 +219,40 @@ function upsertA2A(input: {
       provider: input.provider,
       text: input.text,
       spawnedAppSessionId: input.spawnedAppSessionId,
+    },
+  };
+  upsert(task);
+  return task;
+}
+
+/** orchestrator:主 Agent 派生 worker 的状态更新。 */
+function upsertOrchestrator(input: {
+  workerId: string;
+  parentSessionId: string;
+  provider: LLMProvider;
+  title: string;
+  state: 'running' | 'completed' | 'failed';
+  error?: string;
+}): BackgroundTask {
+  const id = buildBackgroundTaskId('orchestrator', [input.workerId]);
+  const existing = tasks.get(id);
+  const status: BackgroundTaskStatus = input.state;
+  const task: BackgroundTask = {
+    id,
+    type: 'orchestrator',
+    status,
+    title: input.title,
+    startedAt: existing?.startedAt ?? nowMs(),
+    lastActivityAt: nowMs(),
+    finishedAt: isTerminalStatus(status) ? existing?.finishedAt ?? nowMs() : undefined,
+    subtitle: `orchestrator · ${input.provider}`,
+    error: input.error,
+    detail: {
+      type: 'orchestrator',
+      workerId: input.workerId,
+      parentSessionId: input.parentSessionId,
+      provider: input.provider,
+      state: input.state,
     },
   };
   upsert(task);
@@ -412,8 +453,21 @@ async function stopTask(taskId: string): Promise<{ task: BackgroundTask | null; 
     return { task: finalTask };
   }
 
-  // 非 bash 类型:转发到对应 producer 的 cancel(kanban service.cancel / a2a cancelTask)
-  // 这里只做状态标记;真 cancel 由 kanban/a2a 的 stop handler 处理(见 registry.routes.ts)。
+  if (task.type === 'orchestrator') {
+    if (task.detail.type !== 'orchestrator') return { task };
+    if (!deps.stopOrchestrator) {
+      return { task, error: 'orchestrator stop dispatcher is not configured' };
+    }
+    try {
+      const result = await deps.stopOrchestrator(task.detail.workerId);
+      if (!result.stopped) return { task, error: result.error ?? 'worker could not be stopped' };
+      return { task: tasks.get(taskId) ?? task };
+    } catch (error) {
+      return { task, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  // 非 bash/orchestrator 类型:其他 producer 暂只做 registry 状态标记。
   const killed = patchStatus(task, 'killed');
   tasks.set(taskId, killed);
   emit(killed, taskId);
@@ -463,6 +517,7 @@ export const backgroundTaskRegistry = {
   setDeps,
   upsertKanban,
   upsertA2A,
+  upsertOrchestrator,
   upsertChat,
   apply,
   bashTaskIdsForSession,

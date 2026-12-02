@@ -572,6 +572,9 @@ export const sessionsDb = {
     // 事务保证侧边栏不会观察到「子还挂着已删除的父」的中间态。
     const detachAndDelete = db.transaction(() => {
       db.prepare('UPDATE sessions SET parent_session_id = NULL WHERE parent_session_id = ?').run(sessionId);
+      // REQ-062: 该会话若是某项目主 Agent → 解绑(项目回无主,删除不阻塞)。
+      // 跨表直接 SQL:同一事务保证「删会话+解绑」原子,拆两步会留悬挂绑定。
+      db.prepare('UPDATE projects SET main_agent_session_id = NULL WHERE main_agent_session_id = ?').run(sessionId);
       return db.prepare('DELETE FROM sessions WHERE session_id = ?').run(sessionId).changes > 0;
     });
     return detachAndDelete();

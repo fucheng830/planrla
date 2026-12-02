@@ -9,8 +9,8 @@
 import type { LLMProvider } from '@/shared/types.js';
 import type { TaskAuxFlags } from '@/modules/kanban/index.js';
 
-/** 四类后台任务来源。 */
-export type BackgroundTaskType = 'kanban' | 'a2a' | 'chat' | 'bash';
+/** 后台任务来源。 */
+export type BackgroundTaskType = 'kanban' | 'a2a' | 'chat' | 'bash' | 'orchestrator';
 
 /**
  * 统一状态机(见 spec §4 / §13 ①):
@@ -56,6 +56,13 @@ export type BackgroundTaskDetail =
       provider?: LLMProvider;
       /** 完成通知预览:助手回复首行,兜底最后用户提问(手机推送/REST 补跑用)。 */
       preview?: string;
+    }
+  | {
+      type: 'orchestrator';
+      workerId: string;
+      parentSessionId: string;
+      provider: LLMProvider;
+      state: 'running' | 'completed' | 'failed';
     }
   | {
       type: 'bash';
@@ -117,6 +124,6 @@ export function parseBackgroundTaskId(id: string): {
   const idx = id.indexOf(':');
   if (idx < 0) return null;
   const type = id.slice(0, idx) as BackgroundTaskType;
-  if (!['kanban', 'a2a', 'chat', 'bash'].includes(type)) return null;
+  if (!['kanban', 'a2a', 'chat', 'bash', 'orchestrator'].includes(type)) return null;
   return { type, parts: id.slice(idx + 1).split(':') };
 }

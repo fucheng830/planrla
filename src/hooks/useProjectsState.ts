@@ -104,6 +104,7 @@ const projectsHaveChanges = (
       nextProject.projectId !== prevProject.projectId ||
       nextProject.displayName !== prevProject.displayName ||
       nextProject.fullPath !== prevProject.fullPath ||
+      nextProject.mainAgentSessionId !== prevProject.mainAgentSessionId ||
       Boolean(nextProject.isStarred) !== Boolean(prevProject.isStarred) ||
       serialize(nextProject.sessionMeta) !== serialize(prevProject.sessionMeta) ||
       serialize(nextProject.sessions) !== serialize(prevProject.sessions)
@@ -434,6 +435,14 @@ export function useProjectsState({
     // forceSync: the manual refresh is the one path that should re-run server-side
     // synchronization (catches changes watchers might miss, e.g. external processes).
     await fetchProjects({ showLoadingState: false, forceSync: true });
+  }, [fetchProjects]);
+
+  // REQ-062: sidebar context-menu mutations can refresh project metadata without
+  // threading another callback through every sidebar row component.
+  useEffect(() => {
+    const refresh = () => { void fetchProjects({ showLoadingState: false }); };
+    window.addEventListener('planrla:refresh-projects', refresh);
+    return () => window.removeEventListener('planrla:refresh-projects', refresh);
   }, [fetchProjects]);
 
   const registerOptimisticSession = useCallback(({

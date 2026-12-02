@@ -73,7 +73,10 @@
     "copyLogPath": "Copy log path",
     "copied": "Copied!",
     "openInExplorer": "Open in file explorer",
-    "goToConfig": "Go to configuration"
+    "goToConfig": "Go to configuration",
+    "setMainAgent": "Set as main agent",
+    "unsetMainAgent": "Unset main agent",
+    "mainAgentBadge": "Main agent"
   },
   "navigation": {
     "chat": "Chat",

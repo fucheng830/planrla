@@ -51,6 +51,8 @@ export type ProjectListItem = {
   branch?: string | null;
   /** Persisted manual order (sidebar drag-and-drop); -1 = none. */
   sortIndex?: number;
+  /** REQ-062: project-bound main agent session id. */
+  mainAgentSessionId?: string | null;
   sessions: SessionSummary[];
   sessionMeta: {
     hasMore: boolean;
@@ -219,6 +221,7 @@ export async function getProjectsWithSessions(
     custom_project_name?: string | null;
     isStarred?: number;
     sortIndex?: number | null;
+    main_agent_session_id?: string | null;
   }>;
   const totalProjects = projectRows.length;
   const projectPaths = projectRows.map((r) => r.project_path);
@@ -263,6 +266,7 @@ export async function getProjectsWithSessions(
       branch,
       isStarred: Boolean(row.isStarred),
       sortIndex: typeof row.sortIndex === 'number' && row.sortIndex >= 0 ? row.sortIndex : -1,
+      mainAgentSessionId: row.main_agent_session_id ?? null,
       sessions: page.sessions,
       sessionMeta: { hasMore: page.hasMore, total: page.total },
     });

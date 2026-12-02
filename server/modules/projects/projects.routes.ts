@@ -9,7 +9,7 @@ import { getArchivedProjectsWithSessions, getProjectSessionsPage, getProjectsWit
 import { deleteOrArchiveProject, restoreArchivedProject } from '@/modules/projects/services/project-delete.service.js';
 import { applyLegacyStarredProjectIds, toggleProjectStar } from '@/modules/projects/services/project-star.service.js';
 import { reorderProjects } from '@/modules/projects/services/project-reorder.service.js';
-import { sessionsDb, getConnection } from '@/modules/database/index.js';
+import { sessionsDb, getConnection, projectsDb } from '@/modules/database/index.js';
 
 const router = express.Router();
 
@@ -286,6 +286,39 @@ router.post(
     const projectId = typeof req.params.projectId === 'string' ? req.params.projectId : '';
     const { isStarred } = toggleProjectStar(projectId);
     res.json({ success: true, isStarred });
+  }),
+);
+
+// REQ-062: 绑定/解绑项目主 Agent。body { sessionId: string | null }。
+router.put(
+  '/:projectId/main-agent',
+  asyncHandler(async (req, res) => {
+    const projectId = typeof req.params.projectId === 'string' ? req.params.projectId : '';
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const raw = body.sessionId;
+    const sessionId = raw === null ? null : typeof raw === 'string' && raw.trim() ? raw.trim() : null;
+    if (sessionId === null && raw !== null) {
+      res.status(400).json({ message: 'sessionId must be a non-empty string or null' });
+      return;
+    }
+    const projectPath = projectsDb.getProjectPathById(projectId);
+    if (!projectPath) {
+      res.status(404).json({ message: 'project not found' });
+      return;
+    }
+    try {
+      projectsDb.setProjectMainAgent(projectPath, sessionId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const status = message.startsWith('SESSION_NOT_FOUND') || message.startsWith('PROJECT_NOT_FOUND')
+        ? 404
+        : message.startsWith('PROJECT_AGENT_MISMATCH')
+          ? 403
+          : 500;
+      res.status(status).json({ message });
+      return;
+    }
+    res.json(createApiSuccessResponse({ projectId, mainAgentSessionId: sessionId }));
   }),
 );
 
