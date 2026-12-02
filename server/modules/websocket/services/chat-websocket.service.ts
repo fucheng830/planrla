@@ -1,6 +1,7 @@
 import type { WebSocket } from 'ws';
 
-import { sessionsDb } from '@/modules/database/index.js';
+import { projectAgentsDb, projectsDb, sessionsDb } from '@/modules/database/index.js';
+import { compileAgents } from '@/modules/team/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
 import { connectedClients } from '@/modules/websocket/services/websocket-state.service.js';
 import type {
@@ -92,6 +93,75 @@ async function handleChatSend(
     cwd: clientOptions.cwd ?? session.project_path ?? undefined,
     projectPath: session.project_path ?? clientOptions.projectPath,
   };
+
+  // REQ-062/063: only Claude main-agent sessions receive the team tools MCP.
+  // The MCP URL carries this app session id; the route revalidates the binding
+  // on every tool call so an unbind or rebind takes effect immediately.
+  // REQ-063 also injects the worker roster as SDK `agents` so the main agent
+  // can reference workers by name in its own Agent-tool calls.
+  if (provider === 'claude') {
+    try {
+      const mainAgentProject = projectsDb.getProjectByMainAgentSessionId(sessionId);
+      if (mainAgentProject && !mainAgentProject.isArchived) {
+        const existingMcpServers = runtimeOptions.mcpServers && typeof runtimeOptions.mcpServers === 'object'
+          ? runtimeOptions.mcpServers as Record<string, unknown>
+          : {};
+        const port = process.env.SERVER_PORT || '3001';
+        // pm:本轮主 Agent 生效的权限模式,dispatch 时透传给员工轮(白名单校验在路由);
+        // 主 Agent bypass → 员工 bypass,否则员工轮 dontAsk(不静默放权)。
+        const mainAgentPermissionMode = typeof runtimeOptions.permissionMode === 'string'
+          ? runtimeOptions.permissionMode
+          : (runtimeOptions.toolsSettings as Record<string, unknown> | undefined)?.skipPermissions === true
+            ? 'bypassPermissions'
+            : undefined;
+        runtimeOptions.mcpServers = {
+          ...existingMcpServers,
+          'planrla-team': {
+            type: 'http',
+            url: `http://127.0.0.1:${port}/api/mcp/team?sid=${encodeURIComponent(sessionId)}${
+              mainAgentPermissionMode ? `&pm=${encodeURIComponent(mainAgentPermissionMode)}` : ''
+            }`,
+          },
+        };
+        // team MCP 工具免权限审批:server 自己注入的受信工具(loopback+sid 实时校验),
+        // 不能让主 Agent 每轮为派工弹确认框(kanban runner 同理默认 bypass)。
+        // 注意通道:mapCliOptionsToSDK 只认 toolsSettings.allowedTools,顶层
+        // allowedTools 会被忽略;这里合并进 toolsSettings(保留前端已有白名单)。
+        const TEAM_MCP_TOOLS = ['mcp__planrla-team__roster', 'mcp__planrla-team__dispatch_agent'];
+        const toolsSettings = (runtimeOptions.toolsSettings && typeof runtimeOptions.toolsSettings === 'object'
+          ? runtimeOptions.toolsSettings
+          : {}) as Record<string, unknown>;
+        const existingAllowed = Array.isArray(toolsSettings.allowedTools)
+          ? (toolsSettings.allowedTools as unknown[]).filter((t): t is string => typeof t === 'string')
+          : [];
+        runtimeOptions.toolsSettings = {
+          ...toolsSettings,
+          allowedTools: [...existingAllowed, ...TEAM_MCP_TOOLS.filter((t) => !existingAllowed.includes(t))],
+        };
+        const roster = projectAgentsDb.listByProject(mainAgentProject.project_id);
+        const compiledAgents = compileAgents(
+          roster.map((agent) => ({
+            name: agent.name,
+            description: agent.description,
+            prompt: agent.prompt,
+            tools: agent.tools,
+            model: agent.model,
+          })),
+        );
+        if (compiledAgents) {
+          runtimeOptions.agents = {
+            ...(runtimeOptions.agents && typeof runtimeOptions.agents === 'object'
+              ? runtimeOptions.agents as Record<string, unknown>
+              : {}),
+            ...compiledAgents,
+          };
+        }
+      }
+    } catch (error) {
+      // MCP/agents injection failure must not block an otherwise ordinary chat turn.
+      console.warn('[Chat] team MCP/agents injection failed:', error);
+    }
+  }
 
   try {
     await spawnFn(command, runtimeOptions, run.writer);

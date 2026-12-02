@@ -12,13 +12,14 @@
  * - WebSocket message streaming
  */
 
-import { query } from '@anthropic-ai/claude-agent-sdk';
 import crypto from 'crypto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
-import { CLAUDE_FALLBACK_MODELS } from './modules/providers/index.js';
-import { providerModelsService } from './modules/providers/index.js';
+
+import { query } from '@anthropic-ai/claude-agent-sdk';
+
+import { CLAUDE_FALLBACK_MODELS, providerModelsService , sessionsService , providerAuthService  } from './modules/providers/index.js';
 import { resolveClaudeCodeExecutablePath } from './shared/claude-cli-path.js';
 import {
   createNotificationEvent,
@@ -26,8 +27,6 @@ import {
   notifyRunStopped,
   notifyUserIfEnabled
 } from './services/notification-orchestrator.js';
-import { sessionsService } from './modules/providers/index.js';
-import { providerAuthService } from './modules/providers/index.js';
 import { createCompleteMessage, createNormalizedMessage } from './shared/utils.js';
 import { createKanbanClaudeHooks } from './modules/kanban/index.js';
 import { setBashKillDeps, backgroundTaskRegistry, parseBashTaskEvent } from './modules/background-tasks/index.js';
@@ -283,6 +282,13 @@ function mapCliOptionsToSDK(options = {}) {
   // Map resume session
   if (sessionId) {
     sdkOptions.resume = sessionId;
+  }
+
+  // REQ-063: forward programmatic subagent definitions (worker roster compiled
+  // by chat-websocket). sdkOptions is built from scratch above, so anything not
+  // explicitly mapped here (including `agents`) would be silently dropped.
+  if (options.agents && typeof options.agents === 'object' && Object.keys(options.agents).length > 0) {
+    sdkOptions.agents = options.agents;
   }
 
   return sdkOptions;
@@ -625,6 +631,9 @@ async function queryClaudeSDK(command, options = {}, ws) {
 
     // REQ-043: goal stage 的 maxTurns 上限(SDK 原生截断 → error_max_turns reject)
     if (options.maxTurns) sdkOptions.maxTurns = options.maxTurns;
+
+    // REQ-063: worker dispatch 会经 options.agents 传单条目角色卡,但同一 query
+    // 也允许主 Agent 轮带多名员工(mapCliOptionsToSDK 透传)。两处兼容,主轮优先。
 
     // Handle images - save to temp files and modify prompt
     const imageResult = await handleImages(command, options.images, options.cwd);

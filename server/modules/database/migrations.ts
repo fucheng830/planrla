@@ -7,6 +7,7 @@ import {
   CRON_PROMPTS_TABLE_SCHEMA_SQL,
   APP_CONFIG_TABLE_SCHEMA_SQL,
   LAST_SCANNED_AT_SQL,
+  PROJECT_AGENTS_TABLE_SCHEMA_SQL,
   PROJECTS_TABLE_SCHEMA_SQL,
   PUSH_SUBSCRIPTIONS_TABLE_SCHEMA_SQL,
   SESSIONS_TABLE_SCHEMA_SQL,
@@ -645,6 +646,13 @@ export const runMigrations = (db: Database) => {
     const sessionColumns61b = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map((c) => c.name);
     addColumnToTableIfNotExists(db, 'sessions', sessionColumns61b, 'derive_kind', 'TEXT');
     db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_parent ON sessions(parent_session_id)');
+
+    // REQ-062 主 Agent 编排(2026-12-02):项目绑定的主 Agent 会话。
+    const projectColumns62 = (db.prepare('PRAGMA table_info(projects)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'projects', projectColumns62, 'main_agent_session_id', 'TEXT');
+
+    // REQ-063 员工代理(2026-12-02):项目级员工名册(角色卡+resume锚)。
+    db.exec(PROJECT_AGENTS_TABLE_SCHEMA_SQL);
 
     // Backfill: kanban agent sessions used to be filed under their worktree
     // path (…/.worktree/kanban/<task>), registering fake projects. Move them

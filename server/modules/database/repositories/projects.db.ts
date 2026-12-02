@@ -113,7 +113,7 @@ export const projectsDb = {
         const db = getConnection();
         const normalizedProjectPath = normalizeProjectPath(projectPath);
         const row = db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, main_agent_session_id
             FROM projects
             WHERE project_path = ?
         `).get(normalizedProjectPath) as ProjectRepositoryRow | undefined;
@@ -124,11 +124,57 @@ export const projectsDb = {
     getProjectById(projectId: string): ProjectRepositoryRow | null {
         const db = getConnection();
         const row = db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, main_agent_session_id
             FROM projects
             WHERE project_id = ?
         `).get(projectId) as ProjectRepositoryRow | undefined;
 
+        return row ?? null;
+    },
+
+    /**
+     * REQ-062: 绑定/解绑项目主 Agent。事务内三步:
+     * ① 校验会话存在且属于本项目(project_path 一致);
+     * ② 解绑其他项目对该会话的占用(一会话只管一项目);
+     * ③ 写本项目 main_agent_session_id(null = 解绑)。
+     */
+    setProjectMainAgent(projectPath: string, sessionId: string | null): void {
+        const db = getConnection();
+        const normalized = normalizeProjectPath(projectPath);
+        const project = db.prepare('SELECT project_id, project_path FROM projects WHERE project_path = ?')
+            .get(normalized) as { project_id: string } | undefined;
+        if (!project) {
+            throw new Error(`PROJECT_NOT_FOUND: ${normalized}`);
+        }
+        const bind = db.transaction(() => {
+            if (sessionId !== null) {
+                const session = db.prepare('SELECT session_id, project_path FROM sessions WHERE session_id = ?')
+                    .get(sessionId) as { session_id: string; project_path: string | null } | undefined;
+                if (!session) {
+                    throw new Error(`SESSION_NOT_FOUND: ${sessionId}`);
+                }
+                if (normalizeProjectPath(session.project_path ?? '') !== normalized) {
+                    throw new Error(`PROJECT_AGENT_MISMATCH: session belongs to ${session.project_path}, not ${normalized}`);
+                }
+                // ② 抢占解绑:其他项目绑着同一会话 → 置 NULL
+                db.prepare('UPDATE projects SET main_agent_session_id = NULL WHERE main_agent_session_id = ? AND project_id != ?')
+                    .run(sessionId, project.project_id);
+            }
+            db.prepare('UPDATE projects SET main_agent_session_id = ? WHERE project_id = ?')
+                .run(sessionId, project.project_id);
+        });
+        bind();
+    },
+
+    /** REQ-062: sid → 绑定该项目的主 Agent 校验。只在 main_agent_session_id 仍指向 sid 时命中。 */
+    getProjectByMainAgentSessionId(sessionId: string): ProjectRepositoryRow | null {
+        const db = getConnection();
+        const row = db.prepare(`
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, main_agent_session_id
+            FROM projects
+            WHERE main_agent_session_id = ?
+            LIMIT 1
+        `).get(sessionId) as ProjectRepositoryRow | undefined;
         return row ?? null;
     },
 
@@ -154,7 +200,7 @@ export const projectsDb = {
     getProjectPaths(): ProjectRepositoryRow[] {
         const db = getConnection();
         return db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, sortIndex
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, sortIndex, main_agent_session_id
             FROM projects
             WHERE isArchived = 0
             ORDER BY CASE WHEN sortIndex >= 0 THEN 0 ELSE 1 END, sortIndex ASC, rowid ASC
@@ -168,7 +214,7 @@ export const projectsDb = {
     getArchivedProjectPaths(): ProjectRepositoryRow[] {
         const db = getConnection();
         return db.prepare(`
-            SELECT project_id, project_path, custom_project_name, isStarred, isArchived
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, main_agent_session_id
             FROM projects
             WHERE isArchived = 1
         `).all() as ProjectRepositoryRow[];

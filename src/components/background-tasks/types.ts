@@ -3,7 +3,7 @@
 // REQ-046 — 前端 BackgroundTask 模型(wire-compatible 重声明,见 server/modules/background-tasks/types.ts)。
 // 前端 tsconfig 不含 server/,不能 import,字段名严格对齐 JSON。
 
-export type BackgroundTaskType = 'kanban' | 'a2a' | 'chat' | 'bash';
+export type BackgroundTaskType = 'kanban' | 'a2a' | 'chat' | 'bash' | 'orchestrator';
 export type BackgroundTaskStatus =
   | 'running'
   | 'idle'
@@ -36,6 +36,13 @@ export type BackgroundTaskDetail =
       spawnedAppSessionId?: string;
     }
   | { type: 'chat'; appSessionId: string; provider?: string }
+  | {
+      type: 'orchestrator';
+      workerId: string;
+      parentSessionId: string;
+      provider: string;
+      state: 'running' | 'completed' | 'failed';
+    }
   | {
       type: 'bash';
       appSessionId: string;

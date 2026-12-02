@@ -9,7 +9,7 @@ import { getArchivedProjectsWithSessions, getProjectSessionsPage, getProjectsWit
 import { deleteOrArchiveProject, restoreArchivedProject } from '@/modules/projects/services/project-delete.service.js';
 import { applyLegacyStarredProjectIds, toggleProjectStar } from '@/modules/projects/services/project-star.service.js';
 import { reorderProjects } from '@/modules/projects/services/project-reorder.service.js';
-import { sessionsDb, getConnection } from '@/modules/database/index.js';
+import { sessionsDb, getConnection, projectsDb, projectAgentsDb } from '@/modules/database/index.js';
 
 const router = express.Router();
 
@@ -286,6 +286,105 @@ router.post(
     const projectId = typeof req.params.projectId === 'string' ? req.params.projectId : '';
     const { isStarred } = toggleProjectStar(projectId);
     res.json({ success: true, isStarred });
+  }),
+);
+
+// REQ-062: 绑定/解绑项目主 Agent。body { sessionId: string | null }。
+router.put(
+  '/:projectId/main-agent',
+  asyncHandler(async (req, res) => {
+    const projectId = typeof req.params.projectId === 'string' ? req.params.projectId : '';
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const raw = body.sessionId;
+    const sessionId = raw === null ? null : typeof raw === 'string' && raw.trim() ? raw.trim() : null;
+    if (sessionId === null && raw !== null) {
+      res.status(400).json({ message: 'sessionId must be a non-empty string or null' });
+      return;
+    }
+    const projectPath = projectsDb.getProjectPathById(projectId);
+    if (!projectPath) {
+      res.status(404).json({ message: 'project not found' });
+      return;
+    }
+    try {
+      projectsDb.setProjectMainAgent(projectPath, sessionId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const status = message.startsWith('SESSION_NOT_FOUND') || message.startsWith('PROJECT_NOT_FOUND')
+        ? 404
+        : message.startsWith('PROJECT_AGENT_MISMATCH')
+          ? 403
+          : 500;
+      res.status(status).json({ message });
+      return;
+    }
+    res.json(createApiSuccessResponse({ projectId, mainAgentSessionId: sessionId }));
+  }),
+);
+
+// REQ-063: 员工代理名册 CRUD。
+const parseAgentPayload = (body: Record<string, unknown>) => {
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  const prompt = typeof body.prompt === 'string' ? body.prompt : '';
+  const tools = Array.isArray(body.tools) ? body.tools.map(String) : null;
+  const model = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : null;
+  return { name, description, prompt, tools, model };
+};
+
+router.get(
+  '/:projectId/agents',
+  asyncHandler(async (req, res) => {
+    const projectId = typeof req.params.projectId === 'string' ? req.params.projectId : '';
+    res.json(createApiSuccessResponse({ agents: projectAgentsDb.listByProject(projectId) }));
+  }),
+);
+
+router.post(
+  '/:projectId/agents',
+  asyncHandler(async (req, res) => {
+    const projectId = typeof req.params.projectId === 'string' ? req.params.projectId : '';
+    const payload = parseAgentPayload((req.body ?? {}) as Record<string, unknown>);
+    if (!payload.name || !payload.prompt) {
+      throw new AppError('name and prompt are required.', {
+        code: 'AGENT_FIELDS_REQUIRED',
+        statusCode: 400,
+      });
+    }
+    try {
+      const id = projectAgentsDb.create({ projectId, ...payload });
+      res.status(201).json(createApiSuccessResponse({ id }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.startsWith('AGENT_NAME_TAKEN')) {
+        res.status(409).json({ message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+router.put(
+  '/:projectId/agents/:agentId',
+  asyncHandler(async (req, res) => {
+    const agentId = typeof req.params.agentId === 'string' ? req.params.agentId : '';
+    const payload = parseAgentPayload((req.body ?? {}) as Record<string, unknown>);
+    if (!projectAgentsDb.getById(agentId)) {
+      res.status(404).json({ message: 'agent not found' });
+      return;
+    }
+    projectAgentsDb.update(agentId, payload);
+    res.json(createApiSuccessResponse({ id: agentId }));
+  }),
+);
+
+router.delete(
+  '/:projectId/agents/:agentId',
+  asyncHandler(async (req, res) => {
+    const agentId = typeof req.params.agentId === 'string' ? req.params.agentId : '';
+    projectAgentsDb.remove(agentId);
+    res.json(createApiSuccessResponse({ removed: true }));
   }),
 );
 

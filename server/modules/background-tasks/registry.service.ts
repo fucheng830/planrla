@@ -15,14 +15,15 @@
 // `bash-kill.ts`(SDK stopTask 调用,独立可测)。若本文件超 500 行,把 TTL
 // sweeper 拆到 `ttl-sweeper.ts`。
 
+import type { TaskAuxFlags, TaskStatus } from '@/modules/kanban/index.js';
+import type { LLMProvider } from '@/shared/types.js';
+
 import type { BackgroundTask, BackgroundTaskStatus } from './types.js';
 import {
   buildBackgroundTaskId,
   isStoppable,
   isTerminalStatus,
 } from './types.js';
-import type { TaskAuxFlags, TaskStatus } from '@/modules/kanban/index.js';
-import type { LLMProvider } from '@/shared/types.js';
 import type { BashRegistryOp } from './bash-parser.js';
 import { runSweep, startSweeper as startSweeperImpl } from './ttl-sweeper.js';
 
@@ -212,6 +213,40 @@ function upsertA2A(input: {
       provider: input.provider,
       text: input.text,
       spawnedAppSessionId: input.spawnedAppSessionId,
+    },
+  };
+  upsert(task);
+  return task;
+}
+
+/** orchestrator:主 Agent 派生 worker 的状态更新。 */
+function upsertOrchestrator(input: {
+  workerId: string;
+  parentSessionId: string;
+  provider: LLMProvider;
+  title: string;
+  state: 'running' | 'completed' | 'failed';
+  error?: string;
+}): BackgroundTask {
+  const id = buildBackgroundTaskId('orchestrator', [input.workerId]);
+  const existing = tasks.get(id);
+  const status: BackgroundTaskStatus = input.state;
+  const task: BackgroundTask = {
+    id,
+    type: 'orchestrator',
+    status,
+    title: input.title,
+    startedAt: existing?.startedAt ?? nowMs(),
+    lastActivityAt: nowMs(),
+    finishedAt: isTerminalStatus(status) ? existing?.finishedAt ?? nowMs() : undefined,
+    subtitle: `orchestrator · ${input.provider}`,
+    error: input.error,
+    detail: {
+      type: 'orchestrator',
+      workerId: input.workerId,
+      parentSessionId: input.parentSessionId,
+      provider: input.provider,
+      state: input.state,
     },
   };
   upsert(task);
@@ -412,8 +447,10 @@ async function stopTask(taskId: string): Promise<{ task: BackgroundTask | null; 
     return { task: finalTask };
   }
 
-  // 非 bash 类型:转发到对应 producer 的 cancel(kanban service.cancel / a2a cancelTask)
-  // 这里只做状态标记;真 cancel 由 kanban/a2a 的 stop handler 处理(见 registry.routes.ts)。
+  // REQ-063: orchestrator 类型不可停——员工派工同步跑完即停,无 stop 语义
+  // (历史卡片由 REQ-062 遗留,type union 保留兼容面板展示)。
+
+  // 非 bash/orchestrator 类型:其他 producer 暂只做 registry 状态标记。
   const killed = patchStatus(task, 'killed');
   tasks.set(taskId, killed);
   emit(killed, taskId);
@@ -463,6 +500,7 @@ export const backgroundTaskRegistry = {
   setDeps,
   upsertKanban,
   upsertA2A,
+  upsertOrchestrator,
   upsertChat,
   apply,
   bashTaskIdsForSession,

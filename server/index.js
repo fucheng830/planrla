@@ -11,16 +11,16 @@ import express from 'express';
 import cors from 'cors';
 import mime from 'mime-types';
 import Database from 'better-sqlite3';
+import bcrypt from 'bcrypt';
 
 import { AppError, WORKSPACES_ROOT, getOpenCodeDatabasePath, validateWorkspacePath } from '@/shared/utils.js';
 import { closeSessionsWatcher, initializeSessionsWatcher } from '@/modules/providers/index.js';
 import { providerMcpService } from '@/modules/providers/services/mcp.service.js';
 import { createWebSocketServer } from '@/modules/websocket/index.js';
 
-import sessionQueryMcpRoute from './modules/mcp/session-query-mcp.route.js';
-
 import { getConnectableHost } from '../shared/networkHosts.js';
 
+import sessionQueryMcpRoute from './modules/mcp/session-query-mcp.route.js';
 import { findAppRoot, getModuleDir } from './utils/runtime-paths.js';
 import {
     queryClaudeSDK,
@@ -84,13 +84,13 @@ import { broadcastTaskUpdated, broadcastTeamMessage } from './utils/kanban-webso
 import { broadcastBackgroundTaskChanged } from './utils/background-task-websocket.js';
 import {
   backgroundTaskRegistry,
-  setBashKillDeps,
   killBashTask,
   backgroundTaskRoutes,
 } from './modules/background-tasks/index.js';
 import { createA2aMcpRouter } from './modules/a2a/mcp.route.js';
 import { createA2aInboundRouter } from './modules/a2a/inbound.route.js';
 import { createA2aConfigRouter } from './modules/a2a/config.route.js';
+import { createTeamMcpRouter } from './modules/team/index.js';
 import { startA2aDiscovery } from './modules/a2a/discovery.service.js';
 import { runSessionSearchBootstrap } from './modules/search/session-search-indexer.js';
 import voiceRoutes from './voice-proxy.js';
@@ -98,7 +98,6 @@ import browserUseRoutes from './modules/browser-use/browser-use.routes.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
 import { startEnabledPluginServers, stopAllPlugins, getPluginPort } from './utils/plugin-process-manager.js';
-import bcrypt from 'bcrypt';
 import { initializeDatabase, projectsDb, sessionsDb, userDb } from './modules/database/index.js';
 import { configureWebPush } from './services/vapid-keys.js';
 import { validateApiKey, authenticateToken, authenticateWebSocket } from './middleware/auth.js';
@@ -209,6 +208,7 @@ setChatApprovalListener((kind, approval) => {
 
 // REQ-046: 后台任务管理面板 — registry 广播器 + TTL sweeper(挂载点见下方 router mount)。
 // killBash 调度器:bash-kill.ts 的 killBashTask(它再调 claude-sdk.js 注入的 SDK stopTask)。
+// REQ-063: orchestrator stop 已退役(员工派工同步跑完即停,无 stop 语义)。
 backgroundTaskRegistry.setDeps({
   broadcast: (task, taskId) => broadcastBackgroundTaskChanged(wss, task, taskId),
   killBash: (appSessionId, bashTaskId) => killBashTask(appSessionId, bashTaskId),
@@ -302,6 +302,12 @@ app.use('/api/mcp/kanban', createKanbanMcpRouter({ getKanban: () => getKanban() 
 // Single-user host: userId is resolved from the first active user row, the
 // same pattern middleware/auth.js uses in platform mode.
 app.use('/api/mcp/a2a', createA2aMcpRouter({ getUserId: () => userDb.getFirstUser()?.id ?? null }));
+
+// REQ-063 main-agent team tools (roster/dispatch_agent). The URL carries sid;
+// every tool call revalidates that it is still bound as a project's main agent.
+app.use('/api/mcp/team', createTeamMcpRouter({
+  identity: { getProjectByMainAgentSessionId: (sid) => projectsDb.getProjectByMainAgentSessionId(sid) },
+}));
 
 // A2A inbound endpoint (REQ-020 S2, Task 5). Mounted BEFORE auth, alongside
 // /api/mcp/a2a above — remote A2A clients call this loopback-exposed route
