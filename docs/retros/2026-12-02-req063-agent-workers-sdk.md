@@ -44,7 +44,7 @@
 - **验收中发现并修复**（`9589db4d`）：主 Agent default 模式下 team MCP 两工具每轮弹权限确认并超时。修复：注入时把 `mcp__planrla-team__roster/dispatch_agent` 合并进 `toolsSettings.allowedTools`——注意 `mapCliOptionsToSDK` 只认 `toolsSettings` 通道，顶层 `allowedTools` 被忽略（本轮第二次踩「wrapper 通道」坑，同 mapCliOptionsToSDK 剥 `agents` 一族）。
 - Round 1：`roster` 返回两名员工（model/trained/busy 齐）→ `dispatch_agent` 派 1号员工同步回收诗句「雁字裁云天作纸，霜林蘸日写秋声」；员工会话挂树（parent=主 Agent，derive_kind='manual'），历史 API 可打开。
 - Round 2（二轮记忆）：resume 锚推进正确，两轮派工落在同一员工 transcript（42 行、2 个 user turn），员工答出自己诗句最后一字「声」。
-- 有趣观察：未强制指定工具时主 Agent 自发用 SDK 原生 Agent tool（`agents` 注入生效，员工跑在 subagents 内嵌目录）——产品语义上两条路都通，但只有 `dispatch_agent` 有持久 resume 链；UI 提示词可引导用 dispatch_agent（后续优化）。
+- 有趣观察：未强制指定工具时主 Agent 自发用 SDK 原生 Agent tool（`agents` 注入生效，员工跑在 subagents 内嵌目录）——产品语义上两条路都通，但只有 `dispatch_agent` 有持久 resume 链。**已修**（`67a7dae6`）：编译名册时在每个员工 description 末尾自动追加「用 dispatch_agent 派我」引导，prompt 不受污染；用户无需手动改名册。
 - 验收环境：临时库 + 3016 独立 server + 临时项目目录，全流程后已清理（server 停、库删、项目目录删）。
 
 ## 待办（验收后）
