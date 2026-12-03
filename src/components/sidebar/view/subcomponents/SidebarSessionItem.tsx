@@ -11,6 +11,7 @@ import type { Project, ProjectSession, LLMProvider } from '../../../../types/app
 import type { SessionTaskStatus } from '../../../../shared/taskStatus';
 import SessionTaskStatusBadge from '../../../../shared/SessionTaskStatusBadge';
 import type { SessionWithProvider } from '../../types/types';
+import { useWorkerSummary, workerSummaryLine } from './WorkerTaskBadge';
 import { createSessionViewModel } from '../../utils/utils';
 import SessionProviderLogo from '../../../llm-logo-provider/SessionProviderLogo';
 import { useA2aDelegate } from '../../contexts/A2aDelegateContext';
@@ -121,6 +122,13 @@ export default function SidebarSessionItem({
   const { openSettings } = usePaletteOps();
   const isPinned = Boolean(session.isPinned);
   const isMainAgent = project.mainAgentSessionId === session.id;
+  // REQ-065: worker 会话(挂到主 Agent 下的 manual 派生)展示任务摘要徽标。
+  const isWorker =
+    !isMainAgent && session.deriveKind === 'manual' && Boolean(session.parentSessionId);
+  const workerSummary = useWorkerSummary(
+    isWorker ? session.id : undefined,
+    isWorker && isSelected,
+  );
   const jsonlPath = (session.jsonlPath as string | null | undefined) ?? null;
   const isDesktop = typeof window !== 'undefined' && Boolean(window.electronAPI);
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
@@ -306,7 +314,17 @@ export default function SidebarSessionItem({
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1 truncate text-xs font-medium text-workbench-ink">{sessionView.sessionName}</div>
                 {isMainAgent && <Crown className="h-3 w-3 shrink-0 text-primary" aria-label={t('contextMenu.mainAgentBadge', '主 Agent')} />}
-                {session.deriveKind === 'manual' && !isMainAgent && <Bot className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="worker" />}
+                {session.deriveKind === 'manual' && !isMainAgent && (
+                  <span
+                    className="relative flex shrink-0 items-center"
+                    title={workerSummaryLine(workerSummary)}
+                  >
+                    <Bot className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="worker" />
+                    {workerSummary.currentTask && (
+                      <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-workbench-info" />
+                    )}
+                  </span>
+                )}
                 {compactSessionAge && (
                   <span className="ml-auto flex-shrink-0 text-[11px] text-workbench-subtle">{compactSessionAge}</span>
                 )}
@@ -379,7 +397,17 @@ export default function SidebarSessionItem({
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <div className="min-w-0 flex-1 truncate text-sm text-foreground">{sessionView.sessionName}</div>
                 {isMainAgent && <Crown className="h-3 w-3 shrink-0 text-primary" aria-label={t('contextMenu.mainAgentBadge', '主 Agent')} />}
-                {session.deriveKind === 'manual' && !isMainAgent && <Bot className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="worker" />}
+                {session.deriveKind === 'manual' && !isMainAgent && (
+                  <span
+                    className="relative flex shrink-0 items-center"
+                    title={workerSummaryLine(workerSummary)}
+                  >
+                    <Bot className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="worker" />
+                    {workerSummary.currentTask && (
+                      <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-workbench-info" />
+                    )}
+                  </span>
+                )}
                 {isProcessing ? (
                   <span className="flex-shrink0 ml-auto flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center">
                     <span className="h-3 w-3 animate-spin rounded-full border border-muted-foreground/30 border-t-muted-foreground" />
