@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { getConnection } from '@/modules/database/connection.js';
+import { AppError } from '@/shared/utils.js';
 
 export type BoardCardRow = {
   id: string;
@@ -50,7 +51,7 @@ export const boardCardsDb = {
     const id = randomUUID();
     const lane = input.lane ?? 'ready';
     if (lane === 'blocked' && !input.blockedReason?.trim()) {
-      throw new Error('BLOCKED_REASON_REQUIRED: 等条件卡必须写明「等什么」');
+      throw new AppError('等条件卡必须写明「等什么」', { code: 'BLOCKED_REASON_REQUIRED', statusCode: 400 });
     }
     getConnection()
       .prepare(
@@ -87,7 +88,7 @@ export const boardCardsDb = {
 
   setLane(id: string, lane: 'ready' | 'blocked' | 'release_train', blockedReason?: string | null): BoardCardRow | null {
     if (lane === 'blocked' && !blockedReason?.trim()) {
-      throw new Error('BLOCKED_REASON_REQUIRED: 等条件卡必须写明「等什么」');
+      throw new AppError('等条件卡必须写明「等什么」', { code: 'BLOCKED_REASON_REQUIRED', statusCode: 400 });
     }
     getConnection()
       .prepare(
