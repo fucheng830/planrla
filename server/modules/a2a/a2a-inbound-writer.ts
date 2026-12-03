@@ -37,7 +37,15 @@ export class A2AInboundWriter {
   /** Loopback inbound has no owning user; provider runtimes only read it for telemetry. */
   readonly userId: string | number = 0;
 
+  constructor(onProviderSessionId?: (sessionId: string) => void) {
+    this.onProviderSessionId = onProviderSessionId;
+  }
+
   private chunks: string[] = [];
+  // REQ-065: provider-native id captured from setSessionId/session_created so
+  // deliverToSession can persist the app-id → provider-id resume mapping.
+  private providerSessionId: string | null = null;
+  private readonly onProviderSessionId?: (sessionId: string) => void;
   private resolveDone?: (r: A2aInboundResult) => void;
   private timer?: NodeJS.Timeout;
   private done = false;
@@ -58,6 +66,14 @@ export class A2AInboundWriter {
     if (!msg || typeof msg !== 'object') return;
 
     const kind = msg.kind;
+
+    // Provider runtimes announce a fresh native session id before text frames.
+    // Capture it for the caller to persist the app-session resume mapping.
+    if (kind === 'session_created') {
+      const sid = typeof msg.newSessionId === 'string' ? msg.newSessionId : msg.sessionId;
+      if (typeof sid === 'string' && sid.length > 0) this.captureProviderSessionId(sid);
+      return;
+    }
 
     // Assistant text. Both streaming deltas and finalized text blocks carry
     // the payload in `content`. We accumulate assistant-authored text only;
@@ -95,8 +111,19 @@ export class A2AInboundWriter {
   }
 
   /** Provider records its session id here (see claude-sdk.js:700). */
-  setSessionId(_sid: string): void {
-    // Session persistence for inbound is owned by sessionsDb, not this writer.
+  setSessionId(sid: string): void {
+    if (sid) this.captureProviderSessionId(sid);
+  }
+
+  /** REQ-065: caller persists this provider-native id against the app session row. */
+  getSessionId(): string | null {
+    return this.providerSessionId;
+  }
+
+  private captureProviderSessionId(sid: string): void {
+    if (!sid || sid === this.providerSessionId) return;
+    this.providerSessionId = sid;
+    this.onProviderSessionId?.(sid);
   }
 
   /** No-op for the inbound path (no raw ws to swap, unlike the chat path). */

@@ -19,8 +19,10 @@ export type WorkerTaskRow = {
 export type WorkerQueueRow = {
   id: number;
   target_session_id: string;
+  task_id: string | null;
   message: string;
   mode: 'sync' | 'async';
+  permission_mode: string | null;
   status: 'pending' | 'consuming' | 'done';
   enqueued_at: string;
 };
@@ -121,13 +123,13 @@ export const workerTasksDb = {
       .all(workerSessionId, limit) as WorkerTaskRow[];
   },
 
-  enqueue(input: { targetSessionId: string; message: string; mode: 'sync' | 'async' }): number {
+  enqueue(input: { targetSessionId: string; message: string; mode: 'sync' | 'async'; taskId?: string; permissionMode?: string }): number {
     const out = getConnection()
       .prepare(
-        `INSERT INTO worker_message_queue (target_session_id, message, mode, status)
-         VALUES (?, ?, ?, 'pending')`
+        `INSERT INTO worker_message_queue (target_session_id, task_id, message, mode, permission_mode, status)
+         VALUES (?, ?, ?, ?, ?, 'pending')`
       )
-      .run(input.targetSessionId, input.message, input.mode);
+      .run(input.targetSessionId, input.taskId ?? null, input.message, input.mode, input.permissionMode ?? null);
     return Number(out.lastInsertRowid);
   },
 
@@ -164,6 +166,14 @@ export const workerTasksDb = {
     getConnection()
       .prepare(`UPDATE worker_message_queue SET status = 'pending' WHERE target_session_id = ? AND status = 'consuming'`)
       .run(targetSessionId);
+  },
+
+  /** 所有有 pending/consuming 消息的目标(进程启动恢复用)。 */
+  queuedTargets(): string[] {
+    const rows = getConnection()
+      .prepare("SELECT DISTINCT target_session_id FROM worker_message_queue WHERE status IN ('pending','consuming')")
+      .all() as Array<{ target_session_id: string }>;
+    return rows.map((row) => row.target_session_id);
   },
 
   /** 会话删除联动:清队列(履历保留——历史记录,见 spec §会话删除联动)。 */

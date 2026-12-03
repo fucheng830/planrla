@@ -260,8 +260,10 @@ export const WORKER_MESSAGE_QUEUE_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS worker_message_queue (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     target_session_id TEXT NOT NULL,
+    task_id TEXT,
     message TEXT NOT NULL,
     mode TEXT NOT NULL DEFAULT 'async',
+    permission_mode TEXT,
     status TEXT NOT NULL DEFAULT 'pending',
     enqueued_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

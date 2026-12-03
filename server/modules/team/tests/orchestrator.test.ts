@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { closeConnection, initializeDatabase } from '@/modules/database/index.js';
+import { closeConnection, initializeDatabase, workerTasksDb } from '@/modules/database/index.js';
 
 import { createOrchestrator } from '../orchestrator.js';
 
@@ -36,6 +36,18 @@ function makeDeps(overrides: DepsOverrides = {}) {
       return { state: 'completed' as const, text: '干完了' };
     },
     isBusy: (_appSessionId: string) => false,
+    isCallerWorker: () => false,
+    isRootSession: () => false,
+    countActiveWorkers: () => 0,
+    deriveSession: () => 'w-default',
+    setCustomName: () => {},
+    hasCustomNameConflict: () => false,
+    upsertRole: () => {},
+    getProjectPath: () => 'C:/proj',
+    getProjectDisplayName: () => 'p',
+    getRootName: () => 'R',
+    listWorkersOf: () => [] as Array<{ id: string; name: string; provider: string }>,
+    notifyRoot: async () => ({ state: 'completed' as const, text: 'root ack' }),
     maxWorkers: 8,
     maxQueuePerWorker: 10,
     maxMessageBytes: 32 * 1024,
@@ -53,7 +65,8 @@ function fullDeps(overrides: DepsOverrides = {}) {
     upsertRole: () => {},
     hasCustomNameConflict: () => false,
     getProjectPath: () => 'C:/proj',
-    notifyRoot: async () => ({ queued: false }),
+    isRootSession: () => false,
+    notifyRoot: async () => ({ state: 'completed' as const, text: 'root ack' }),
     listWorkersOf: () => [] as Array<{ id: string; name: string; provider: string }>,
     getRootName: () => 'R',
     getProjectDisplayName: () => 'p',
@@ -70,7 +83,7 @@ test('async 派工: 落履历 → 立即投递 → 身份注入 → 完成回写
       ...fullDeps({
         notifyRoot: async (rootSessionId: string, text: string) => {
           wakeups.push({ root: rootSessionId, text });
-          return { queued: false };
+          return { state: 'completed' as const, text: 'root ack' };
         },
         listWorkersOf: () => [{ id: 'w1', name: '1号员工', provider: 'claude' }],
         getRootName: () => '大管家',
@@ -95,6 +108,42 @@ test('async 派工: 落履历 → 立即投递 → 身份注入 → 完成回写
     assert.equal(wakeups.length, 1);
     assert.match(wakeups[0].text, /1号员工/);
     assert.match(wakeups[0].text, /干完了/);
+  });
+});
+
+test('async 派工立即返回 taskId,provider 完成后再回写履历并唤醒 root', async () => {
+  await withIsolatedDatabase(async () => {
+    let finishDeliver!: (value: { state: 'completed'; text: string }) => void;
+    const deliverPromise = new Promise<{ state: 'completed'; text: string }>((resolve) => { finishDeliver = resolve; });
+    const wakeups: string[] = [];
+    const { deps } = makeDeps({ deliver: () => deliverPromise });
+    const orch = createOrchestrator({
+      ...deps,
+      ...fullDeps({
+        notifyRoot: async (_root: string, text: string) => { wakeups.push(text); return { state: 'completed' as const, text: 'root ack' }; },
+        listWorkersOf: () => [{ id: 'w1', name: '1号', provider: 'claude' }],
+      }),
+    });
+    const dispatchPromise = orch.dispatch({ rootSessionId: 'r1', workerSessionId: 'w1', workerName: '1号', message: 'long task', mode: 'async' });
+    const returnedEarly = await Promise.race([
+      dispatchPromise.then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 20)),
+    ]);
+    assert.equal(returnedEarly, true, 'async call must not wait for worker completion');
+    const dispatched = await dispatchPromise;
+    assert.ok(dispatched.taskId, 'async call should return a task id');
+    assert.equal(dispatched.queued, false);
+    assert.equal(workerTasksDb.get(dispatched.taskId)?.state, 'running');
+    assert.equal(wakeups.length, 0, 'root must not be woken before the provider finishes');
+
+    finishDeliver({ state: 'completed', text: 'done' });
+    for (let attempt = 0; attempt < 20 && workerTasksDb.get(dispatched.taskId)?.state === 'running'; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    await orch.waitForIdle('w1');
+    await orch.waitForIdle('r1');
+    assert.equal(workerTasksDb.get(dispatched.taskId)?.state, 'completed');
+    assert.equal(wakeups.length, 1);
   });
 });
 
@@ -133,7 +182,7 @@ test('约束: worker 调 spawn 被拒 WORKER_NO_DISPATCH_RIGHTS', async () => {
       upsertRole: () => {},
       hasCustomNameConflict: () => false,
       getProjectPath: () => 'C:/proj',
-      notifyRoot: async () => ({ queued: false }),
+      notifyRoot: async () => ({ state: 'completed' as const, text: 'root ack' }),
       listWorkersOf: () => [],
       getRootName: () => 'R',
       getProjectDisplayName: () => 'p',
@@ -157,7 +206,7 @@ test('约束: 消息超 32KB 被拒 MESSAGE_TOO_LARGE', async () => {
       upsertRole: () => {},
       hasCustomNameConflict: () => false,
       getProjectPath: () => 'C:/proj',
-      notifyRoot: async () => ({ queued: false }),
+      notifyRoot: async () => ({ state: 'completed' as const, text: 'root ack' }),
       listWorkersOf: () => [{ id: 'w1', name: '1号', provider: 'claude' }],
       getRootName: () => 'R',
       getProjectDisplayName: () => 'p',
@@ -181,7 +230,7 @@ test('约束: 活跃 worker 达上限被拒 WORKER_LIMIT_REACHED', async () => {
       upsertRole: () => {},
       hasCustomNameConflict: () => false,
       getProjectPath: () => 'C:/proj',
-      notifyRoot: async () => ({ queued: false }),
+      notifyRoot: async () => ({ state: 'completed' as const, text: 'root ack' }),
       listWorkersOf: () => [],
       getRootName: () => 'R',
       getProjectDisplayName: () => 'p',
@@ -210,7 +259,7 @@ test('spawn_worker: deriveSession(manual)+命名+角色卡落库', async () => {
       getProjectPath: () => 'C:/proj',
       hasCustomNameConflict: () => false,
       upsertRole: (input: Record<string, unknown>) => { roles.push(input); },
-      notifyRoot: async () => ({ queued: false }),
+      notifyRoot: async () => ({ state: 'completed' as const, text: 'root ack' }),
       listWorkersOf: () => [],
       getRootName: () => 'R',
       getProjectDisplayName: () => 'p',
@@ -234,12 +283,12 @@ test('崩溃恢复: consuming 回 pending 重消费', async () => {
       }),
     });
     // 预置:直接往队列塞一条并标 consuming(模拟崩溃时正在消费)
-    const { workerTasksDb } = await import('@/modules/database/index.js');
     const qid = workerTasksDb.enqueue({ targetSessionId: 'w1', message: '遗单', mode: 'async' });
     workerTasksDb.dequeue('w1'); // pending → consuming
     await orch.recover();
+    await orch.waitForIdle('w1');
     assert.ok(qid > 0);
-    assert.equal(deliverCalls.filter((c) => c.message === '遗单').length, 1, '恢复后遗单被重消费');
+    assert.equal(deliverCalls.filter((c) => c.message.includes('遗单')).length, 1, '恢复后遗单被重消费(身份注入后仍含任务原文)');
   });
 });
 
@@ -254,7 +303,7 @@ test('deliver 失败: 履历落 failed,仍唤醒 root 报告失败', async () =>
       ...fullDeps({
         notifyRoot: async (rootSessionId: string, text: string) => {
           wakeups.push({ root: rootSessionId, text });
-          return { queued: false };
+          return { state: 'completed' as const, text: 'root ack' };
         },
         listWorkersOf: () => [{ id: 'w1', name: '1号', provider: 'claude' }],
       }),

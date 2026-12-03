@@ -70,10 +70,11 @@ test('worker_tasks: 履历倒序 + 20 条滚动清理', async () => {
 
 test('队列: 入队/计数/dequeue 置 consuming/resetConsuming 恢复', async () => {
   await withIsolatedDatabase(async () => {
-    workerTasksDb.enqueue({ targetSessionId: 'w1', message: 'a', mode: 'async' });
-    workerTasksDb.enqueue({ targetSessionId: 'w1', message: 'b', mode: 'sync' });
+    workerTasksDb.enqueue({ taskId: 'qa', targetSessionId: 'w1', message: 'a', mode: 'async' });
+    workerTasksDb.enqueue({ taskId: 'qb', targetSessionId: 'w1', message: 'b', mode: 'sync' });
     assert.equal(workerTasksDb.queueCount('w1'), 2);
     const next = workerTasksDb.dequeue('w1');
+    assert.equal(next?.task_id, 'qa', 'queue row must keep its worker_tasks id for status updates');
     assert.equal(next?.message, 'a');
     assert.equal(next?.mode, 'async');
     assert.equal(workerTasksDb.queueCount('w1'), 1, 'consuming 不计入 pending');

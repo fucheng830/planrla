@@ -309,11 +309,10 @@ app.use('/api/mcp/a2a', createA2aMcpRouter({ getUserId: () => userDb.getFirstUse
 // + completion callback drives queue consumption and root wakeup.
 const workerOrchestrator = createOrchestrator({
   deliver: (workerSessionId, message, pm) => deliverToSession({ appSessionId: workerSessionId, message, pm }),
-  notifyRoot: async (rootSessionId, message) => {
-    const out = await deliverToSession({ appSessionId: rootSessionId, message, pm: undefined });
-    return { queued: out.state === 'failed' && /AGENT_BUSY/.test(out.text) };
-  },
-  isBusy: (appSessionId) => chatRunRegistry.isProcessing?.(appSessionId) ?? false,
+  notifyRoot: (rootSessionId, message, pm) =>
+    deliverToSession({ appSessionId: rootSessionId, message, pm }),
+  isBusy: (appSessionId) => chatRunRegistry.isProcessing(appSessionId),
+  isRootSession: (appSessionId) => Boolean(projectsDb.getProjectByMainAgentSessionId(appSessionId)),
   isCallerWorker: (appSessionId) => {
     const row = sessionsDb.getSessionById(appSessionId);
     return Boolean(row && row.parent_session_id);
@@ -331,6 +330,9 @@ const workerOrchestrator = createOrchestrator({
     deriveKind: input.deriveKind,
   }).sessionId,
   setCustomName: (sessionId, name) => sessionsDb.updateSessionCustomName(sessionId, name),
+  upsertRole: (input) => {
+    sessionRolesDb.upsert(input);
+  },
   hasCustomNameConflict: (projectPath, name) => sessionsDb
     .getSessionsByProjectPath(projectPath)
     .some((s) => s.custom_name === name && !s.isArchived),

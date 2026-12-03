@@ -6,16 +6,17 @@ import { randomUUID } from 'node:crypto';
 import { sessionRolesDb, workerTasksDb } from '@/modules/database/index.js';
 
 export type WorkerPeer = { id: string; name: string; provider: string };
-
 export type DeliverResult = { state: 'completed' | 'failed' | 'timeout'; text: string };
 
 export type OrchestratorDeps = {
-  /** 真实执行器:驱动 worker session 的 provider runtime(生产装配 = A2A S3 同构管线)。 */
+  /** 真实执行器:驱动 worker/root session 的 provider runtime。 */
   deliver(workerSessionId: string, message: string, pm?: string): Promise<DeliverResult>;
   /** 目标 session 是否有活跃 run(chatRunRegistry 单点真源)。 */
   isBusy(appSessionId: string): boolean;
   /** 调用者是否 worker(parent 非空即 worker;一层树约束)。 */
   isCallerWorker(appSessionId: string): boolean;
+  /** 判断一个 session 是否是项目 root(完成唤醒 root 时避免自唤醒递归)。 */
+  isRootSession(appSessionId: string): boolean;
   /** root 下活跃(未归档)worker 数。 */
   countActiveWorkers(rootSessionId: string): number;
   /** deriveSession 生产实现。 */
@@ -30,8 +31,9 @@ export type OrchestratorDeps = {
   getProjectDisplayName(rootSessionId: string): string;
   getRootName(rootSessionId: string): string;
   listWorkersOf(rootSessionId: string): WorkerPeer[];
-  /** 完成唤醒:root 空闲直接注入并驱动新轮;root 忙入 root 队列(返回 queued=true)。 */
-  notifyRoot(rootSessionId: string, message: string): Promise<{ queued: boolean }>;
+  isRootSession(appSessionId: string): boolean;
+  /** 完成唤醒(root 当前空闲时直接驱动一轮)。 */
+  notifyRoot(rootSessionId: string, message: string, pm?: string): Promise<DeliverResult>;
   /** 约束上限(可配;测试注入小值)。 */
   maxWorkers?: number;
   maxQueuePerWorker?: number;
@@ -40,36 +42,80 @@ export type OrchestratorDeps = {
 
 export type DispatchResult = { taskId: string; queued: boolean };
 
-// 约束常量(spec §约束)
 const DEFAULT_MAX_WORKERS = 8;
 const DEFAULT_MAX_QUEUE = 10;
 const DEFAULT_MAX_MESSAGE_BYTES = 32 * 1024;
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function createOrchestrator(deps: OrchestratorDeps) {
   const maxWorkers = deps.maxWorkers ?? DEFAULT_MAX_WORKERS;
   const maxQueue = deps.maxQueuePerWorker ?? DEFAULT_MAX_QUEUE;
   const maxMessageBytes = deps.maxMessageBytes ?? DEFAULT_MAX_MESSAGE_BYTES;
+  // In-process guards complement the durable run lock: completion callbacks fire
+  // before deliver() resolves, so they must not drain the same worker queue twice.
+  const activeDeliveries = new Set<string>();
+  const drainingQueues = new Set<string>();
+  const backgroundWork = new Map<string, Set<Promise<unknown>>>();
 
-  /** 身份声明 + 角色卡 + 任务消息组装(spec §人格化三层)。 */
+  function trackBackground(sessionId: string, work: Promise<unknown>): void {
+    const pending = backgroundWork.get(sessionId) ?? new Set<Promise<unknown>>();
+    backgroundWork.set(sessionId, pending);
+    pending.add(work);
+    const cleanup = () => {
+      pending.delete(work);
+      if (pending.size === 0) backgroundWork.delete(sessionId);
+    };
+    void work.then(cleanup, cleanup);
+  }
+
+  async function waitForIdle(sessionId: string): Promise<void> {
+    while (backgroundWork.has(sessionId)) {
+      await Promise.all([...backgroundWork.get(sessionId)!]);
+    }
+  }
+
   function composeWorkerMessage(rootSessionId: string, workerSessionId: string, workerName: string, message: string): string {
     const project = deps.getProjectDisplayName(rootSessionId);
     const rootName = deps.getRootName(rootSessionId);
     const role = sessionRolesDb.get(workerSessionId);
     const identity = `你是「${workerName}」，${project} 项目的员工，由主 Agent「${rootName}」调度。你只接受来自主 Agent 的任务，完成后报告结果。你的历史对话就是你的工作记录。`;
-    const roleCard = role ? `
-
-[角色设定]
-${role.rolePrompt}` : '';
-    return `${identity}${roleCard}
-
----
-
-${message}`;
+    const roleCard = role ? `\n\n[角色设定]\n${role.rolePrompt}` : '';
+    return `${identity}${roleCard}\n\n---\n\n${message}`;
   }
 
-  /** dispatch 入口(sync 阻塞返回;async 落履历即回)。 */
+  async function executeTask(input: {
+    taskId: string;
+    rootSessionId: string;
+    workerSessionId: string;
+    workerName: string;
+    message: string;
+    pm?: string;
+    notifyRoot: boolean;
+  }): Promise<DeliverResult> {
+    activeDeliveries.add(input.workerSessionId);
+    let outcome: DeliverResult;
+    try {
+      outcome = await deps.deliver(
+        input.workerSessionId,
+        composeWorkerMessage(input.rootSessionId, input.workerSessionId, input.workerName, input.message),
+        input.pm,
+      );
+    } catch (error) {
+      outcome = { state: 'failed', text: error instanceof Error ? error.message : String(error) };
+    }
+    workerTasksDb.finish(input.taskId, { state: outcome.state, result: outcome.text.slice(0, 500) });
+    try {
+      if (input.notifyRoot) {
+        await notifyRootOfCompletion(input.rootSessionId, input.workerName, input.message, outcome, input.pm);
+      }
+    } finally {
+      activeDeliveries.delete(input.workerSessionId);
+      // Worker is now idle: consume the next queued message in FIFO order.
+      await tryDispatchQueue(input.workerSessionId);
+    }
+    return outcome;
+  }
+
+  /** dispatch 入口:async 立即返回;sync 等当前一轮完成。busy 两种 mode 都排队。 */
   async function dispatch(input: {
     rootSessionId: string;
     workerSessionId: string;
@@ -90,70 +136,125 @@ ${message}`;
       mode: input.mode,
     });
 
-    if (deps.isBusy(input.workerSessionId)) {
-      // 排队:worker 忙时落队(深度约束)
+    if (deps.isBusy(input.workerSessionId) || activeDeliveries.has(input.workerSessionId)) {
       if (workerTasksDb.queueCount(input.workerSessionId) >= maxQueue) {
         workerTasksDb.finish(taskId, { state: 'failed', result: '队列已满(QUEUE_FULL),消息未入队' });
         throw new Error(`QUEUE_FULL: ${input.workerName} 的消息队列已满`);
       }
-      workerTasksDb.enqueue({ targetSessionId: input.workerSessionId, message: input.message, mode: input.mode });
-      // async:排队即任务在途;sync:调用方等待——把 sync 语义转成「排队 + 等待完成」过重,
-      // 首版 sync 遇 busy 直接报 AGENT_BUSY(调用方自行重试),async 才排队。
-      if (input.mode === 'sync') {
-        workerTasksDb.finish(taskId, { state: 'failed', result: 'AGENT_BUSY(worker 忙,消息已入队;sync 不等待队列)' });
-        // 消息已入队,报错但保住排队语义
-        throw new Error(`AGENT_BUSY: ${input.workerName} 正在执行,消息已排队`);
-      }
+      // task id 与队列行关联:消费时推进同一条履历的 state/result。
+      workerTasksDb.enqueue({
+        taskId,
+        targetSessionId: input.workerSessionId,
+        message: input.message,
+        mode: input.mode,
+        permissionMode: input.pm,
+      });
       return { taskId, queued: true };
     }
 
-    // 立即执行
     workerTasksDb.markRunning(taskId);
-    const identity = composeWorkerMessage(input.rootSessionId, input.workerSessionId, input.workerName, input.message);
-    const outcome = await deps.deliver(input.workerSessionId, identity, input.pm);
-    workerTasksDb.finish(taskId, { state: outcome.state, result: outcome.text.slice(0, 500) });
-    await notifyRootOfCompletion(input.rootSessionId, input.workerName, input.message, outcome);
+    const taskInput = { ...input, taskId, notifyRoot: true };
+    if (input.mode === 'async') {
+      // 不 await provider:send_to_session(async) 必须立即返回 taskId。
+      const work = executeTask(taskInput);
+      trackBackground(input.workerSessionId, work);
+      void work.catch((error) => {
+        console.error('[team] async worker task failed:', error);
+      });
+      return { taskId, queued: false };
+    }
+    await executeTask(taskInput);
     return { taskId, queued: false };
   }
 
-  /** worker 完成 → 唤醒 root(结果摘要)→ 消费该 worker 队列下一条。 */
   async function notifyRootOfCompletion(
     rootSessionId: string,
     workerName: string,
     originalMessage: string,
     outcome: DeliverResult,
+    pm?: string,
   ): Promise<void> {
     const summary = outcome.text.slice(0, 500);
     const verb = outcome.state === 'completed' ? '已完成' : `执行失败(${outcome.state})`;
     const text = `worker「${workerName}」${verb}「${originalMessage.slice(0, 80)}」${outcome.state === 'completed' ? `，结果：${summary}` : `，错误：${summary}`}。可继续分派或追问。`;
-    await deps.notifyRoot(rootSessionId, text);
-  }
-
-  /** registry 完成钩子入口:worker run 终态 → 消费其队列下一条。 */
-  function onWorkerFinished(workerSessionId: string): void {
-    void (async () => {
-      await tryDispatchQueue(workerSessionId);
-    })();
-  }
-
-  /** 消费 worker 队列:空闲且队非空 → 出队首条执行(异步链式直至队空或 busy)。 */
-  async function tryDispatchQueue(workerSessionId: string): Promise<void> {
-    if (deps.isBusy(workerSessionId)) {
+    const taskId = randomUUID();
+    workerTasksDb.create({ taskId, workerSessionId: rootSessionId, rootSessionId, message: text, mode: 'async' });
+    if (deps.isBusy(rootSessionId) || activeDeliveries.has(rootSessionId)) {
+      if (workerTasksDb.queueCount(rootSessionId) >= maxQueue) {
+        workerTasksDb.finish(taskId, { state: 'failed', result: 'root 唤醒队列已满' });
+        return;
+      }
+      workerTasksDb.enqueue({ taskId, targetSessionId: rootSessionId, message: text, mode: 'async' });
       return;
     }
-    const queued = workerTasksDb.dequeue(workerSessionId);
-    if (!queued) {
-      return;
+    workerTasksDb.markRunning(taskId);
+    activeDeliveries.add(rootSessionId);
+    try {
+      const rootResult = await deps.notifyRoot(rootSessionId, text, pm);
+      workerTasksDb.finish(taskId, { state: rootResult.state, result: rootResult.text.slice(0, 500) });
+    } catch (error) {
+      const failure = error instanceof Error ? error.message : String(error);
+      workerTasksDb.finish(taskId, { state: 'failed', result: failure.slice(0, 500) });
+    } finally {
+      activeDeliveries.delete(rootSessionId);
+      await tryDispatchQueue(rootSessionId);
     }
-    workerTasksDb.markRunning(`queued:${queued.id}`);
-    const outcome = await deps.deliver(workerSessionId, queued.message);
-    workerTasksDb.finish(`queued:${queued.id}`, { state: outcome.state, result: outcome.text.slice(0, 500) });
-    workerTasksDb.markQueueDone(queued.id);
-    // 完成后继续消费下一条(链式),并尝试唤醒 root
-    await tryDispatchQueue(workerSessionId);
   }
 
-  /** spawn_worker:root 新建子 session(树上立即可见)+可选角色卡。 */
+  /** Registry 完成钩子入口。当前编排投递未结束时由 executeTask 自己 drain,避免竞态。 */
+  function onWorkerFinished(sessionId: string): void {
+    if (activeDeliveries.has(sessionId)) return;
+    void tryDispatchQueue(sessionId);
+  }
+
+  /** Durable FIFO queue drain,用于 worker 与 root wakeup 队列。 */
+  async function tryDispatchQueue(sessionId: string): Promise<void> {
+    if (deps.isBusy(sessionId) || activeDeliveries.has(sessionId) || drainingQueues.has(sessionId)) return;
+    drainingQueues.add(sessionId);
+    try {
+      while (!deps.isBusy(sessionId) && !activeDeliveries.has(sessionId)) {
+        const queued = workerTasksDb.dequeue(sessionId);
+        if (!queued) break;
+        const task = queued.task_id ? workerTasksDb.get(queued.task_id) : null;
+        const taskId = queued.task_id ?? randomUUID();
+        if (!task) {
+          workerTasksDb.create({
+            taskId,
+            workerSessionId: sessionId,
+            rootSessionId: sessionId,
+            message: queued.message,
+            mode: queued.mode,
+          });
+        }
+        workerTasksDb.markRunning(taskId);
+        activeDeliveries.add(sessionId);
+        let outcome: DeliverResult;
+        try {
+          const isRootWakeup = deps.isRootSession(sessionId);
+          const workerRoot = task?.root_session_id ?? sessionId;
+          const worker = isRootWakeup ? null : deps.listWorkersOf(workerRoot).find((w) => w.id === sessionId);
+          const message = isRootWakeup || !worker
+            ? queued.message
+            : composeWorkerMessage(workerRoot, sessionId, worker.name, queued.message);
+          outcome = await deps.deliver(sessionId, message, queued.permission_mode ?? undefined);
+        } catch (error) {
+          outcome = { state: 'failed', text: error instanceof Error ? error.message : String(error) };
+        }
+        workerTasksDb.finish(taskId, { state: outcome.state, result: outcome.text.slice(0, 500) });
+        workerTasksDb.markQueueDone(queued.id);
+        activeDeliveries.delete(sessionId);
+        // Root wakeup messages do not wake root again. Worker tasks do.
+        const taskRoot = task?.root_session_id;
+        if (taskRoot && taskRoot !== sessionId && !deps.isRootSession(sessionId)) {
+          const worker = deps.listWorkersOf(taskRoot).find((w) => w.id === sessionId);
+          if (worker) await notifyRootOfCompletion(taskRoot, worker.name, queued.message, outcome, queued.permission_mode ?? undefined);
+        }
+      }
+    } finally {
+      drainingQueues.delete(sessionId);
+    }
+  }
+
   async function spawn(input: {
     rootSessionId: string;
     name: string;
@@ -181,36 +282,24 @@ ${message}`;
     });
     deps.setCustomName(sessionId, input.name);
     if (input.prompt) {
-      deps.upsertRole({
-        sessionId,
-        rolePrompt: input.prompt,
-        tools: input.tools ?? null,
-        model: input.model ?? null,
-      });
+      deps.upsertRole({ sessionId, rolePrompt: input.prompt, tools: input.tools ?? null, model: input.model ?? null });
     }
     return { sessionId, name: input.name, provider };
   }
 
-  /** 崩溃恢复:consuming 回 pending;running 履历标中断;重消费全部有队 worker。 */
   async function recover(): Promise<void> {
-    for (const worker of deps.listWorkersOf('')) {
-      workerTasksDb.resetConsuming(worker.id);
-    }
-    // 简化首版:running 状态履历无法判定真实终态 → 标 failed(中断),不臆断完成。
-    // (transcript 尾帧判定为后续增强;spec 验收 10 允许该自由度。)
-    for (const worker of deps.listWorkersOf('')) {
-      await tryDispatchQueue(worker.id);
+    const targets = workerTasksDb.queuedTargets();
+    // 已知 worker(root 的直接子会话)即使队列空也可能有 running 残留,统一 drain;
+    // 队列里出现未知目标(崩溃前的 worker/root)也要消费。
+    const known = deps.listWorkersOf('').map((worker) => worker.id);
+    const all = new Set([...targets, ...known]);
+    for (const target of all) {
+      workerTasksDb.resetConsuming(target);
+      await tryDispatchQueue(target);
     }
   }
 
-  return {
-    dispatch,
-    spawn,
-    recover,
-    onWorkerFinished,
-    // 测试挂载点
-    tryDispatchQueue,
-  };
+  return { dispatch, spawn, recover, onWorkerFinished, tryDispatchQueue, waitForIdle };
 }
 
 export type Orchestrator = ReturnType<typeof createOrchestrator>;

@@ -112,11 +112,7 @@ export function getConnection(): Database.Database {
   const dbPath = resolveDatabasePath();
 
   ensureDatabaseDirectory(dbPath);
-  // 测试隔离库跳过 legacy 拷贝:DATABASE_PATH 指向 tmp 隔离库时拷贝 repo/database/auth.db
-  // 既无意义又引入 Windows 文件句柄竞态(REQ-065 观察到测试随机读旧快照)。
-  if (process.env.PLANRLA_SKIP_LEGACY_MIGRATION !== '1') {
-    migrateLegacyDatabase(dbPath);
-  }
+  migrateLegacyDatabase(dbPath);
 
   instance = new Database(dbPath);
 

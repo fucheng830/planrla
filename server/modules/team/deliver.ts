@@ -54,7 +54,14 @@ export async function deliverToSession(input: {
     return { state: 'failed', text: 'AGENT_BUSY: session has an active run' };
   }
 
-  const writer = new A2AInboundWriter();
+  // Fresh app session has no provider-native id yet. Persist the id as soon as
+  // the runtime announces it so the next message resumes the real transcript,
+  // not the app-facing UUID (REQ-065 first-dispatch smoke caught this).
+  const writer = new A2AInboundWriter((providerSessionId) => {
+    if (!session.provider_session_id) {
+      sessionsDb.assignProviderSessionId(input.appSessionId, providerSessionId);
+    }
+  });
   try {
     // 权限:pm 缺省 dontAsk(员工轮无 UI 接权限请求);bypass 仅显式透传时生效
     const permissionMode = input.pm === 'bypassPermissions' ? 'bypassPermissions' : 'dontAsk';

@@ -406,13 +406,20 @@ const rebuildSessionsTableWithProjectSchema = (db: Database): void => {
 const addProviderSessionIdMapping = (db: Database): void => {
   const sessionsTableInfo = getTableInfo(db, 'sessions');
   const columnNames = sessionsTableInfo.map((column) => column.name);
+  const isLegacySchema = !columnNames.includes('provider_session_id');
 
   addColumnToTableIfNotExists(db, 'sessions', columnNames, 'provider_session_id', 'TEXT');
-  db.exec(`
-    UPDATE sessions
-    SET provider_session_id = session_id
-    WHERE provider_session_id IS NULL
-  `);
+  // Backfill only in the one-time column migration. A NULL value on later
+  // startups is intentional: it identifies an app-allocated session that has
+  // not created its first provider transcript yet. Rewriting it to session_id
+  // makes SDK resume look for a conversation that does not exist (REQ-065).
+  if (isLegacySchema) {
+    db.exec(`
+      UPDATE sessions
+      SET provider_session_id = session_id
+      WHERE provider_session_id IS NULL
+    `);
+  }
 };
 
 /**
@@ -662,6 +669,10 @@ export const runMigrations = (db: Database) => {
     db.exec(SESSION_ROLES_TABLE_SCHEMA_SQL);
     db.exec(WORKER_TASKS_TABLE_SCHEMA_SQL);
     db.exec(WORKER_MESSAGE_QUEUE_TABLE_SCHEMA_SQL);
+    const queueColumns = getTableInfo(db, 'worker_message_queue').map((column) => column.name);
+    addColumnToTableIfNotExists(db, 'worker_message_queue', queueColumns, 'task_id', 'TEXT');
+    const queueColumnsAfterTaskId = getTableInfo(db, 'worker_message_queue').map((column) => column.name);
+    addColumnToTableIfNotExists(db, 'worker_message_queue', queueColumnsAfterTaskId, 'permission_mode', 'TEXT');
     db.exec(BOARD_CARDS_TABLE_SCHEMA_SQL);
 
     // Backfill: kanban agent sessions used to be filed under their worktree
