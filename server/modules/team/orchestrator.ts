@@ -77,9 +77,15 @@ export function createOrchestrator(deps: OrchestratorDeps) {
     const project = deps.getProjectDisplayName(rootSessionId);
     const rootName = deps.getRootName(rootSessionId);
     const role = sessionRolesDb.get(workerSessionId);
-    const identity = `你是「${workerName}」，${project} 项目的员工，由主 Agent「${rootName}」调度。你只接受来自主 Agent 的任务，完成后报告结果。你的历史对话就是你的工作记录。`;
+    // 注入段包 <worker-dispatch> 标签:读取层(isInternalContent)按此前缀隐藏,
+    // worker 聊天历史里不显示系统注入,只显示真实任务文本(REQ-065 UI 评审项)。
+    const identity = `<worker-dispatch>
+你是「${workerName}」，${project} 项目的员工，由主 Agent「${rootName}」调度。你只接受来自主 Agent 的任务，完成后报告结果。你的历史对话就是你的工作记录。`;
     const roleCard = role ? `\n\n[角色设定]\n${role.rolePrompt}` : '';
-    return `${identity}${roleCard}\n\n---\n\n${message}`;
+    return `${identity}${roleCard}
+</worker-dispatch>
+
+${message}`;
   }
 
   async function executeTask(input: {

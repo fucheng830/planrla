@@ -208,6 +208,8 @@ const INTERNAL_CONTENT_PREFIXES = [
   '<system-reminder>',
   'Caveat:',
   '[Request interrupted',
+  // REQ-065: worker 派工注入段(身份声明+角色卡)以该标签包裹,聊天历史隐藏
+  '<worker-dispatch>',
 ] as const;
 
 function isInternalContent(content: string): boolean {

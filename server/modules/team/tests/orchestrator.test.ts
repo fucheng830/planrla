@@ -101,6 +101,7 @@ test('async 派工: 落履历 → 立即投递 → 身份注入 → 完成回写
     assert.ok(r.taskId);
     assert.equal(deliverCalls.length, 1);
     assert.equal(deliverCalls[0].pm, 'bypassPermissions');
+    assert.match(deliverCalls[0].message, /<worker-dispatch>/);
     assert.match(deliverCalls[0].message, /1号员工/);
     assert.match(deliverCalls[0].message, /大管家/);
     assert.match(deliverCalls[0].message, /盘点资料/);

@@ -98,6 +98,14 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
     void load();
   }, [load]);
 
+  // REQ-065: 执行中卡片实时刷新——worker dispatch 是后台异步,不轮询的话
+  // running→review 的状态推进用户看不到。10s 轮询(轻量 GET,无 WS 订阅成本)。
+  useEffect(() => {
+    if (!projectId) return;
+    const timer = setInterval(() => void load(), 10_000);
+    return () => clearInterval(timer);
+  }, [projectId, load]);
+
   const createCard = async () => {
     if (!newTitle.trim()) return;
     try {
