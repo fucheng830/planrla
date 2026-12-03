@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第三代 Agent IDE · 三种交互范式对比 · planrla 决策参考</title>
+<style>
+  /* ============ tokens ============ */
+  :root {
+    --bg: oklch(0.155 0.012 260);
+    --surface: oklch(0.20 0.015 260);
+    --surface-2: oklch(0.245 0.018 260);
+    --surface-3: oklch(0.29 0.02 260);
+    --line: oklch(0.32 0.018 260);
+    --line-soft: oklch(0.27 0.015 260);
+    --text: oklch(0.93 0.008 260);
+    --text-2: oklch(0.72 0.015 260);
+    --text-3: oklch(0.55 0.015 260);
+    --mira: oklch(0.72 0.13 240);
+    --mira-deep: oklch(0.42 0.09 240);
+    --orca: oklch(0.70 0.16 295);
+    --orca-deep: oklch(0.40 0.10 295);
+    --codeon: oklch(0.75 0.13 165);
+    --codeon-deep: oklch(0.42 0.09 165);
+    --planrla: oklch(0.73 0.13 55);
+    --planrla-deep: oklch(0.42 0.09 55);
+    --needsyou: oklch(0.78 0.14 85);
+    --running: oklch(0.70 0.12 240);
+    --done: oklch(0.72 0.14 155);
+    --stalled: oklch(0.63 0.19 25);
+    --idle: oklch(0.52 0.01 260);
+    --mono: "Cascadia Code", Consolas, "SF Mono", monospace;
+    --sans: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: var(--bg); }
+  body {
+    font-family: var(--sans);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+  p { text-wrap: pretty; }
+
+  /* ============ scale canvas ============ */
+  #scaleWrap { overflow: hidden; }
+  #canvas {
+    width: 1680px;
+    transform-origin: top left;
+    padding: 44px 40px 36px;
+  }
+
+  /* ============ header ============ */
+  .hd { margin-bottom: 30px; }
+  .hd-kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.22em;
+    color: var(--text-3);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .hd h1 { font-size: 30px; font-weight: 650; letter-spacing: 0.01em; }
+  .hd h1 .accent { color: var(--planrla); }
+  .hd-sub {
+    margin-top: 10px;
+    font-size: 14px;
+    color: var(--text-2);
+    max-width: 900px;
+    line-height: 1.6;
+  }
+  .hd-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding: 7px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .hd-hint .cursor {
+    width: 12px; height: 12px; flex: none;
+    border: 1.5px solid var(--planrla);
+    border-radius: 3px;
+  }
+
+  /* ============ paradigm grid ============ */
+  .paradigm-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .pcol { min-width: 0; }
+  .pcol-head {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    padding: 2px 4px 12px;
+  }
+  .pcol-name { font-size: 17px; font-weight: 650; }
+  .pcol-tag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+  .pcol.mira   .pcol-tag { color: var(--mira);   background: color-mix(in oklch, var(--mira) 14%, transparent); }
+  .pcol.orca   .pcol-tag { color: var(--orca);   background: color-mix(in oklch, var(--orca) 14%, transparent); }
+  .pcol.codeon .pcol-tag { color: var(--codeon); background: color-mix(in oklch, var(--codeon) 14%, transparent); }
+  .pcol.planrla .pcol-tag { color: var(--planrla); background: color-mix(in oklch, var(--planrla) 14%, transparent); }
+
+  /* ============ window chrome (shared mock scaffolding) ============ */
+  .win {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .pcol.planrla .win { border: 1.5px dashed color-mix(in oklch, var(--planrla) 55%, var(--line)); }
+  .win-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .win-dots { display: flex; gap: 5px; }
+  .win-dots i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+  .win-dots i:nth-child(1) { background: color-mix(in oklch, var(--stalled) 70%, var(--bg)); }
+  .win-dots i:nth-child(2) { background: color-mix(in oklch, var(--needsyou) 65%, var(--bg)); }
+  .win-dots i:nth-child(3) { background: color-mix(in oklch, var(--done) 60%, var(--bg)); }
+  .win-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-3);
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .win-body { position: relative; }
+
+  /* ============ status dots ============ */
+  .sdot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex: none;
+    display: inline-block;
+  }
+  .sdot.run  { background: var(--running); animation: pulse-run 2s ease-in-out infinite; }
+  .sdot.need { background: var(--needsyou); animation: pulse-need 1.4s ease-in-out infinite; }
+  .sdot.done { background: var(--done); }
+  .sdot.q    { background: transparent; border: 1.5px dashed var(--idle); width: 7px; height: 7px; }
+  .sdot.stall{ background: var(--stalled); }
+  .sdot.idle { background: var(--idle); opacity: 0.5; }
+  @keyframes pulse-run {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--running) 45%, transparent); }
+    50%      { box-shadow: 0 0 0 5px transparent; }
+  }
+  @keyframes pulse-need {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--needsyou) 55%, transparent); }
+    50%      { box-shadow: 0 0 0 5px transparent; }
+  }
+
+  /* ============ session rows (Mira) ============ */
+  .m-group { padding: 10px 12px 4px; }
+  .m-repo {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12.5px; font-weight: 600;
+    padding: 6px 8px; border-radius: 6px;
+    color: var(--text);
+  }
+  .m-repo .cnt { font-family: var(--mono); font-size: 10.5px; color: var(--text-3); font-weight: 400; }
+  .m-repo .fold { margin-left: auto; color: var(--text-3); font-size: 10px; }
+  .m-wt {
+    display: flex; align-items: center; gap: 7px;
+    font-family: var(--mono); font-size: 11px;
+    color: var(--text-2);
+    padding: 4px 8px 4px 20px;
+  }
+  .m-wt::before { content: ""; width: 8px; height: 1px; background: var(--line); }
+  .m-sess {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px 6px 34px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    border-radius: 6px;
+  }
+  .m-sess .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-sess .meta { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--text-3); white-space: nowrap; }
+  .m-sess.need { color: var(--text); background: color-mix(in oklch, var(--needsyou) 8%, transparent); }
+  .m-sess.need .meta { color: var(--needsyou); }
+  .m-sess.stall .meta { color: var(--stalled); }
+  .m-older {
+    margin-top: 8px;
+    padding: 8px 20px;
+    border-top: 1px solid var(--line-soft);
+    font-size: 11.5px;
+    color: var(--text-3);
+  }
+
+  /* ============ Turn Island ============ */
+  .island {
+    position: absolute;
+    top: 10px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    width: 218px;
+  }
+  .win-body > .island ~ .m-group:nth-of-type(2) { padding-top: 56px; }
+  .island-pill {
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 14px;
+    background: oklch(0.26 0.03 250);
+    border: 1px solid color-mix(in oklch, var(--mira) 45%, var(--line));
+    border-radius: 999px;
+    box-shadow: 0 6px 22px oklch(0 0 0 / 0.45);
+    cursor: pointer;
+    user-select: none;
+  }
+  .bot-face {
+    width: 22px; height: 22px; flex: none;
+    background: color-mix(in oklch, var(--mira) 25%, var(--surface-3));
+    border-radius: 7px;
+    position: relative;
+  }
+  .bot-face i {
+    position: absolute; top: 8px;
+    width: 3.5px; height: 5px;
+    border-radius: 2px;
+    background: var(--mira);
+    transition: transform 0.3s;
+  }
+  .bot-face i:nth-child(1) { left: 5.5px; }
+  .bot-face i:nth-child(2) { right: 5.5px; }
+  .island.open .bot-face i { transform: translateX(2.5px); }
+  .island-label { font-size: 12.5px; font-weight: 600; color: var(--needsyou); white-space: nowrap; }
+  .island-chev { margin-left: auto; color: var(--text-3); font-size: 10px; transition: transform 0.25s; }
+  .island.open .island-chev { transform: rotate(180deg); }
+  .island-panel {
+    margin-top: 8px;
+    background: oklch(0.23 0.02 255);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px oklch(0 0 0 / 0.5);
+    padding: 8px;
+    display: none;
+  }
+  .island.open .island-panel { display: block; }
+  .island-card {
+    background: var(--surface-2);
+    border: 1px solid var(--line-soft);
+    border-radius: 9px;
+    padding: 9px 10px;
+    margin-bottom: 6px;
+  }
+  .island-card:last-child { margin-bottom: 0; }
+  .island-card .ic-kind {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    color: var(--mira);
+    margin-bottom: 4px;
+  }
+  .island-card .ic-body { font-size: 12px; color: var(--text); line-height: 1.45; }
+  .island-card .ic-body code {
+    font-family: var(--mono); font-size: 11px;
+    color: var(--needsyou);
+    background: oklch(0 0 0 / 0.3);
+    padding: 1px 5px; border-radius: 4px;
+  }
+  .island-card .ic-meta { font-size: 10.5px; color: var(--text-3); margin-top: 3px; }
+  .ic-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .ic-btn {
+    flex: 1;
+    padding: 5px 0;
+    font-size: 11.5px;
+    font-family: var(--sans);
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--surface-3);
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .ic-btn:hover { border-color: var(--mira); color: var(--text); }
+  .ic-btn.primary {
+    background: color-mix(in oklch, var(--mira) 22%, var(--surface-3));
+    border-color: color-mix(in oklch, var(--mira) 50%, var(--line));
+    color: var(--text);
+  }
+  .island-card.resolved { opacity: 0.55; }
+  .island-card.resolved .ic-body { text-decoration: line-through; color: var(--text-3); }
+  .island-card.resolved .ic-actions { display: none; }
+  .island-card .ic-done-tag {
+    display: none;
+    font-size: 10.5px;
+    color: var(--done);
+    margin-top: 6px;
+    font-family: var(--mono);
+  }
+  .island-card.resolved .ic-done-tag { display: block; }
+
+  /* ============ Orca board ============ */
+  .orca-wrap { display: flex; flex-direction: column; min-height: 470px; }
+  .orca-top {
+    padding: 9px 11px 7px;
+    border-bottom: 1px solid var(--line-soft);
+    background: color-mix(in oklch, var(--surface-2) 55%, transparent);
+  }
+  .orca-top .os-h {
+    font-family: var(--mono); font-size: 9.5px;
+    letter-spacing: 0.12em; color: var(--text-3);
+    padding: 0 1px 5px;
+  }
+  .os-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .os-row {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--line-soft);
+    background: var(--surface);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-2);
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    white-space: nowrap;
+  }
+  .os-row.mirror-active {
+    background: color-mix(in oklch, var(--orca) 20%, transparent);
+    border-color: color-mix(in oklch, var(--orca) 45%, transparent);
+    color: var(--text);
+  }
+  .orca-cols {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    padding: 11px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .oc-col {
+    background: color-mix(in oklch, var(--surface-2) 60%, transparent);
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+    padding: 7px;
+    display: flex; flex-direction: column; gap: 6px;
+    min-width: 0;
+  }
+  .oc-col.idle-col { border-style: dashed; opacity: 0.75; }
+  .oc-h {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px; font-weight: 650;
+    letter-spacing: 0.04em;
+    padding: 2px 3px 4px;
+    white-space: nowrap;
+  }
+  .oc-h .n { margin-left: auto; font-family: var(--mono); font-size: 9.5px; color: var(--text-3); }
+  .oc-col.need .oc-h { color: var(--needsyou); }
+  .oc-col.work .oc-h { color: var(--orca); }
+  .oc-col.fin  .oc-h { color: var(--done); }
+  .oc-col.idle .oc-h { color: var(--text-3); }
+  .oc-card {
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: 7px;
+    padding: 7px 8px;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  .oc-card:hover { border-color: var(--orca); transform: translateY(-1px); }
+  .oc-card .occ-name { font-size: 11px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 5px; }
+  .oc-card .occ-repo { font-family: var(--mono); font-size: 9.5px; color: var(--text-3); margin-top: 3px; }
+  .oc-card .occ-sub { font-size: 10px; color: var(--text-2); margin-top: 4px; line-height: 1.4; }
+  .oc-card.idle-card { opacity: 0.5; cursor: default; }
+  .oc-note { font-size: 9.5px; color: var(--text-3); padding: 2px 3px; line-height: 1.4; }
+  .spinner {
+    width: 10px; height: 10px; flex: none;
+    border: 1.5px solid color-mix(in oklch, var(--orca) 30%, transparent);
+    border-top-color: var(--orca);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .qmark {
+    width: 13px; height: 13px; flex: none;
+    border-radius: 4px;
+    background: color-mix(in oklch, var(--needsyou) 22%, transparent);
+    color: var(--needsyou);
+    font-size: 9.5px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+  }
+  .gmark {
+    width: 13px; height: 13px; flex: none;
+    border-radius: 4px;
+    background: color-mix(in oklch, var(--done) 18%, transparent);
+    color: var(--done);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  /* ============ Codeon ============ */
+  .cd-meta {
+    display: flex; gap: 14px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line-soft);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-3);
+  }
+  .cd-meta b { color: var(--text-2); font-weight: 600; }
+  .cd-diff {
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.75;
+    padding: 10px 12px;
+    background: oklch(0 0 0 / 0.22);
+  }
+  .cd-diff .ln { display: flex; gap: 10px; }
+  .cd-diff .no { width: 16px; text-align: right; color: var(--text-3); opacity: 0.6; flex: none; user-select: none; }
+  .cd-diff .del { background: color-mix(in oklch, var(--stalled) 16%, transparent); color: color-mix(in oklch, var(--stalled) 75%, var(--text)); }
+  .cd-diff .add { background: color-mix(in oklch, var(--done) 13%, transparent); color: color-mix(in oklch, var(--done) 80%, var(--text)); }
+  .cd-diff .ctx { color: var(--text-2); }
+  .cp-rail {
+    display: flex; align-items: center;
+    padding: 10px 12px 4px;
+    gap: 0;
+  }
+  .cp-step {
+    display: flex; align-items: center;
+    cursor: pointer;
+  }
+  .cp-dot {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text-3);
+    font-family: var(--mono);
+    font-size: 9px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .cp-step.sel .cp-dot {
+    border-color: var(--codeon);
+    background: color-mix(in oklch, var(--codeon) 20%, var(--surface-2));
+    color: var(--codeon);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--codeon) 15%, transparent);
+  }
+  .cp-label { font-size: 10px; color: var(--text-3); margin-left: 5px; white-space: nowrap; }
+  .cp-step.sel .cp-label { color: var(--text); }
+  .cp-line { width: 26px; height: 1.5px; background: var(--line); margin: 0 5px; flex: none; }
+  .cd-rollback {
+    margin: 6px 12px 2px;
+    font-size: 10.5px;
+    font-family: var(--mono);
+    color: var(--stalled);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .cd-rollback.show { opacity: 1; }
+  .cd-approve {
+    margin: 10px 12px 12px;
+    background: var(--surface-2);
+    border: 1px solid color-mix(in oklch, var(--needsyou) 40%, var(--line));
+    border-radius: 9px;
+    padding: 10px 11px;
+  }
+  .cd-approve .ca-h {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12px; font-weight: 650;
+  }
+  .ca-badge-need {
+    font-family: var(--mono); font-size: 9px;
+    color: var(--needsyou);
+    border: 1px solid color-mix(in oklch, var(--needsyou) 50%, transparent);
+    padding: 1px 6px; border-radius: 4px;
+  }
+  .ca-badge-ok {
+    display: none;
+    font-family: var(--mono); font-size: 9px;
+    color: var(--done);
+    border: 1px solid color-mix(in oklch, var(--done) 50%, transparent);
+    padding: 1px 6px; border-radius: 4px;
+  }
+  .ca-badge-no {
+    display: none;
+    font-family: var(--mono); font-size: 9px;
+    color: var(--stalled);
+    border: 1px solid color-mix(in oklch, var(--stalled) 50%, transparent);
+    padding: 1px 6px; border-radius: 4px;
+  }
+  .cd-approve.ok .ca-badge-need { display: none; }
+  .cd-approve.ok .ca-badge-ok { display: inline-block; }
+  .cd-approve.ok { border-color: color-mix(in oklch, var(--done) 40%, var(--line)); }
+  .cd-approve.no .ca-badge-need { display: none; }
+  .cd-approve.no .ca-badge-no { display: inline-block; }
+  .cd-approve.no { border-color: color-mix(in oklch, var(--stalled) 40%, var(--line)); }
+  .cd-approve code {
+    display: block;
+    margin-top: 7px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--needsyou);
+    background: oklch(0 0 0 / 0.3);
+    padding: 6px 9px;
+    border-radius: 6px;
+  }
+  .ca-actions { display: flex; gap: 8px; margin-top: 9px; }
+  .ca-btn {
+    flex: 1;
+    padding: 6px 0;
+    font-size: 12px;
+    font-family: var(--sans);
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    cursor: pointer;
+    background: var(--surface-3);
+    color: var(--text-2);
+  }
+  .ca-btn.deny:hover { border-color: var(--stalled); color: var(--stalled); }
+  .ca-btn.allow {
+    background: color-mix(in oklch, var(--codeon) 20%, var(--surface-3));
+    border-color: color-mix(in oklch, var(--codeon) 45%, var(--line));
+    color: var(--text);
+  }
+  .cd-phone-row { display: flex; gap: 12px; padding: 12px; align-items: stretch; }
+  .cd-phone-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .phone {
+    width: 118px; flex: none;
+    border: 1.5px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface-2);
+    padding: 8px 7px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .phone-notch {
+    width: 36px; height: 4px;
+    background: var(--line);
+    border-radius: 2px;
+    margin: 0 auto 2px;
+  }
+  .ph-h {
+    font-size: 9.5px; font-weight: 650;
+    color: var(--text-2);
+    text-align: center;
+  }
+  .ph-live {
+    font-family: var(--mono);
+    font-size: 8.5px;
+    color: var(--stalled);
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .ph-live i { width: 5px; height: 5px; border-radius: 50%; background: var(--stalled); animation: pulse-run 1.6s infinite; }
+  .ph-item {
+    font-size: 8.5px;
+    color: var(--text-3);
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: 5px;
+    padding: 4px 5px;
+    line-height: 1.35;
+  }
+  .ph-item b { color: var(--done); font-weight: 600; }
+  .ph-actions { display: flex; gap: 4px; margin-top: auto; }
+  .ph-btn {
+    flex: 1;
+    font-size: 9px;
+    padding: 4px 0;
+    border-radius: 5px;
+    border: 1px solid var(--line);
+    background: var(--surface-3);
+    color: var(--text-2);
+    cursor: pointer;
+    font-family: var(--sans);
+  }
+  .ph-btn.allow { background: color-mix(in oklch, var(--codeon) 18%, var(--surface-3)); color: var(--text); border-color: color-mix(in oklch, var(--codeon) 40%, var(--line)); }
+  .ph-btn:hover { border-color: var(--text-3); }
+
+  /* ============ planrla mock ============ */
+  .pl-wrap { display: flex; min-height: 470px; }
+  .pl-side {
+    flex: 1.1;
+    border-right: 1px solid var(--line-soft);
+    padding: 10px 9px;
+    min-width: 0;
+  }
+  .pl-proj {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 650;
+    padding: 4px 6px;
+    color: var(--text);
+  }
+  .pl-proj .cnt { font-family: var(--mono); font-size: 10px; color: var(--text-3); font-weight: 400; }
+  .pl-row {
+    display: flex; align-items: center; gap: 7px;
+    padding: 5px 6px 5px 18px;
+    font-size: 12px;
+    color: var(--text-2);
+    border-radius: 6px;
+  }
+  .pl-row .ic { flex: none; display: inline-flex; color: var(--text-3); }
+  .pl-row .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl-row.worker {
+    display: block;
+    background: color-mix(in oklch, var(--planrla) 7%, transparent);
+    border: 1px solid color-mix(in oklch, var(--planrla) 18%, transparent);
+    border-radius: 7px;
+    padding: 6px 8px;
+    margin: 2px 0 2px 12px;
+  }
+  .pl-row.worker .line1 { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); }
+  .pl-row.worker .line2 {
+    font-size: 10.5px;
+    color: var(--text-3);
+    margin-top: 3px;
+    padding-left: 20px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pl-kanban {
+    flex: 1;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-width: 0;
+  }
+  .pl-kb-h {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    color: var(--text-3);
+    padding: 9px 10px 4px;
+  }
+  .pl-lanes { display: grid; grid-template-rows: repeat(3, 1fr); gap: 6px; padding: 4px 10px 12px; }
+  .pl-lane {
+    border: 1px solid var(--line-soft);
+    border-radius: 7px;
+    padding: 5px 7px;
+    display: flex; flex-direction: column; gap: 4px;
+    min-height: 0;
+  }
+  .pl-lane .lh { font-size: 9.5px; font-weight: 650; color: var(--text-3); display: flex; gap: 5px; align-items: center; }
+  .pl-lane .lh .n { font-family: var(--mono); }
+  .pl-lane.ready .lh { color: var(--running); }
+  .pl-lane.blocked .lh { color: var(--stalled); }
+  .pl-lane.train .lh { color: var(--done); }
+  .pl-card {
+    font-size: 10px;
+    color: var(--text-2);
+    background: var(--surface-2);
+    border: 1px solid var(--line-soft);
+    border-radius: 5px;
+    padding: 4px 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pl-chips { padding: 10px 12px 12px; border-top: 1px solid var(--line-soft); }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip-row + .chip-row { margin-top: 7px; }
+  .chip {
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .chip.ok { color: var(--done); background: color-mix(in oklch, var(--done) 10%, transparent); border: 1px solid color-mix(in oklch, var(--done) 25%, transparent); }
+  .chip.gap { color: var(--stalled); background: color-mix(in oklch, var(--stalled) 10%, transparent); border: 1px solid color-mix(in oklch, var(--stalled) 25%, transparent); }
+
+  /* ============ traits under mocks ============ */
+  .traits {
+    margin-top: 12px;
+    padding: 2px 4px 0;
+  }
+  .traits li {
+    list-style: none;
+    font-size: 12px;
+    color: var(--text-2);
+    line-height: 1.55;
+    padding: 4px 0 4px 16px;
+    position: relative;
+  }
+  .traits li::before {
+    content: "";
+    position: absolute; left: 2px; top: 12px;
+    width: 6px; height: 6px;
+    border-radius: 2px;
+    background: var(--trait-c, var(--text-3));
+    opacity: 0.75;
+  }
+  .pcol.mira .traits li { --trait-c: var(--mira); }
+  .pcol.orca .traits li { --trait-c: var(--orca); }
+  .pcol.codeon .traits li { --trait-c: var(--codeon); }
+  .pcol.planrla .traits li { --trait-c: var(--planrla); }
+
+  /* ============ comparison table ============ */
+  .sec-h {
+    margin: 46px 0 16px;
+    display: flex; align-items: baseline; gap: 12px;
+  }
+  .sec-h .no { font-family: var(--mono); font-size: 12px; color: var(--planrla); }
+  .sec-h h2 { font-size: 19px; font-weight: 650; }
+  .sec-h .sub { font-size: 12.5px; color: var(--text-3); }
+  table.cmp {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    font-size: 12.5px;
+  }
+  table.cmp th, table.cmp td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--line-soft);
+    vertical-align: top;
+  }
+  table.cmp thead th {
+    background: var(--surface-2);
+    font-size: 11px;
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+    color: var(--text-2);
+    font-weight: 600;
+  }
+  table.cmp thead th.dim-col-planrla { color: var(--planrla); }
+  table.cmp tbody th {
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    width: 130px;
+  }
+  table.cmp tbody tr:last-child td, table.cmp tbody tr:last-child th { border-bottom: none; }
+  table.cmp td { color: var(--text-2); line-height: 1.5; }
+  table.cmp td.dim-col-planrla {
+    background: color-mix(in oklch, var(--planrla) 6%, transparent);
+    color: var(--text);
+    border-left: 1px solid color-mix(in oklch, var(--planrla) 25%, transparent);
+    border-right: 1px solid color-mix(in oklch, var(--planrla) 25%, transparent);
+  }
+  .yes { color: var(--done); font-weight: 600; }
+  .no-lit { color: var(--stalled); font-weight: 600; }
+  .half { color: var(--needsyou); font-weight: 600; }
+  .plan-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--planrla);
+    background: color-mix(in oklch, var(--planrla) 12%, transparent);
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 5px;
+    white-space: nowrap;
+  }
+
+  /* ============ conclusions ============ */
+  .concl-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  .concl {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 16px 14px;
+    position: relative;
+  }
+  .concl .c-pri {
+    position: absolute; top: 14px; right: 14px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+  .concl.p0 .c-pri { color: var(--stalled); border: 1px solid color-mix(in oklch, var(--stalled) 45%, transparent); }
+  .concl.p1 .c-pri { color: var(--needsyou); border: 1px solid color-mix(in oklch, var(--needsyou) 45%, transparent); }
+  .concl.p2 .c-pri { color: var(--text-2); border: 1px solid var(--line); }
+  .concl.okc .c-pri { color: var(--done); border: 1px solid color-mix(in oklch, var(--done) 45%, transparent); }
+  .concl h3 { font-size: 14.5px; font-weight: 650; margin-bottom: 8px; padding-right: 64px; line-height: 1.4; }
+  .concl p { font-size: 12px; color: var(--text-2); line-height: 1.6; }
+  .concl .c-req {
+    margin-top: 9px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-3);
+  }
+
+  /* ============ footer ============ */
+  .ft {
+    margin-top: 42px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .ft-src { font-size: 11.5px; color: var(--text-3); line-height: 1.8; }
+  .ft-src a { color: var(--text-2); text-decoration: none; border-bottom: 1px dotted var(--text-3); }
+  .ft-note { font-family: var(--mono); font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="scaleWrap">
+<div id="canvas">
+
+  <!-- ================= header ================= -->
+  <header class="hd">
+    <div class="hd-kicker">Competition Research · 2026-12-03</div>
+    <h1>第三代 Agent IDE <span class="accent">三种交互范式</span>对比</h1>
+    <p class="hd-sub">
+      Mira / Orca / Codeon 三家产品分别把「人机分工」做成了三种重心：<b>调度员队列</b>、<b>状态看板</b>、<b>审批闭环</b>。
+      下面的 UI 依据官方文档复原为可交互 mock，与 planrla 现状（REQ-065 交付后）并排对比。
+    </p>
+    <div class="hd-hint"><span class="cursor"></span>可交互：点击 Mira 悬浮岛、Codeon 审批卡 / 检查点、Orca 卡片 hover 看侧边栏镜像</div>
+  </header>
+
+  <!-- ================= paradigm grid ================= -->
+  <div class="paradigm-grid">
+
+    <!-- ============ Mira ============ -->
+    <div class="pcol mira">
+      <div class="pcol-head">
+        <span class="pcol-name">Mira</span>
+        <span class="pcol-tag">调度员模式 · 三代</span>
+      </div>
+      <div class="win">
+        <div class="win-bar">
+          <div class="win-dots"><i></i><i></i><i></i></div>
+          <div class="win-title">mira — planrla workspace</div>
+        </div>
+        <div class="win-body" style="min-height: 470px;">
+          <div class="island" id="miraIsland">
+            <div class="island-pill" id="miraPill">
+              <span class="bot-face"><i></i><i></i></span>
+              <span class="island-label">Needs you <span id="miraCount">2</span></span>
+              <span class="island-chev">▼</span>
+            </div>
+            <div class="island-panel">
+              <div class="island-card" data-ic>
+                <div class="ic-kind">权限请求</div>
+                <div class="ic-body"><code>git status</code> 申请在 worker 目录执行</div>
+                <div class="ic-meta">1号员工 · req065-worker</div>
+                <div class="ic-actions">
+                  <button class="ic-btn" data-resolve="已拒绝">拒绝</button>
+                  <button class="ic-btn primary" data-resolve="已允许">允许</button>
+                </div>
+                <div class="ic-done-tag">✓ 就地应答 · 未离开当前页</div>
+              </div>
+              <div class="island-card" data-ic>
+                <div class="ic-kind">提问</div>
+                <div class="ic-body">归档目录用 <code>docs/2026</code> 还是 <code>docs/archive</code>？</div>
+                <div class="ic-meta">1号员工 · 目录归档任务</div>
+                <div class="ic-actions">
+                  <button class="ic-btn" data-resolve="已答复 docs/2026">用 2026</button>
+                  <button class="ic-btn" data-resolve="已答复 docs/archive">用 archive</button>
+                </div>
+                <div class="ic-done-tag">✓ 就地应答 · 未离开当前页</div>
+              </div>
+              <div class="island-card" data-ic>
+                <div class="ic-kind">完成通知</div>
+                <div class="ic-body">「目录归档」已完成</div>
+                <div class="ic-meta">2 分钟前 · 点击查看结果</div>
+                <div class="ic-actions">
+                  <button class="ic-btn primary" data-resolve="已查看">查看结果</button>
+                </div>
+                <div class="ic-done-tag">✓ 已确认</div>
+              </div>
+            </div>
+          </div>
+          <div class="m-group">
+            <div class="m-repo">planrla <span class="cnt">2 worktrees</span><span class="fold">▾</span></div>
+            <div class="m-wt">main</div>
+            <div class="m-sess"><span class="sdot run"></span><span class="t">重构 orchestrator 队列</span><span class="meta">2m</span></div>
+            <div class="m-sess"><span class="sdot done"></span><span class="t">夜检日报</span><span class="meta">1h</span></div>
+            <div class="m-wt">req065-worker</div>
+            <div class="m-sess need"><span class="sdot need"></span><span class="t">1号员工 · 目录归档</span><span class="meta">needs you</span></div>
+            <div class="m-sess"><span class="sdot q"></span><span class="t">春诗续写（排队）</span><span class="meta">queued</span></div>
+          </div>
+          <div class="m-group">
+            <div class="m-repo">wanxiang <span class="cnt">1 worktree</span><span class="fold">▾</span></div>
+            <div class="m-wt">glm-labels</div>
+            <div class="m-sess stall"><span class="sdot stall"></span><span class="t">标注修复</span><span class="meta">静默 4m</span></div>
+            <div class="m-sess"><span class="sdot done"></span><span class="t">GLM 修图批次</span><span class="meta">3h</span></div>
+          </div>
+          <div class="m-older">Older sessions (12)</div>
+        </div>
+      </div>
+      <ul class="traits">
+        <li>Turn Island：Needs you &gt; Failed &gt; Finished 优先级悬浮</li>
+        <li>审批/提问从岛下落卡，<b>就地应答不跳页</b></li>
+        <li>Stalled 带原因（静默 / 工具卡住 / 等模型）</li>
+        <li>workspace → worktree → session 分组导航</li>
+      </ul>
+    </div>
+
+    <!-- ============ Orca ============ -->
+    <div class="pcol orca">
+      <div class="pcol-head">
+        <span class="pcol-name">Orca</span>
+        <span class="pcol-tag">状态看板模式 · 二代</span>
+      </div>
+      <div class="win">
+        <div class="win-bar">
+          <div class="win-dots"><i></i><i></i><i></i></div>
+          <div class="win-title">orca — Agent Dashboard</div>
+        </div>
+        <div class="win-body">
+          <div class="orca-wrap">
+            <div class="orca-top">
+              <div class="os-h">WORKTREES · 侧边栏行镜像状态</div>
+              <div class="os-chips">
+                <div class="os-row" data-mirror="m1"><span class="sdot run"></span>api-fix</div>
+                <div class="os-row" data-mirror="m2"><span class="sdot need"></span>migrate-db</div>
+                <div class="os-row" data-mirror="m3"><span class="sdot run"></span>labels</div>
+                <div class="os-row" data-mirror="m4"><span class="sdot done"></span>docs-sync</div>
+                <div class="os-row" data-mirror="m5"><span class="sdot done"></span>night-report</div>
+                <div class="os-row" data-mirror="m6"><span class="sdot idle"></span>old-export</div>
+              </div>
+            </div>
+            <div class="orca-cols">
+              <div class="oc-col need">
+                <div class="oc-h">Needs You <span class="n">1</span></div>
+                <div class="oc-card" data-target="m2">
+                  <div class="occ-name"><span class="qmark">?</span> migrate-db</div>
+                  <div class="occ-repo">wanxiang</div>
+                  <div class="occ-sub">等待确认迁移窗口</div>
+                </div>
+              </div>
+              <div class="oc-col work">
+                <div class="oc-h">Working <span class="n">2</span></div>
+                <div class="oc-card" data-target="m1">
+                  <div class="occ-name"><span class="spinner"></span> api-fix</div>
+                  <div class="occ-repo">planrla</div>
+                  <div class="occ-sub">修 provider 401</div>
+                </div>
+                <div class="oc-card" data-target="m3">
+                  <div class="occ-name"><span class="spinner"></span> labels</div>
+                  <div class="occ-repo">wanxiang</div>
+                  <div class="occ-sub">GLM 读图修标注</div>
+                </div>
+              </div>
+              <div class="oc-col fin">
+                <div class="oc-h">Done <span class="n">2</span></div>
+                <div class="oc-card" data-target="m4">
+                  <div class="occ-name"><span class="gmark">✓</span> docs-sync</div>
+                  <div class="occ-repo">planrla</div>
+                </div>
+                <div class="oc-card" data-target="m5">
+                  <div class="occ-name"><span class="gmark">✓</span> night-report</div>
+                  <div class="occ-repo">planrla</div>
+                </div>
+              </div>
+              <div class="oc-col idle">
+                <div class="oc-h">Idle <span class="n">1</span></div>
+                <div class="oc-card idle-card" data-target="m6">
+                  <div class="occ-name"><span class="sdot idle"></span> old-export</div>
+                  <div class="occ-repo">wanxiang</div>
+                  <div class="occ-sub">静默 32m</div>
+                </div>
+                <div class="oc-note">30 分钟无汇报即静默，默认隐藏</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ul class="traits">
+        <li>每个 agent <b>独立 worktree</b>，风险物理隔离</li>
+        <li>四列看板 = 唯一真相，点卡片聚焦终端</li>
+        <li>侧边栏 worktree 行<b>镜像状态点</b></li>
+        <li>Idle 30 分钟无汇报自动静默隐藏</li>
+      </ul>
+    </div>
+
+    <!-- ============ Codeon ============ -->
+    <div class="pcol codeon">
+      <div class="pcol-head">
+        <span class="pcol-name">Codeon</span>
+        <span class="pcol-tag">审批闭环模式 · 三代</span>
+      </div>
+      <div class="win">
+        <div class="win-bar">
+          <div class="win-dots"><i></i><i></i><i></i></div>
+          <div class="win-title">codeon — 会话：计价逻辑修复</div>
+        </div>
+        <div class="win-body">
+          <div class="cd-meta">
+            <span>变更 <b>12</b></span>
+            <span>上下文 <b>43%</b></span>
+            <span>检查点 <b>4</b></span>
+          </div>
+          <div class="cd-diff">
+            <div class="ln ctx"><span class="no">1</span><span>function calc(total) {</span></div>
+            <div class="ln del"><span class="no">2</span><span>-&nbsp;&nbsp;return total * 0.9;</span></div>
+            <div class="ln add"><span class="no">2</span><span>+&nbsp;&nbsp;const d = total &gt; 100 ? 0.9 : 1;</span></div>
+            <div class="ln add"><span class="no">3</span><span>+&nbsp;&nbsp;return total * d;</span></div>
+            <div class="ln ctx"><span class="no">4</span><span>}</span></div>
+          </div>
+          <div class="cp-rail" id="cpRail">
+            <div class="cp-step" data-cp="1"><span class="cp-dot">#1</span><span class="cp-label">建分支</span></div>
+            <span class="cp-line"></span>
+            <div class="cp-step" data-cp="2"><span class="cp-dot">#2</span><span class="cp-label">改计价</span></div>
+            <span class="cp-line"></span>
+            <div class="cp-step sel" data-cp="3"><span class="cp-dot">#3</span><span class="cp-label">加单测</span></div>
+            <span class="cp-line"></span>
+            <div class="cp-step" data-cp="4"><span class="cp-dot">#4</span><span class="cp-label">文档</span></div>
+          </div>
+          <div class="cd-rollback" id="cdRollback">⏮ 回滚到 #3 · 撤销其后全部变更</div>
+          <div class="cd-phone-row">
+            <div class="cd-phone-main">
+              <div class="cd-approve" id="cdApprove">
+                <div class="ca-h">
+                  请求授权 · Bash
+                  <span class="ca-badge-need">待审批</span>
+                  <span class="ca-badge-ok">已允许 · 继续执行</span>
+                  <span class="ca-badge-no">已拒绝 · 回滚到 #3</span>
+                </div>
+                <code>git push origin release/v0.3.0</code>
+                <div class="ca-actions">
+                  <button class="ca-btn deny" id="cdDeny">拒绝</button>
+                  <button class="ca-btn allow" id="cdAllow">允许</button>
+                </div>
+              </div>
+            </div>
+            <div class="phone">
+              <div class="phone-notch"></div>
+              <div class="ph-h">后台收件箱 · 已完成 2</div>
+              <div class="ph-live"><i></i>会话直播中</div>
+              <div class="ph-item">夜检日报 <b>✓ 已完成</b></div>
+              <div class="ph-item">格式化检查 <b>✓ 已完成</b></div>
+              <div class="ph-actions">
+                <button class="ph-btn" id="phDeny">拒绝</button>
+                <button class="ph-btn allow" id="phAllow">批准</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ul class="traits">
+        <li>每步变更 <b>diff 可审</b>，审批 = 信任底座</li>
+        <li>检查点 #1–#4 自动创建，<b>任意步可回滚</b></li>
+        <li>授权卡带命令明文，拒绝/允许一键</li>
+        <li><b>手机远程审批</b>：直播 + 路上批/拒</li>
+      </ul>
+    </div>
+
+    <!-- ============ planrla ============ -->
+    <div class="pcol planrla">
+      <div class="pcol-head">
+        <span class="pcol-name">planrla</span>
+        <span class="pcol-tag">现状 · REQ-065 后</span>
+      </div>
+      <div class="win">
+        <div class="win-bar">
+          <div class="win-dots"><i></i><i></i><i></i></div>
+          <div class="win-title">planrla — 侧边栏 + 看板真相源</div>
+        </div>
+        <div class="win-body">
+          <div class="pl-wrap">
+            <div class="pl-side">
+              <div class="pl-proj">▸ content <span class="cnt">2</span></div>
+              <div class="pl-row"><span class="ic">♛</span><span class="t">你好 · 主 Agent</span></div>
+              <div class="pl-row worker">
+                <div class="line1"><span class="ic" style="color: var(--planrla)">◉</span>1号员工 <span class="sdot idle" style="margin-left:auto"></span></div>
+                <div class="line2">已完成 目录归档 · 10:36</div>
+              </div>
+              <div class="pl-row"><span class="ic">◌</span><span class="t">产品迭代讨论</span></div>
+              <div class="pl-proj" style="margin-top:8px">▸ wanxiang <span class="cnt">175</span></div>
+            </div>
+            <div class="pl-kanban">
+              <div class="pl-kb-h">任务真相源</div>
+              <div class="pl-lanes">
+                <div class="pl-lane ready">
+                  <div class="lh">待就绪 <span class="n">1</span></div>
+                  <div class="pl-card">REQ-065c 活动流 tab</div>
+                </div>
+                <div class="pl-lane blocked">
+                  <div class="lh">受阻 <span class="n">1</span></div>
+                  <div class="pl-card">REQ-009 分支丢失</div>
+                </div>
+                <div class="pl-lane train">
+                  <div class="lh">可上车 <span class="n">1</span></div>
+                  <div class="pl-card">v0.3.0 发版窗口</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="pl-chips">
+            <div class="chip-row">
+              <span class="chip ok">✓ session 即员工</span>
+              <span class="chip ok">✓ 三档看板真相源</span>
+              <span class="chip ok">✓ 侧边栏徽标+摘要</span>
+              <span class="chip ok">✓ 手机端（REQ-060）</span>
+            </div>
+            <div class="chip-row">
+              <span class="chip gap">✗ Needs-you 就地应答</span>
+              <span class="chip gap">✗ worktree 隔离</span>
+              <span class="chip gap">✗ Stalled 检测</span>
+              <span class="chip gap">○ 事件时间线（065c）</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ul class="traits">
+        <li>session 即员工，root 大管家派工（REQ-065）</li>
+        <li>看板三档泳道 + 派工联动 + 会话溯源</li>
+        <li>worker 两行制节点 + 内联摘要（065b 定稿）</li>
+        <li>缺口：worker 审批被 dontAsk 一律拒绝</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- ================= capability table ================= -->
+  <div class="sec-h">
+    <span class="no">02</span>
+    <h2>能力对照</h2>
+    <span class="sub">按交互维度逐项对齐 · planrla 列为现状</span>
+  </div>
+  <table class="cmp">
+    <thead>
+      <tr>
+        <th style="width:130px">维度</th>
+        <th>Mira · 调度员</th>
+        <th>Orca · 状态看板</th>
+        <th>Codeon · 审批闭环</th>
+        <th class="dim-col-planrla">planrla 现状</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>并行模型</th>
+        <td>workspace + 并发上限（超出显示等待槽位）</td>
+        <td>每 agent 独立 worktree</td>
+        <td>多会话 + 状态徽章</td>
+        <td class="dim-col-planrla">多 worker 并行 + FIFO 排队</td>
+      </tr>
+      <tr>
+        <th>Needs-you 队列</th>
+        <td><span class="yes">✓</span> Turn Island 就地应答</td>
+        <td><span class="yes">✓</span> 看板第一列</td>
+        <td><span class="yes">✓</span> 授权卡 + 手机批/拒</td>
+        <td class="dim-col-planrla"><span class="no-lit">✗</span> 最大差距（worker 走 dontAsk）</td>
+      </tr>
+      <tr>
+        <th>状态可见性</th>
+        <td>组标签脉冲 + 五态会话</td>
+        <td>四列 Dashboard + 侧边栏镜像</td>
+        <td>会话徽章 + 收件箱</td>
+        <td class="dim-col-planrla"><span class="yes">✓</span> 三档看板 + 徽标（REQ-065）</td>
+      </tr>
+      <tr>
+        <th>事件时间线</th>
+        <td><span class="yes">✓</span> Island 展开态</td>
+        <td><span class="no-lit">✗</span></td>
+        <td><span class="yes">✓</span> 后台收件箱</td>
+        <td class="dim-col-planrla"><span class="half">📋</span><span class="plan-tag">REQ-065c</span></td>
+      </tr>
+      <tr>
+        <th>worktree 隔离</th>
+        <td><span class="yes">✓</span> 每 session</td>
+        <td><span class="yes">✓</span> 核心</td>
+        <td><span class="yes">✓</span> 风险隔离</td>
+        <td class="dim-col-planrla"><span class="no-lit">✗</span><span class="plan-tag">REQ-066 待池</span></td>
+      </tr>
+      <tr>
+        <th>Stalled 检测</th>
+        <td><span class="yes">✓</span> 带原因</td>
+        <td><span class="yes">✓</span> Idle 30min</td>
+        <td><span class="no-lit">✗</span></td>
+        <td class="dim-col-planrla"><span class="no-lit">✗</span></td>
+      </tr>
+      <tr>
+        <th>检查点回滚</th>
+        <td><span class="no-lit">✗</span></td>
+        <td><span class="no-lit">✗</span></td>
+        <td><span class="yes">✓</span> 自动检查点 + 任意回滚</td>
+        <td class="dim-col-planrla"><span class="no-lit">✗</span></td>
+      </tr>
+      <tr>
+        <th>移动端审批</th>
+        <td><span class="no-lit">✗</span></td>
+        <td><span class="no-lit">✗</span></td>
+        <td><span class="yes">✓</span> 手机批/拒</td>
+        <td class="dim-col-planrla"><span class="yes">✓</span> 已有手机端</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ================= conclusions ================= -->
+  <div class="sec-h">
+    <span class="no">03</span>
+    <h2>对我们的输入</h2>
+    <span class="sub">按优先级排序 · 建议作为 REQ-065b 之后的路线依据</span>
+  </div>
+  <div class="concl-grid">
+    <div class="concl p0">
+      <span class="c-pri">P0</span>
+      <h3>Needs-you 就地应答</h3>
+      <p>worker 权限请求/提问进入 root 唤醒队列，root 轮内向用户转达。三家共同的护城河，员工模式实际可用性的关键。</p>
+      <div class="c-req">建议：REQ-066 前置或并入</div>
+    </div>
+    <div class="concl p1">
+      <span class="c-pri">P1</span>
+      <h3>worktree 隔离</h3>
+      <p>每任务独立 worktree + 冲突自查回合。三家全部验证为核心能力，建议从待池提升优先级。</p>
+      <div class="c-req">REQ-066 · 优先级提升</div>
+    </div>
+    <div class="concl p2">
+      <span class="c-pri">P2</span>
+      <h3>Stalled 停滞检测</h3>
+      <p>静默 N 秒 / 具名工具仍在跑 / 等模型，原因化展示。可并入 worker-summary 端点增强。</p>
+      <div class="c-req">并入 worker-summary 增强</div>
+    </div>
+    <div class="concl okc">
+      <span class="c-pri">已就位</span>
+      <h3>事件时间线</h3>
+      <p>看板第三个 tab（真相源 / 活动流 / SDLC），数据源 worker_tasks 现成，轻量任务。</p>
+      <div class="c-req">REQ-065c · 已入池</div>
+    </div>
+  </div>
+
+  <!-- ================= footer ================= -->
+  <footer class="ft">
+    <div class="ft-src">
+      来源：<a href="https://mirasim.ai/docs/sessions">Mira Docs — Sessions</a> ·
+      <a href="https://mirasim.ai/docs/orchestrate">Mira — Orchestrate</a> ·
+      <a href="https://orca.dev/docs/model/agents-sessions">Orca Docs — Agents &amp; sessions</a> ·
+      <a href="https://orca.dev/docs/model/worktrees">Orca Docs — Worktrees</a> ·
+      <a href="https://codeon.zhkeang.com/">Codeon 官网</a>
+    </div>
+    <div class="ft-note">复原依据官方文档，非官方截图 · 仅供内部设计评审 · planrla 2026-12-03</div>
+  </footer>
+
+</div>
+</div>
+
+<script>
+(function () {
+  /* ---------- scale to fit ---------- */
+  var wrap = document.getElementById('scaleWrap');
+  var canvas = document.getElementById('canvas');
+  function fit() {
+    var scale = Math.min(1, document.documentElement.clientWidth / 1680);
+    canvas.style.transform = 'scale(' + scale + ')';
+    wrap.style.height = canvas.offsetHeight * scale + 'px';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  /* ---------- Mira: island toggle + resolve ---------- */
+  var island = document.getElementById('miraIsland');
+  var count = document.getElementById('miraCount');
+  document.getElementById('miraPill').addEventListener('click', function () {
+    island.classList.toggle('open');
+  });
+  island.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-resolve]');
+    if (!btn) return;
+    var card = btn.closest('[data-ic]');
+    if (card.classList.contains('resolved')) return;
+    card.classList.add('resolved');
+    var left = island.querySelectorAll('[data-ic]:not(.resolved)').length;
+    count.textContent = left;
+    if (left === 0) {
+      island.querySelector('.island-label').textContent = '全部处理完';
+      island.querySelector('.island-label').style.color = 'var(--done)';
+    }
+  });
+
+  /* ---------- Orca: card hover -> sidebar mirror ---------- */
+  var cards = document.querySelectorAll('.oc-card[data-target]');
+  cards.forEach(function (c) {
+    c.addEventListener('mouseenter', function () {
+      var row = document.querySelector('.os-row[data-mirror="' + c.getAttribute('data-target') + '"]');
+      if (row) row.classList.add('mirror-active');
+    });
+    c.addEventListener('mouseleave', function () {
+      document.querySelectorAll('.os-row.mirror-active').forEach(function (r) {
+        r.classList.remove('mirror-active');
+      });
+    });
+  });
+
+  /* ---------- Codeon: checkpoints ---------- */
+  var rail = document.getElementById('cpRail');
+  var rollback = document.getElementById('cdRollback');
+  rail.addEventListener('click', function (e) {
+    var step = e.target.closest('.cp-step');
+    if (!step) return;
+    rail.querySelectorAll('.cp-step').forEach(function (s) { s.classList.remove('sel'); });
+    step.classList.add('sel');
+    rollback.textContent = '⏮ 回滚到 ' + step.querySelector('.cp-dot').textContent +
+      ' · 撤销其后全部变更';
+  });
+
+  /* ---------- Codeon: approve / deny (panel + phone share state) ---------- */
+  var approve = document.getElementById('cdApprove');
+  function setVerdict(cls) {
+    approve.classList.remove('ok', 'no');
+    approve.classList.add(cls);
+  }
+  document.getElementById('cdAllow').addEventListener('click', function () { setVerdict('ok'); });
+  document.getElementById('cdDeny').addEventListener('click', function () { setVerdict('no'); });
+  document.getElementById('phAllow').addEventListener('click', function () { setVerdict('ok'); });
+  document.getElementById('phDeny').addEventListener('click', function () { setVerdict('no'); });
+})();
+</script>
+</body>
+</html>
