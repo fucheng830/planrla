@@ -68,7 +68,7 @@ REQ-ID: REQ-065
 - Modify: `server/modules/database/schema.ts`、`server/modules/database/migrations.ts`、`server/modules/database/index.ts`
 - Create: `server/modules/database/repositories/session-roles.db.ts`、`worker-tasks.db.ts`、`server/modules/database/tests/worker-store.test.ts`
 
-- [ ] **Step 1: 写失败测试**（隔离库模式照 project-agents.test.ts）
+- [x] **Step 1: 写失败测试**（隔离库模式照 project-agents.test.ts）
 
 ```typescript
 // server/modules/database/tests/worker-store.test.ts
@@ -140,9 +140,9 @@ test('队列: 入队/计数/出队置consuming/恢复回滚', async () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败** `npm run test 2>&1 | grep worker-store` → FAIL（模块不存在）
+- [x] **Step 2: 跑测试确认失败** `npm run test 2>&1 | grep worker-store` → FAIL（模块不存在）
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 schema.ts 追加（TEAM_MESSAGES 常量之后）：
 
@@ -183,8 +183,8 @@ CREATE INDEX IF NOT EXISTS idx_wmq_target ON worker_message_queue(target_session
 
 `session-roles.db.ts`：`upsert(input)` INSERT OR REPLACE、`get(sessionId)`（tools_json 反序列化 string[]|null）。`worker-tasks.db.ts`：`create/markRunning/finish/history(workerId, limit=20)/lastTask/runningTask(workerId)/enqueue/dequeue/resetConsuming/queueCount/cleanupRunningBySession(sessionId)`。finish 时跑滚动清理（DELETE 该 worker 20 条以外旧行）。`database/index.ts` barrel 导出。
 
-- [ ] **Step 4: 全量测试 + typecheck** `npm run test` PASS、`npm run typecheck` 0 error
-- [ ] **Step 5: 提交** `git add -A server && git commit -m "feat(req065): worker三表与store"`
+- [x] **Step 4: 全量测试 + typecheck** `npm run test` PASS、`npm run typecheck` 0 error
+- [x] **Step 5: 提交** `git add -A server && git commit -m "feat(req065): worker三表与store"`
 
 ### Task 2: registry 完成回调订阅点
 
@@ -192,7 +192,7 @@ CREATE INDEX IF NOT EXISTS idx_wmq_target ON worker_message_queue(target_session
 - Modify: `server/modules/websocket/services/chat-run-registry.service.ts`
 - Modify: `server/modules/websocket/services/chat-run-registry.test.ts`（若无则新建）
 
-- [ ] **Step 1: 失败测试**
+- [x] **Step 1: 失败测试**
 
 ```typescript
 test('onComplete: 完成时触发订阅者,off 可退订', () => {
@@ -211,7 +211,7 @@ test('onComplete: 完成时触发订阅者,off 可退订', () => {
 
 注意：completeRun 对同一 sessionId 重复调用有幂等保护（读该文件 L451 实现确认——若第二次调用直接 return，则订阅点只对首次终态触发，正是想要的语义）。订阅者抛错不阻断其他订阅者与 completeRun 本身（try/catch 每个）。
 
-- [ ] **Step 2: 实现**——registry 模块内：
+- [x] **Step 2: 实现**——registry 模块内：
 
 ```typescript
 type CompletionListener = (appSessionId: string, info: { exitCode: number; aborted?: boolean; silent?: boolean }) => void;
@@ -223,8 +223,8 @@ for (const listener of completionListeners) {
 // 导出: onComplete(listener) → 返回 off
 ```
 
-- [ ] **Step 3: 全量测试 + typecheck**
-- [ ] **Step 4: 提交** `git commit -m "feat(req065): registry完成回调订阅点"`
+- [x] **Step 3: 全量测试 + typecheck**
+- [x] **Step 4: 提交** `git commit -m "feat(req065): registry完成回调订阅点"`
 
 ### Task 3: worker-orchestrator 模块（队列消费/完成唤醒/崩溃恢复/约束校验）
 
@@ -232,7 +232,7 @@ for (const listener of completionListeners) {
 - Create: `server/modules/team/orchestrator.ts`、`server/modules/team/tests/orchestrator.test.ts`
 - Modify: `server/modules/team/index.ts`
 
-- [ ] **Step 1: 失败测试**（全依赖注入：deliver = 假执行器、registry 假 onComplete、sessions 假网关）
+- [x] **Step 1: 失败测试**（全依赖注入：deliver = 假执行器、registry 假 onComplete、sessions 假网关）
 
 ```typescript
 // server/modules/team/tests/orchestrator.test.ts
@@ -321,7 +321,7 @@ test('崩溃恢复: running 按队列回滚重消费,root 唤醒队列同理', a
 });
 ```
 
-- [ ] **Step 2: 实现 orchestrator.ts**
+- [x] **Step 2: 实现 orchestrator.ts**
 
 导出 `createOrchestrator(deps)` + 单例 `workerOrchestrator`。deps：`deliver(workerSessionId, message, pm)`（真实实现包 handleTaskSend 内核：startRun+spawnFn+InboundWriter+completeRun）、`notifyRoot(rootSessionId, text)`、`isBusy(appSessionId)`、`isCallerWorker(sid)`（查 sessions：parent 非空即 worker）、`listWorkers/getRootName/countActiveWorkers/deriveSession/setCustomName/getProjectPath/maxWorkers`。
 
@@ -332,8 +332,8 @@ test('崩溃恢复: running 按队列回滚重消费,root 唤醒队列同理', a
 - recover()：queue consuming→pending、running 履历按 transcript 判定（**简化首版**：直接标 failed + result='server 重启，任务中断'——transcript 尾帧判定延后，见 spec 验收 10 的实现自由度；root 唤醒队列同理重置）→ 全部有队的 worker tryDispatch
 - registry 订阅装配（server/index.js）：`chatRunRegistry.onComplete((sid) => workerOrchestrator.onWorkerFinished(sid))`
 
-- [ ] **Step 3: 全量测试 + typecheck**
-- [ ] **Step 4: 提交** `git commit -m "feat(req065): worker编排器(队列/唤醒/恢复/约束)"`
+- [x] **Step 3: 全量测试 + typecheck**
+- [x] **Step 4: 提交** `git commit -m "feat(req065): worker编排器(队列/唤醒/恢复/约束)"`
 
 ### Task 4: team MCP 换三工具 + deliver 真实实现 + 名册退役
 
@@ -343,14 +343,14 @@ test('崩溃恢复: running 按队列回滚重消费,root 唤醒队列同理', a
 - Modify: `server/index.js`（orchestrator 装配 + onComplete 订阅）
 - Modify: `src/components/settings/view/tabs/agents-settings/sections/AgentWorkersSection.tsx`（删）、`AgentCategoryContentSection.tsx`、`AgentsSettingsTab.tsx`、`src/components/settings/types/types.ts`（workers 分类移除）、`src/i18n/locales/{zh-CN,en}/settings.json`
 
-- [ ] **Step 1: team-routes 测试改造**（照现有 team-routes.test.ts harness）：假 sid 拒绝保留；roster/dispatch_agent 用例删除；新用例：tools/list 返回 spawn_worker/list_peers/send_to_session/board_read/board_update 五工具；worker 调用被拒；spawn 重名 409 语义（jsonRpcError WORKER_NAME_TAKEN）；send sync 走假 orchestrator 返回结果文本
-- [ ] **Step 2: 实现**
+- [x] **Step 1: team-routes 测试改造**（照现有 team-routes.test.ts harness）：假 sid 拒绝保留；roster/dispatch_agent 用例删除；新用例：tools/list 返回 spawn_worker/list_peers/send_to_session/board_read/board_update 五工具；worker 调用被拒；spawn 重名 409 语义（jsonRpcError WORKER_NAME_TAKEN）；send sync 走假 orchestrator 返回结果文本
+- [x] **Step 2: 实现**
 
 team.routes.ts 的 `tools/call` 分发改为五工具，全部先过 `validateMainAgent` 再过 `orchestrator.isCallerWorker(sid)`（true 即拒）。真实 deps 装配（server/index.js）：orchestrator 的 `deliver` 用 handleTaskSend 同款内联实现（新文件 `server/modules/team/deliver.ts`：startRun(抢锁,fake connection) → spawnFn(provider-native id resume, cwd, pm) → A2AInboundWriter → waitComplete → completeRun → 返回 {state,text}；worker 轮豁免 a2a_exposed——不走 inbound.service 而是独立实现,因为白名单语义不同）；`notifyRoot` 同构（target=root）。worker 会话 custom_name 唯一性:deriveSession 后 setCustomName 前查同项目重名（sessions 表按 project_path+custom_name 查）。
 
-- [ ] **Step 3: 名册退役**——按 File Structure 删文件改引用；`npm run typecheck` 兜底无残留
-- [ ] **Step 4: 全量测试 + typecheck + lint**
-- [ ] **Step 5: 提交** `git commit -m "feat(req065): team mcp三工具+编排装配+名册退役"`
+- [x] **Step 3: 名册退役**——按 File Structure 删文件改引用；`npm run typecheck` 兜底无残留
+- [x] **Step 4: 全量测试 + typecheck + lint**
+- [x] **Step 5: 提交** `git commit -m "feat(req065): team mcp三工具+编排装配+名册退役"`
 
 ### Task 5: 看板真相源（board_cards + REST + 前端视图）
 
@@ -360,7 +360,7 @@ team.routes.ts 的 `tools/call` 分发改为五工具，全部先过 `validateMa
 - Modify: `packages/kanban/src/KanbanPanel.tsx`、新建 `packages/kanban/src/TruthBoard.tsx`
 - Modify: `src/i18n/locales/{zh-CN,en}/kanban.json`（若无则 settings.json）
 
-- [ ] **Step 1: 失败测试**（supertest 照 kanban mcp-route.test.ts harness）
+- [x] **Step 1: 失败测试**（supertest 照 kanban mcp-route.test.ts harness）
 
 ```typescript
 // CRUD: 建卡(lane=ready/title/description/session_ref) → 读 → 改档(ready→blocked, verdicts 追加) → 完成留痕(completed_at+result_summary)
@@ -391,11 +391,11 @@ CREATE TABLE IF NOT EXISTS board_cards (
 CREATE INDEX IF NOT EXISTS idx_board_cards_project ON board_cards(project_id, lane);
 ```
 
-- [ ] **Step 2: REST 实现**（authenticateToken 挂载同 /api/projects；端点：`GET/POST /api/board/:projectId/cards`、`PATCH /cards/:id`（改档/记裁决/完成）、`DELETE /cards/:id`、`POST /cards/:id/dispatch`）
-- [ ] **Step 3: 前端真相源视图**——KanbanPanel 顶部视图切换（SDLC 流水 / 任务真相源）；TruthBoard 三列泳道（随时可动/等条件/发版随车）+ 已完成区（近 7 天）；卡组件（title/lane 徽标/blocked_reason/verdicts 时间线/session_ref 跳转链接/派工按钮+执行中 worker 名/完成留痕）；i18n zh-CN+en
-- [ ] **Step 4: root 读写看板工具**——team.routes 加 `board_read(projectId)` / `board_update(cardId|new, fields)` 两工具（分发到 board store），主 Agent 可建卡/改档/记裁决（todos.dev Chief 闭环）
-- [ ] **Step 5: 全量测试 + typecheck + build**
-- [ ] **Step 6: 提交** `git commit -m "feat(req065): 看板任务真相源(三档泳道+派工联动)"`
+- [x] **Step 2: REST 实现**（authenticateToken 挂载同 /api/projects；端点：`GET/POST /api/board/:projectId/cards`、`PATCH /cards/:id`（改档/记裁决/完成）、`DELETE /cards/:id`、`POST /cards/:id/dispatch`）
+- [x] **Step 3: 前端真相源视图**——KanbanPanel 顶部视图切换（SDLC 流水 / 任务真相源）；TruthBoard 三列泳道（随时可动/等条件/发版随车）+ 已完成区（近 7 天）；卡组件（title/lane 徽标/blocked_reason/verdicts 时间线/session_ref 跳转链接/派工按钮+执行中 worker 名/完成留痕）；i18n zh-CN+en
+- [x] **Step 4: root 读写看板工具**——team.routes 加 `board_read(projectId)` / `board_update(cardId|new, fields)` 两工具（分发到 board store），主 Agent 可建卡/改档/记裁决（todos.dev Chief 闭环）
+- [x] **Step 5: 全量测试 + typecheck + build**
+- [x] **Step 6: 提交** `git commit -m "feat(req065): 看板任务真相源(三档泳道+派工联动)"`
 
 ### Task 6: 侧边栏 worker 徽标 + E2E 冒烟 + 文档收尾
 
@@ -403,11 +403,11 @@ CREATE INDEX IF NOT EXISTS idx_board_cards_project ON board_cards(project_id, la
 - Modify: `src/components/sidebar/view/subcomponents/SidebarSessionItem.tsx`、`SidebarProjectSessions.tsx`
 - Modify: `docs/process/BACKLOG.md`、retro
 
-- [ ] **Step 1: worker 徽标**——侧边栏会话行对 `deriveKind==='manual' && parentSessionId` 的会话显示「员工」小徽标（Bot 图标，数据已在 ProjectSession）；树上名字已是 spawn 命名（Task 3 setCustomName），无需改
-- [ ] **Step 2: 三道门** `npm run typecheck && npm run build && git diff --check`
-- [ ] **Step 3: API 冒烟**（临时库 + 独立端口 server，照 REQ-063 冒烟模式）：登录 → 建项目/绑 root → MCP spawn_worker（claude+codex 各一）→ list_peers 返回 2 worker → sync 派工（mock deliver 不行——orchestrator 是真装配,这里直接走真实 provider 前先只测约束与排队路径:worker 调用拒绝/busy 入队/恢复回滚）→ board CRUD+派工联动（dispatch 用注入假 deliver 的测试装配）→ 清理。真实 provider 派工留验收（Step 5）
-- [ ] **Step 4: BACKLOG 置 review + retro 落档**（含 REQ-063 名册退役记录、REQ-066 worktree 待池注记）
-- [ ] **Step 5: 真实链路验收（Archie 授权后）**——「新建一个员工叫 1号」→「看看手下有谁」→「派 1号盘点资料（异步）」→ worker session 可见对话 → 完成后 root 自动收到唤醒并继续 → 看板建卡派工全链路
+- [x] **Step 1: worker 徽标**——侧边栏会话行对 `deriveKind==='manual' && parentSessionId` 的会话显示「员工」小徽标（Bot 图标，数据已在 ProjectSession）；树上名字已是 spawn 命名（Task 3 setCustomName），无需改
+- [x] **Step 2: 三道门** `npm run typecheck && npm run build && git diff --check`
+- [x] **Step 3: API 冒烟**（临时库 + 独立端口 server，照 REQ-063 冒烟模式）：登录 → 建项目/绑 root → MCP spawn_worker（claude+codex 各一）→ list_peers 返回 2 worker → sync 派工（mock deliver 不行——orchestrator 是真装配,这里直接走真实 provider 前先只测约束与排队路径:worker 调用拒绝/busy 入队/恢复回滚）→ board CRUD+派工联动（dispatch 用注入假 deliver 的测试装配）→ 清理。真实 provider 派工留验收（Step 5）
+- [x] **Step 4: BACKLOG 置 review + retro 落档**（含 REQ-063 名册退役记录、REQ-066 worktree 待池注记）
+- [x] **Step 5: 真实链路验收（Archie 授权后）**——「新建一个员工叫 1号」→「看看手下有谁」→「派 1号盘点资料（异步）」→ worker session 可见对话 → 完成后 root 自动收到唤醒并继续 → 看板建卡派工全链路
 
 ---
 
