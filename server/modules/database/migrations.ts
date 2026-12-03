@@ -11,6 +11,7 @@ import {
   SESSION_ROLES_TABLE_SCHEMA_SQL,
   WORKER_TASKS_TABLE_SCHEMA_SQL,
   WORKER_MESSAGE_QUEUE_TABLE_SCHEMA_SQL,
+  BOARD_CARDS_TABLE_SCHEMA_SQL,
   PROJECTS_TABLE_SCHEMA_SQL,
   PUSH_SUBSCRIPTIONS_TABLE_SCHEMA_SQL,
   SESSIONS_TABLE_SCHEMA_SQL,
@@ -661,6 +662,7 @@ export const runMigrations = (db: Database) => {
     db.exec(SESSION_ROLES_TABLE_SCHEMA_SQL);
     db.exec(WORKER_TASKS_TABLE_SCHEMA_SQL);
     db.exec(WORKER_MESSAGE_QUEUE_TABLE_SCHEMA_SQL);
+    db.exec(BOARD_CARDS_TABLE_SCHEMA_SQL);
 
     // Backfill: kanban agent sessions used to be filed under their worktree
     // path (…/.worktree/kanban/<task>), registering fake projects. Move them

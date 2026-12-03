@@ -268,6 +268,28 @@ CREATE TABLE IF NOT EXISTS worker_message_queue (
 CREATE INDEX IF NOT EXISTS idx_wmq_target ON worker_message_queue(target_session_id, id);
 `;
 
+// REQ-065: 看板任务真相源(三档泳道+裁决留痕+派工联动;与 SDLC tasks 解耦)。
+export const BOARD_CARDS_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS board_cards (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    lane TEXT NOT NULL DEFAULT 'ready',
+    blocked_reason TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    verdicts_json TEXT NOT NULL DEFAULT '[]',
+    session_ref TEXT,
+    worker_session_id TEXT,
+    task_id TEXT,
+    result_summary TEXT,
+    completed_at TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_board_cards_project ON board_cards(project_id, lane);
+`;
+
 export const CALENDAR_EVENTS_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS calendar_events (
     id TEXT PRIMARY KEY,

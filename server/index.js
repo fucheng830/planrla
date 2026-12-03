@@ -92,6 +92,8 @@ import { createA2aInboundRouter } from './modules/a2a/inbound.route.js';
 import { createA2aConfigRouter } from './modules/a2a/config.route.js';
 import { createTeamMcpRouter, createOrchestrator } from './modules/team/index.js';
 import { deliverToSession } from './modules/team/deliver.js';
+import { createBoardRouter } from './modules/board/index.js';
+import { initializeDatabase, projectsDb, sessionsDb, userDb  } from './modules/database/index.js';
 import { startA2aDiscovery } from './modules/a2a/discovery.service.js';
 import { runSessionSearchBootstrap } from './modules/search/session-search-indexer.js';
 import voiceRoutes from './voice-proxy.js';
@@ -99,7 +101,6 @@ import browserUseRoutes from './modules/browser-use/browser-use.routes.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
 import { startEnabledPluginServers, stopAllPlugins, getPluginPort } from './utils/plugin-process-manager.js';
-import { initializeDatabase, projectsDb, sessionsDb, userDb } from './modules/database/index.js';
 import { configureWebPush } from './services/vapid-keys.js';
 import { validateApiKey, authenticateToken, authenticateWebSocket } from './middleware/auth.js';
 import { enforceCommercialLicense } from './services/commercial-license.js';
@@ -350,11 +351,27 @@ const workerOrchestrator = createOrchestrator({
   maxWorkers: Number(process.env.PLANRLA_MAX_WORKERS || 8),
 });
 
-chatRunRegistry.onComplete((appSessionId) => workerOrchestrator.onWorkerFinished(appSessionId));
+chatRunRegistry.onComplete((appSessionId) => {
+  workerOrchestrator.onWorkerFinished(appSessionId);
+});
 
 app.use('/api/mcp/team', createTeamMcpRouter({
   identity: { getProjectByMainAgentSessionId: (sid) => projectsDb.getProjectByMainAgentSessionId(sid) },
   orchestrator: workerOrchestrator,
+}));
+
+// REQ-065 board truth-source REST (auth-gated like /api/projects).
+app.use('/api/board', authenticateToken, createBoardRouter({
+  dispatchCard: async ({ rootSessionId, workerSessionId, workerName, message }) => {
+    return workerOrchestrator.dispatch({
+      rootSessionId,
+      workerSessionId,
+      workerName,
+      message,
+      mode: 'async',
+      pm: undefined,
+    });
+  },
 }));
 
 // A2A inbound endpoint (REQ-020 S2, Task 5). Mounted BEFORE auth, alongside
