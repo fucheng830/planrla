@@ -10,6 +10,11 @@ import { sessionsDb } from '@/modules/database/index.js';
 import type { LLMProvider, RealtimeClientConnection } from '@/shared/types.js';
 
 const DELIVER_TIMEOUT_MS = 120_000;
+// Root wakeup turns are heavy (summarize + decide + possibly re-dispatch):
+// give them a wider window than worker turns so a legitimate long turn is not
+// misreported as timeout (REQ-065 smoke observed 120s cut off a healthy root).
+export const ROOT_DELIVER_TIMEOUT_MS = 300_000;
+
 
 const STUB_CONNECTION: RealtimeClientConnection = {
   readyState: 3,
@@ -28,6 +33,8 @@ export async function deliverToSession(input: {
   appSessionId: string;
   message: string;
   pm?: string;
+  /** 覆盖默认 120s(root 唤醒轮 300s)。 */
+  timeoutMs?: number;
 }): Promise<DeliverOutcome> {
   const session = sessionsDb.getSessionById(input.appSessionId);
   if (!session) {
@@ -78,7 +85,7 @@ export async function deliverToSession(input: {
       writer.send({ kind: 'error', content: e instanceof Error ? e.message : String(e) });
     });
 
-    const result = await writer.waitComplete(DELIVER_TIMEOUT_MS);
+    const result = await writer.waitComplete(input.timeoutMs ?? DELIVER_TIMEOUT_MS);
     let state: DeliverOutcome['state'];
     if (result.error === 'timeout') {
       state = 'timeout';

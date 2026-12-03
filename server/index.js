@@ -310,6 +310,8 @@ app.use('/api/mcp/a2a', createA2aMcpRouter({ getUserId: () => userDb.getFirstUse
 const workerOrchestrator = createOrchestrator({
   deliver: (workerSessionId, message, pm) => deliverToSession({ appSessionId: workerSessionId, message, pm }),
   notifyRoot: (rootSessionId, message, pm) =>
+    deliverToSession({ appSessionId: rootSessionId, message, pm, timeoutMs: 300_000 }),
+  notifyRoot: (rootSessionId, message, pm) =>
     deliverToSession({ appSessionId: rootSessionId, message, pm }),
   isBusy: (appSessionId) => chatRunRegistry.isProcessing(appSessionId),
   isRootSession: (appSessionId) => Boolean(projectsDb.getProjectByMainAgentSessionId(appSessionId)),
