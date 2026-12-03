@@ -1,7 +1,6 @@
 import type { WebSocket } from 'ws';
 
-import { projectAgentsDb, projectsDb, sessionsDb } from '@/modules/database/index.js';
-import { compileAgents } from '@/modules/team/index.js';
+import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
 import { connectedClients } from '@/modules/websocket/services/websocket-state.service.js';
 import type {
@@ -138,24 +137,6 @@ async function handleChatSend(
           ...toolsSettings,
           allowedTools: [...existingAllowed, ...TEAM_MCP_TOOLS.filter((t) => !existingAllowed.includes(t))],
         };
-        const roster = projectAgentsDb.listByProject(mainAgentProject.project_id);
-        const compiledAgents = compileAgents(
-          roster.map((agent) => ({
-            name: agent.name,
-            description: agent.description,
-            prompt: agent.prompt,
-            tools: agent.tools,
-            model: agent.model,
-          })),
-        );
-        if (compiledAgents) {
-          runtimeOptions.agents = {
-            ...(runtimeOptions.agents && typeof runtimeOptions.agents === 'object'
-              ? runtimeOptions.agents as Record<string, unknown>
-              : {}),
-            ...compiledAgents,
-          };
-        }
       }
     } catch (error) {
       // MCP/agents injection failure must not block an otherwise ordinary chat turn.

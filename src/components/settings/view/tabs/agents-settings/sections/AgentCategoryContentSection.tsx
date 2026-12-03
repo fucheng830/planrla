@@ -6,7 +6,6 @@ import { ProviderSkills } from '../../../../../skills';
 
 import AccountContent from './content/AccountContent';
 import A2aAgentsSection from './A2aAgentsSection';
-import AgentWorkersSection from './AgentWorkersSection';
 import DefaultModeContent from './content/DefaultModeContent';
 import PermissionsContent from './content/PermissionsContent';
 
@@ -118,9 +117,6 @@ export default function AgentCategoryContentSection({
         <A2aAgentsSection />
       )}
 
-      {selectedCategory === 'workers' && (
-        <AgentWorkersSection projects={projects} />
-      )}
     </div>
   );
 }

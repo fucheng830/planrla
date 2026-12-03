@@ -1,17 +1,18 @@
-// REQ-063: team MCP over HTTP(loopback-only)。身份:sid 在注入的 URL query 里,
-// 每个工具入口实时校验(解绑/换绑/归档立即失权)。取代 REQ-062 orchestrator 三工具。
+// REQ-065: team MCP over HTTP(loopback-only)。身份:sid 在注入的 URL query 里,
+// 每个工具入口实时校验(root 资格;worker 无调度权)。五工具:
+// spawn_worker / list_peers / send_to_session / board_read / board_update。
+// REQ-063 的 roster/dispatch_agent 已退役(名册模型 → session-as-worker)。
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 
-import { backgroundTaskRegistry } from '@/modules/background-tasks/index.js';
-import { projectAgentsDb, sessionsDb } from '@/modules/database/index.js';
+import { projectsDb, sessionsDb, workerTasksDb } from '@/modules/database/index.js';
 
-import { dispatchCore } from './dispatch.service.js';
 import { validateMainAgent } from './identity.js';
 import type { OrchestratorIdentityDeps } from './identity.js';
+import type { Orchestrator } from './orchestrator.js';
 
 const PROTOCOL_VERSION = '2024-11-05';
-const SERVER_INFO = { name: 'planrla-team', version: '0.1.0' } as const;
+const SERVER_INFO = { name: 'planrla-team', version: '0.2.0' } as const;
 
 type JsonRpcId = string | number | null;
 
@@ -29,26 +30,62 @@ function jsonRpcError(id: JsonRpcId, code: number, message: string) {
 
 const TOOL_DEFS = [
   {
-    name: 'roster',
+    name: 'spawn_worker',
     description:
-      'List the worker agents available in this project (name, description, busy state). Use this to see who you can dispatch work to.',
-    inputSchema: { type: 'object', properties: {} },
-  },
-  {
-    name: 'dispatch_agent',
-    description:
-      'Dispatch a task to a named worker agent. The worker keeps persistent memory across dispatches (it remembers previous tasks you gave it). BLOCKS until the worker finishes and returns its final report. Claude projects only.',
+      "Create a new worker session under you (the project root). The worker appears in the sidebar immediately and can receive tasks via send_to_session. Optional role prompt becomes the worker's persistent persona (reinjected every turn).",
     inputSchema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'Worker name from roster.' },
-        prompt: {
-          type: 'string',
-          description:
-            'Complete task instructions. The worker has no access to this conversation — include everything it needs, and tell it what to report back.',
-        },
+        name: { type: 'string', description: 'Worker name (unique in project), e.g. "1号员工".' },
+        prompt: { type: 'string', description: 'Optional role persona (system-level, reinjected every dispatch).' },
+        provider: { type: 'string', description: 'Optional provider (claude/codex/kimi/gemini/...). Default: inherit root.' },
+        model: { type: 'string', description: 'Optional model override.' },
+        firstMessage: { type: 'string', description: 'Optional first task to dispatch right after spawn (async).' },
       },
-      required: ['name', 'prompt'],
+      required: ['name'],
+    },
+  },
+  {
+    name: 'list_peers',
+    description:
+      'List all sessions in this project (yourself + workers) with role, busy state, current/last task and queue depth. Use this to see who you can dispatch to and what everyone is doing.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'send_to_session',
+    description:
+      "Send a task message to a worker session. mode=sync blocks until the worker finishes and returns its report; mode=async returns a taskId immediately and the worker's completion is automatically reported back to you. The worker keeps its own conversation history (open it in the sidebar anytime).",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: { type: 'string', description: 'Target worker session id (from list_peers).' },
+        message: { type: 'string', description: 'Complete task instructions.' },
+        mode: { type: 'string', enum: ['sync', 'async'], description: 'Default async.' },
+      },
+      required: ['sessionId', 'message'],
+    },
+  },
+  {
+    name: 'board_read',
+    description: 'Read the project task board (truth-source cards: three lanes + done archive).',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'board_update',
+    description:
+      'Create/update a truth-source card. Actions: create(title, lane?), set_lane(cardId, lane, blockedReason?), record_verdict(cardId, verdict), complete(cardId, resultSummary).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['create', 'set_lane', 'record_verdict', 'complete'] },
+        cardId: { type: 'string' },
+        title: { type: 'string' },
+        lane: { type: 'string', enum: ['ready', 'blocked', 'release_train'] },
+        blockedReason: { type: 'string' },
+        verdict: { type: 'string' },
+        resultSummary: { type: 'string' },
+      },
+      required: ['action'],
     },
   },
 ];
@@ -66,8 +103,6 @@ function readSid(req: Request): string | null {
   return typeof sid === 'string' && sid.length > 0 ? sid : null;
 }
 
-// 员工权限模式:chat 注入点把主 Agent 本轮生效的权限模式编码进 MCP URL(spec
-// 「沿用主 Agent 会话默认」)。白名单校验,缺失/非法 → undefined(执行器兜底 dontAsk)。
 const WORKER_PERMISSION_MODES = new Set(['default', 'acceptEdits', 'bypassPermissions', 'plan', 'dontAsk', 'auto']);
 
 function readWorkerPermissionMode(req: Request): string | undefined {
@@ -77,12 +112,15 @@ function readWorkerPermissionMode(req: Request): string | undefined {
 
 export type TeamMcpDeps = {
   identity: OrchestratorIdentityDeps;
-  /** 可注入假执行器做单测;生产用 dispatchCore(自带真实 query 执行器)。 */
-  dispatch?: typeof dispatchCore;
+  /** REQ-065 编排器(派工/spawn/约束)。注入假件可单测。 */
+  orchestrator: Orchestrator;
+  /** REQ-065 看板回调(Task 5 装配;缺省报未接)。 */
+  boardRead?: () => string;
+  boardUpdate?: (args: Record<string, unknown>) => string;
 };
 
 export function createTeamMcpRouter(deps: TeamMcpDeps): Router {
-  const dispatch = deps.dispatch ?? dispatchCore;
+  const orchestrator = deps.orchestrator;
   const router = Router();
 
   router.use((req: Request, res: Response, next) => {
@@ -112,85 +150,119 @@ export function createTeamMcpRouter(deps: TeamMcpDeps): Router {
     const identity = validateMainAgent(deps.identity, sid);
     if (!identity.ok) return res.json(jsonRpcError(id, -32000, identity.error));
 
-    const name = typeof params.name === 'string' ? params.name : '';
+    const tool = typeof params.name === 'string' ? params.name : '';
     const args = params.arguments && typeof params.arguments === 'object' ? (params.arguments as Record<string, unknown>) : {};
+    const pm = readWorkerPermissionMode(req);
+    const rootSessionId = sid!;
 
-    if (name === 'roster') {
-      const roster = projectAgentsDb.listByProject(identity.project.project_id).map((agent) => ({
-        name: agent.name,
-        description: agent.description,
-        model: agent.model,
-        trained: Boolean(agent.provider_session_id),
-        busy: dispatch.isBusy(identity.project.project_id, agent.name),
-      }));
-      return res.json(jsonRpc(id, textResponse(JSON.stringify(roster, null, 2))));
-    }
-
-    if (name === 'dispatch_agent') {
-      const workerName = typeof args.name === 'string' ? args.name.trim() : '';
-      const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
-      if (!workerName || !prompt) {
-        return res.json(jsonRpcError(id, -32602, 'name and prompt required'));
-      }
-      const mainAgentSession = sessionsDb.getSessionById(sid!);
-      if (!mainAgentSession) {
-        return res.json(jsonRpcError(id, -32000, 'main agent session not found'));
-      }
-      if (mainAgentSession.provider !== 'claude') {
-        return res.json(
-          jsonRpcError(id, -32000, `dispatch_agent is claude-only (main agent provider: ${mainAgentSession.provider})`),
-        );
-      }
-      const projectPath = mainAgentSession.project_path ?? identity.project.project_path;
-      const agent = projectAgentsDb.getByName(identity.project.project_id, workerName);
-      if (!agent) {
-        const available = projectAgentsDb
-          .listByProject(identity.project.project_id)
-          .map((a) => a.name)
-          .join(', ');
-        return res.json(jsonRpcError(id, -32000, `WORKER_NOT_FOUND: ${workerName} (available: ${available || 'none'})`));
+    try {
+      if (tool === 'spawn_worker') {
+        const name = typeof args.name === 'string' ? args.name.trim() : '';
+        if (!name) return res.json(jsonRpcError(id, -32602, 'name required'));
+        const provider = typeof args.provider === 'string' && args.provider.trim() ? args.provider.trim() : undefined;
+        const prompt = typeof args.prompt === 'string' && args.prompt.trim() ? args.prompt.trim() : undefined;
+        const model = typeof args.model === 'string' && args.model.trim() ? args.model.trim() : undefined;
+        const firstMessage =
+          typeof args.firstMessage === 'string' && args.firstMessage.trim() ? args.firstMessage.trim() : undefined;
+        const out = await orchestrator.spawn({ rootSessionId, name, provider, prompt, model });
+        if (firstMessage) {
+          await orchestrator.dispatch({
+            rootSessionId,
+            workerSessionId: out.sessionId,
+            workerName: name,
+            message: firstMessage,
+            mode: 'async',
+            pm,
+          });
+        }
+        return res.json(jsonRpc(id, textResponse(JSON.stringify(out))));
       }
 
-      const report = (state: 'running' | 'completed' | 'failed', error?: string) => {
-        backgroundTaskRegistry.upsertOrchestrator({
-          workerId: agent.id,
-          parentSessionId: sid!,
-          provider: 'claude',
-          title: prompt.slice(0, 120),
-          state,
-          error,
+      if (tool === 'list_peers') {
+        const root = projectsDb.getProjectByMainAgentSessionId(rootSessionId);
+        const projectPath = root?.project_path;
+        const all = projectPath ? sessionsDb.getSessionsByProjectPath(projectPath) : [];
+        const peers = all
+          .filter((s) => !s.isArchived)
+          .map((s) => {
+            const isRoot = s.session_id === rootSessionId;
+            const running = workerTasksDb.runningTask(s.session_id);
+            const lastFinished = workerTasksDb.lastFinishedTask(s.session_id);
+            return {
+              sessionId: s.session_id,
+              name: s.custom_name ?? s.session_id.slice(0, 8),
+              provider: s.provider,
+              role: isRoot ? 'root' : 'worker',
+              busy: Boolean(running),
+              currentTask: running
+                ? {
+                    message: running.message.slice(0, 200),
+                    startedAt: running.started_at,
+                    taskId: running.task_id,
+                  }
+                : undefined,
+              lastTask: lastFinished
+                ? {
+                    message: lastFinished.message.slice(0, 200),
+                    result: lastFinished.result?.slice(0, 500),
+                    finishedAt: lastFinished.finished_at,
+                    state: lastFinished.state,
+                  }
+                : undefined,
+              queuedMessages: workerTasksDb.queueCount(s.session_id),
+              lastActivity: s.updated_at ?? s.created_at,
+            };
+          });
+        return res.json(jsonRpc(id, textResponse(JSON.stringify(peers, null, 2))));
+      }
+
+      if (tool === 'send_to_session') {
+        const targetId = typeof args.sessionId === 'string' ? args.sessionId.trim() : '';
+        const message = typeof args.message === 'string' ? args.message.trim() : '';
+        const mode = args.mode === 'sync' ? 'sync' : 'async';
+        if (!targetId || !message) {
+          return res.json(jsonRpcError(id, -32602, 'sessionId and message required'));
+        }
+        const target = sessionsDb.getSessionById(targetId);
+        if (!target) return res.json(jsonRpcError(id, -32000, 'target session not found'));
+        // worker 资格:必须是本 root 的直接子 worker(一层树约束)
+        if (target.parent_session_id !== rootSessionId || target.derive_kind !== 'manual') {
+          return res.json(
+            jsonRpcError(id, -32000, 'TARGET_NOT_WORKER: 目标必须是本项目主 Agent 直接派生的 worker session'),
+          );
+        }
+        const workerName = target.custom_name ?? targetId.slice(0, 8);
+        const out = await orchestrator.dispatch({
+          rootSessionId,
+          workerSessionId: targetId,
+          workerName,
+          message,
+          mode,
+          pm,
         });
-      };
-      report('running');
-      try {
-        const result = await dispatch.run({
-          projectId: identity.project.project_id,
-          mainAgentSessionId: sid!,
-          name: workerName,
-          prompt,
-          agentRow: {
-            id: agent.id,
-            providerSessionId: agent.provider_session_id,
-            prompt: agent.prompt,
-            description: agent.description,
-            tools: agent.tools,
-            model: agent.model,
-          },
-          // 员工权限沿用主 Agent 会话设置(URL query pm);缺失时执行器兜底 dontAsk。
-          permissionMode: readWorkerPermissionMode(req),
-          cwd: projectPath ?? process.cwd(),
-        });
-        projectAgentsDb.setProviderSessionId(agent.id, result.providerSessionId);
-        report('completed');
-        return res.json(jsonRpc(id, textResponse(result.reply || '(worker finished with no output)')));
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        report('failed', message);
-        return res.json(jsonRpcError(id, -32000, message));
+        if (mode === 'sync' && !out.queued) {
+          // sync:deliver 已在 dispatch 内完成并把结果写履历;从履历读回
+          const task = workerTasksDb.get(out.taskId);
+          return res.json(jsonRpc(id, textResponse(task?.result ?? task?.state ?? '(no output)')));
+        }
+        return res.json(jsonRpc(id, textResponse(JSON.stringify(out))));
       }
-    }
 
-    return res.json(jsonRpcError(id, -32602, `unknown tool: ${name}`));
+      if (tool === 'board_read') {
+        if (!deps.boardRead) return res.json(jsonRpcError(id, -32000, 'board not wired yet (Task 5)'));
+        return res.json(jsonRpc(id, textResponse(deps.boardRead())));
+      }
+
+      if (tool === 'board_update') {
+        if (!deps.boardUpdate) return res.json(jsonRpcError(id, -32000, 'board not wired yet (Task 5)'));
+        return res.json(jsonRpc(id, textResponse(deps.boardUpdate(args))));
+      }
+
+      return res.json(jsonRpcError(id, -32602, `unknown tool: ${tool}`));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return res.json(jsonRpcError(id, -32000, message));
+    }
   });
 
   return router;
