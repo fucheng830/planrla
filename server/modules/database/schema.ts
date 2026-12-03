@@ -226,6 +226,48 @@ CREATE TABLE IF NOT EXISTS team_messages (
 CREATE INDEX IF NOT EXISTS idx_team_messages_root_id ON team_messages(root_id, created_at);
 `;
 
+// REQ-065: worker 角色卡(spawn_worker 传了 prompt 才有行),派工时每轮重注入。
+export const SESSION_ROLES_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_roles (
+    session_id TEXT PRIMARY KEY,
+    role_prompt TEXT NOT NULL,
+    tools_json TEXT,
+    model TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+`;
+
+// REQ-065: worker 任务履历(派工一律落行;每 worker 保留最近 20 条滚动清理)。
+export const WORKER_TASKS_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS worker_tasks (
+    task_id TEXT PRIMARY KEY,
+    worker_session_id TEXT NOT NULL,
+    root_session_id TEXT NOT NULL,
+    message TEXT NOT NULL,
+    result TEXT,
+    state TEXT NOT NULL DEFAULT 'queued',
+    mode TEXT NOT NULL,
+    started_at DATETIME,
+    finished_at DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_worker_tasks_worker ON worker_tasks(worker_session_id, created_at DESC);
+`;
+
+// REQ-065: 消息排队(target busy 时入队,空闲按序消费)。
+export const WORKER_MESSAGE_QUEUE_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS worker_message_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_session_id TEXT NOT NULL,
+    message TEXT NOT NULL,
+    mode TEXT NOT NULL DEFAULT 'async',
+    status TEXT NOT NULL DEFAULT 'pending',
+    enqueued_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_wmq_target ON worker_message_queue(target_session_id, id);
+`;
+
 export const CALENDAR_EVENTS_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS calendar_events (
     id TEXT PRIMARY KEY,

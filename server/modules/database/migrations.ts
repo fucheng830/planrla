@@ -8,6 +8,9 @@ import {
   APP_CONFIG_TABLE_SCHEMA_SQL,
   LAST_SCANNED_AT_SQL,
   PROJECT_AGENTS_TABLE_SCHEMA_SQL,
+  SESSION_ROLES_TABLE_SCHEMA_SQL,
+  WORKER_TASKS_TABLE_SCHEMA_SQL,
+  WORKER_MESSAGE_QUEUE_TABLE_SCHEMA_SQL,
   PROJECTS_TABLE_SCHEMA_SQL,
   PUSH_SUBSCRIPTIONS_TABLE_SCHEMA_SQL,
   SESSIONS_TABLE_SCHEMA_SQL,
@@ -653,6 +656,11 @@ export const runMigrations = (db: Database) => {
 
     // REQ-063 员工代理(2026-12-02):项目级员工名册(角色卡+resume锚)。
     db.exec(PROJECT_AGENTS_TABLE_SCHEMA_SQL);
+
+    // REQ-065 session-as-worker(2026-12-03):worker 角色卡/任务履历/消息排队。
+    db.exec(SESSION_ROLES_TABLE_SCHEMA_SQL);
+    db.exec(WORKER_TASKS_TABLE_SCHEMA_SQL);
+    db.exec(WORKER_MESSAGE_QUEUE_TABLE_SCHEMA_SQL);
 
     // Backfill: kanban agent sessions used to be filed under their worktree
     // path (…/.worktree/kanban/<task>), registering fake projects. Move them

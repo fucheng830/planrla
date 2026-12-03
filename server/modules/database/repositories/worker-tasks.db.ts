@@ -1,0 +1,173 @@
+// REQ-065: worker 任务履历 + 消息队列。
+// 履历:派工一律落行,每 worker 保留最近 20 条滚动清理(finish 时顺手清)。
+// 队列:target busy 时入队(pending),dequeue 置 consuming,resetConsuming 供崩溃恢复。
+import { getConnection } from '@/modules/database/connection.js';
+
+export type WorkerTaskRow = {
+  task_id: string;
+  worker_session_id: string;
+  root_session_id: string;
+  message: string;
+  result: string | null;
+  state: 'queued' | 'running' | 'completed' | 'failed' | 'timeout';
+  mode: 'sync' | 'async';
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+};
+
+export type WorkerQueueRow = {
+  id: number;
+  target_session_id: string;
+  message: string;
+  mode: 'sync' | 'async';
+  status: 'pending' | 'consuming' | 'done';
+  enqueued_at: string;
+};
+
+const HISTORY_KEEP = 20;
+
+type TaskDbRow = WorkerTaskRow;
+type QueueDbRow = WorkerQueueRow;
+
+export const workerTasksDb = {
+  create(input: {
+    taskId: string;
+    workerSessionId: string;
+    rootSessionId: string;
+    message: string;
+    mode: 'sync' | 'async';
+  }): string {
+    getConnection()
+      .prepare(
+        `INSERT INTO worker_tasks (task_id, worker_session_id, root_session_id, message, mode, state)
+         VALUES (?, ?, ?, ?, ?, 'queued')`
+      )
+      .run(input.taskId, input.workerSessionId, input.rootSessionId, input.message, input.mode);
+    return input.taskId;
+  },
+
+  markRunning(taskId: string): void {
+    getConnection()
+      .prepare(`UPDATE worker_tasks SET state = 'running', started_at = CURRENT_TIMESTAMP WHERE task_id = ?`)
+      .run(taskId);
+  },
+
+  finish(taskId: string, out: { state: 'completed' | 'failed' | 'timeout'; result: string }): void {
+    getConnection()
+      .prepare(
+        `UPDATE worker_tasks SET state = ?, result = ?, finished_at = CURRENT_TIMESTAMP WHERE task_id = ?`
+      )
+      .run(out.state, out.result, taskId);
+    // 滚动清理:每 worker 只保留最近 HISTORY_KEEP 条
+    getConnection()
+      .prepare(
+        `DELETE FROM worker_tasks WHERE worker_session_id = (
+           SELECT worker_session_id FROM worker_tasks WHERE task_id = ?
+         ) AND task_id NOT IN (
+           SELECT task_id FROM worker_tasks
+           WHERE worker_session_id = (SELECT worker_session_id FROM worker_tasks WHERE task_id = ?)
+           ORDER BY rowid DESC LIMIT ?
+         )`
+      )
+      .run(taskId, taskId, HISTORY_KEEP);
+  },
+
+  get(taskId: string): WorkerTaskRow | null {
+    const row = getConnection()
+      .prepare('SELECT * FROM worker_tasks WHERE task_id = ? LIMIT 1')
+      .get(taskId) as TaskDbRow | undefined;
+    return row ?? null;
+  },
+
+  /** 该 worker 最近一条履历(任意终态/运行态)。 */
+  lastTask(workerSessionId: string): WorkerTaskRow | null {
+    const row = getConnection()
+      .prepare(
+        'SELECT *, rowid AS _rid FROM worker_tasks WHERE worker_session_id = ? ORDER BY rowid DESC LIMIT 1'
+      )
+      .get(workerSessionId) as TaskDbRow | undefined;
+    return row ?? null;
+  },
+
+  /** 该 worker 最近一条终态履历(完成/失败/超时)——list_peers 的 lastTask。 */
+  lastFinishedTask(workerSessionId: string): WorkerTaskRow | null {
+    const row = getConnection()
+      .prepare(
+        `SELECT * FROM worker_tasks WHERE worker_session_id = ? AND state IN ('completed','failed','timeout')
+         ORDER BY rowid DESC LIMIT 1`
+      )
+      .get(workerSessionId) as TaskDbRow | undefined;
+    return row ?? null;
+  },
+
+  /** 该 worker 正在执行的任务(busy 时 currentTask)。 */
+  runningTask(workerSessionId: string): WorkerTaskRow | null {
+    const row = getConnection()
+      .prepare(
+        `SELECT * FROM worker_tasks WHERE worker_session_id = ? AND state IN ('queued','running')
+         ORDER BY rowid DESC LIMIT 1`
+      )
+      .get(workerSessionId) as TaskDbRow | undefined;
+    return row ?? null;
+  },
+
+  /** 倒序履历(最新在前),封顶 limit。 */
+  history(workerSessionId: string, limit = HISTORY_KEEP): WorkerTaskRow[] {
+    return getConnection()
+      .prepare(
+        'SELECT *, rowid AS _rid FROM worker_tasks WHERE worker_session_id = ? ORDER BY rowid DESC LIMIT ?'
+      )
+      .all(workerSessionId, limit) as WorkerTaskRow[];
+  },
+
+  enqueue(input: { targetSessionId: string; message: string; mode: 'sync' | 'async' }): number {
+    const out = getConnection()
+      .prepare(
+        `INSERT INTO worker_message_queue (target_session_id, message, mode, status)
+         VALUES (?, ?, ?, 'pending')`
+      )
+      .run(input.targetSessionId, input.message, input.mode);
+    return Number(out.lastInsertRowid);
+  },
+
+  /** pending 计数(consuming 不算——正在跑的已经在 worker_tasks 里可见)。 */
+  queueCount(targetSessionId: string): number {
+    const row = getConnection()
+      .prepare(`SELECT COUNT(*) AS c FROM worker_message_queue WHERE target_session_id = ? AND status = 'pending'`)
+      .get(targetSessionId) as { c: number };
+    return row.c;
+  },
+
+  /** 取最旧 pending 一条并置 consuming;空返回 null。 */
+  dequeue(targetSessionId: string): WorkerQueueRow | null {
+    const row = getConnection()
+      .prepare(
+        `SELECT * FROM worker_message_queue
+         WHERE target_session_id = ? AND status = 'pending'
+         ORDER BY id ASC LIMIT 1`
+      )
+      .get(targetSessionId) as QueueDbRow | undefined;
+    if (!row) return null;
+    getConnection()
+      .prepare(`UPDATE worker_message_queue SET status = 'consuming' WHERE id = ?`)
+      .run(row.id);
+    return { ...row, status: 'consuming' };
+  },
+
+  markQueueDone(id: number): void {
+    getConnection().prepare(`UPDATE worker_message_queue SET status = 'done' WHERE id = ?`).run(id);
+  },
+
+  /** 崩溃恢复:consuming 回滚 pending(重新消费)。 */
+  resetConsuming(targetSessionId: string): void {
+    getConnection()
+      .prepare(`UPDATE worker_message_queue SET status = 'pending' WHERE target_session_id = ? AND status = 'consuming'`)
+      .run(targetSessionId);
+  },
+
+  /** 会话删除联动:清队列(履历保留——历史记录,见 spec §会话删除联动)。 */
+  cleanupQueueBySession(targetSessionId: string): void {
+    getConnection().prepare('DELETE FROM worker_message_queue WHERE target_session_id = ?').run(targetSessionId);
+  },
+};
