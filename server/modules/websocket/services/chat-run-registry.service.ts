@@ -80,6 +80,9 @@ const MAX_BUFFERED_EVENTS_PER_RUN = 5000;
  */
 const runs = new Map<string, ChatRun>();
 
+// REQ-065: run 首次终态订阅者(worker 编排驱动点)。
+const completionListeners: Array<(appSessionId: string, info: { exitCode: number; aborted?: boolean; silent?: boolean }) => void> = [];
+
 // 手机客户端推送钩子:任意会话 run 结束(桌面发起、手机发起、定时任务)都
 // 通过通知管线广播。手机侧 PushSocketService 收到后按前台/后台决定是否弹
 // 本地通知;Web Push 订阅(手机浏览器)走同一事件。userId 回退逻辑由
@@ -455,6 +458,30 @@ export const chatRunRegistry = {
     }
 
     run.writer.sendComplete(opts);
+
+    // REQ-065: 首次终态回调(worker 编排的队列消费/完成唤醒驱动点)。
+    // 订阅者异常互不阻断、也不影响 completeRun 本身。
+    for (const listener of completionListeners) {
+      try {
+        listener(appSessionId, { exitCode: opts.exitCode, aborted: opts.aborted, silent: opts.silent });
+      } catch {
+        // ignore subscriber errors
+      }
+    }
+  },
+
+  /**
+   * REQ-065: 订阅 run 首次终态(完成/失败/中止)。返回退订函数。
+   * 幂等语义:同一 run 只触发一次(completeRun 的 running 守卫保证)。
+   */
+  onComplete(listener: (appSessionId: string, info: { exitCode: number; aborted?: boolean; silent?: boolean }) => void): () => void {
+    completionListeners.push(listener);
+    return () => {
+      const index = completionListeners.indexOf(listener);
+      if (index >= 0) {
+        completionListeners.splice(index, 1);
+      }
+    };
   },
 
   /**
