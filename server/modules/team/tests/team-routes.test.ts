@@ -1,179 +1,216 @@
-// REQ-063: team MCP 路由单测。身份校验/roster/派工参数错误/busy 上报,
-// 全走注入假 dispatch,不打真 query(真实链路由 Archie 授权后的验收覆盖)。
+// REQ-065: team MCP 路由单测(五工具版)。身份校验/worker 资格/spawn/send/list_peers,
+// 全走注入假 orchestrator,不打真 provider(真实链路由验收覆盖)。隔离库。
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import express from 'express';
 import request from 'supertest';
 
-// 隔离库(名册 CRUD 落真表),统一走 database barrel。
 import {
   closeConnection,
   initializeDatabase,
-  projectAgentsDb,
   projectsDb,
   sessionsDb,
 } from '@/modules/database/index.js';
 import { createTeamMcpRouter } from '@/modules/team/index.js';
+import type { Orchestrator } from '@/modules/team/orchestrator.js';
 
 async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promise<void> {
-  const previousDatabasePath = process.env.DATABASE_PATH;
-  const tempDirectory = await mkdtemp(path.join(tmpdir(), 'team-mcp-'));
-  process.env.DATABASE_PATH = path.join(tempDirectory, 'auth.db');
+  const prev = process.env.DATABASE_PATH;
+  const dir = await mkdtemp(path.join(tmpdir(), 'team-mcp-'));
+  process.env.DATABASE_PATH = path.join(dir, 'auth.db');
   closeConnection();
   await initializeDatabase();
   try {
     await runTest();
   } finally {
     closeConnection();
-    if (previousDatabasePath === undefined) {
-      delete process.env.DATABASE_PATH;
-    } else {
-      process.env.DATABASE_PATH = previousDatabasePath;
-    }
-    await rm(tempDirectory, { recursive: true, force: true });
+    if (prev === undefined) delete process.env.DATABASE_PATH;
+    else process.env.DATABASE_PATH = prev;
+    await rm(dir, { recursive: true, force: true });
   }
 }
 
-type FakeDispatch = {
-  isBusy(projectId: string, name: string): boolean;
-  run(input: Record<string, unknown>): Promise<{ reply: string; providerSessionId: string; appSessionId: string }>;
-};
-
-function makeFakeDispatch(reply = '员工干完了') {
-  const calls: Array<Record<string, unknown>> = [];
-  const dispatch: FakeDispatch = {
-    isBusy: (_projectId, name) => name === '忙员工',
-    run: async (input) => {
-      calls.push(input);
-      return { reply, providerSessionId: 'prov-new', appSessionId: 'app-worker' };
+function makeFakeOrchestrator() {
+  const dispatchCalls: Array<Record<string, unknown>> = [];
+  const spawnCalls: Array<Record<string, unknown>> = [];
+  const orch: Orchestrator = {
+    dispatch: async (input: { workerSessionId: string; workerName: string; message: string; mode: string; pm?: string; rootSessionId: string }) => {
+      dispatchCalls.push(input as Record<string, unknown>);
+      return { taskId: 'task-1', queued: false };
     },
-  };
-  return { dispatch, calls };
+    spawn: async (input: { rootSessionId: string; name: string; provider?: string; prompt?: string; model?: string; tools?: string[] | null }) => {
+      spawnCalls.push(input as Record<string, unknown>);
+      return { sessionId: 'w-new', name: input.name, provider: input.provider ?? 'claude' };
+    },
+    recover: async () => {},
+    onWorkerFinished: () => {},
+    tryDispatchQueue: async () => {},
+  } as unknown as Orchestrator;
+  return { orch, dispatchCalls, spawnCalls };
 }
 
-function seedMainAgentWorld() {
-  // 项目 + 主 Agent 会话(绑定)+ 一名 claude 员工。
+function seedWorld() {
   const project = projectsDb.createProjectPath('C:\\workspace\\team-mcp-demo').project!;
   sessionsDb.createAppSession('ma-app-1', 'claude', 'C:\\workspace\\team-mcp-demo');
   sessionsDb.assignProviderSessionId('ma-app-1', 'ma-prov-1');
   projectsDb.setProjectMainAgent('C:\\workspace\\team-mcp-demo', 'ma-app-1');
-  projectAgentsDb.create({
-    projectId: project.project_id,
-    name: '1号员工',
-    description: '干杂活',
-    prompt: '你是1号',
-    tools: ['Read'],
-    model: 'haiku',
+  // 一名 worker session(直接子会话)
+  sessionsDb.deriveSession({
+    provider: 'claude',
+    projectPath: 'C:\\workspace\\team-mcp-demo',
+    parentSessionId: 'ma-app-1',
+    deriveKind: 'manual',
   });
-  projectAgentsDb.create({
-    projectId: project.project_id,
-    name: '忙员工',
-    description: '演示 busy',
-    prompt: '你是忙员工',
-    tools: null,
-    model: null,
-  });
-  return project.project_id;
+  // deriveSession 生成随机 id,查回它
+  const worker = sessionsDb
+    .getSessionsByProjectPath('C:\\workspace\\team-mcp-demo')
+    .find((s) => s.parent_session_id === 'ma-app-1');
+  sessionsDb.updateSessionCustomName(worker!.session_id, '1号员工');
+  return { projectId: project.project_id, workerId: worker!.session_id };
 }
 
-function appFor(dispatch: FakeDispatch, projectId: string) {
+function appFor(orch: Orchestrator, opts: { boardWired?: boolean } = {}) {
   const app = express();
   app.use(express.json());
-  app.use('/api/mcp/team', createTeamMcpRouter({
-    identity: { getProjectByMainAgentSessionId: (sid) => (sid === 'ma-app-1' ? projectsDb.getProjectById(projectId) : null) },
-    dispatch: dispatch as never,
-  }));
+  app.use(
+    '/api/mcp/team',
+    createTeamMcpRouter({
+      identity: {
+        getProjectByMainAgentSessionId: (sid) =>
+          sid === 'ma-app-1' ? projectsDb.getProjectById(WORLD.projectId ?? '') : null,
+      },
+      orchestrator: orch,
+      ...(opts.boardWired
+        ? { boardRead: () => '[]', boardUpdate: (a) => `ok:${String(a.action)}` }
+        : {}),
+    }),
+  );
   return app;
 }
+
+const WORLD = { projectId: null as string | null, workerId: null as string | null };
 
 const call = (app: express.Express, body: Record<string, unknown>, url = '/') =>
   request(app).post(`/api/mcp/team${url}`).send(body);
 
+function resetWorld() {
+  WORLD.projectId = null;
+  WORLD.workerId = null;
+}
+
 test('假 sid 被拒(身份校验)', async () => {
   await withIsolatedDatabase(async () => {
-    const projectId = seedMainAgentWorld();
-    const { dispatch } = makeFakeDispatch();
-    const app = appFor(dispatch, projectId);
-    const res = await call(app, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'roster', arguments: {} } }, '?sid=ghost');
+    resetWorld();
+    const w = seedWorld();
+    WORLD.projectId = w.projectId;
+    WORLD.workerId = w.workerId;
+    const { orch } = makeFakeOrchestrator();
+    const app = appFor(orch);
+    const res = await call(app, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_peers', arguments: {} } }, '?sid=ghost');
     assert.equal(res.body.error.message, 'not a main agent session');
   });
 });
 
-test('roster 返回名册与 busy 状态', async () => {
+test('tools/list 返回五工具', async () => {
   await withIsolatedDatabase(async () => {
-    const projectId = seedMainAgentWorld();
-    const { dispatch } = makeFakeDispatch();
-    const app = appFor(dispatch, projectId);
-    const res = await call(app, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'roster', arguments: {} } }, '?sid=ma-app-1');
-    const roster = JSON.parse(res.body.result.content[0].text) as Array<{ name: string; busy: boolean; model: string | null }>;
-    assert.deepEqual(roster.map((a) => a.name).sort(), ['1号员工', '忙员工']);
-    assert.equal(roster.find((a) => a.name === '忙员工')?.busy, true);
-    assert.equal(roster.find((a) => a.name === '1号员工')?.model, 'haiku');
+    resetWorld();
+    const w = seedWorld();
+    WORLD.projectId = w.projectId;
+    WORLD.workerId = w.workerId;
+    const { orch } = makeFakeOrchestrator();
+    const app = appFor(orch);
+    const res = await call(app, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    const names = res.body.result.tools.map((t: { name: string }) => t.name).sort();
+    assert.deepEqual(names, ['board_read', 'board_update', 'list_peers', 'send_to_session', 'spawn_worker']);
   });
 });
 
-test('dispatch_agent:完整角色卡+权限模式交给 dispatch,结果回传', async () => {
+test('spawn_worker: 调 orchestrator.spawn 并返回结果', async () => {
   await withIsolatedDatabase(async () => {
-    const projectId = seedMainAgentWorld();
-    const { dispatch, calls } = makeFakeDispatch();
-    const app = appFor(dispatch, projectId);
+    resetWorld();
+    const w = seedWorld();
+    WORLD.projectId = w.projectId;
+    WORLD.workerId = w.workerId;
+    const { orch, spawnCalls } = makeFakeOrchestrator();
+    const app = appFor(orch);
     const res = await call(app, {
       jsonrpc: '2.0', id: 3, method: 'tools/call',
-      params: { name: 'dispatch_agent', arguments: { name: '1号员工', prompt: '做X' } },
-    }, '?sid=ma-app-1&pm=bypassPermissions');
-    assert.equal(res.body.result.content[0].text, '员工干完了');
-    const input = calls[0] as {
-      name: string; prompt: string; permissionMode?: string;
-      agentRow: { prompt: string; tools: string[] | null; model: string | null };
-    };
-    assert.equal(input.name, '1号员工');
-    assert.equal(input.agentRow.prompt, '你是1号');
-    assert.deepEqual(input.agentRow.tools, ['Read']);
-    assert.equal(input.agentRow.model, 'haiku');
-    assert.equal(input.permissionMode, 'bypassPermissions');
-  });
-});
-
-test('dispatch_agent:无名册员工报 WORKER_NOT_FOUND 并列可用名', async () => {
-  await withIsolatedDatabase(async () => {
-    const projectId = seedMainAgentWorld();
-    const { dispatch } = makeFakeDispatch();
-    const app = appFor(dispatch, projectId);
-    const res = await call(app, {
-      jsonrpc: '2.0', id: 4, method: 'tools/call',
-      params: { name: 'dispatch_agent', arguments: { name: 'ghost', prompt: '做X' } },
+      params: { name: 'spawn_worker', arguments: { name: '2号员工', provider: 'codex' } },
     }, '?sid=ma-app-1');
-    assert.match(res.body.error.message, /WORKER_NOT_FOUND: ghost/);
-    assert.match(res.body.error.message, /1号员工/);
-    assert.match(res.body.error.message, /忙员工/);
+    assert.equal(res.body.result.content[0].text.includes('w-new'), true);
+    assert.equal(spawnCalls.length, 1);
+    assert.equal(spawnCalls[0].provider, 'codex');
   });
 });
 
-test('dispatch_agent:非法 pm 参数不透传(执行器兜底)', async () => {
+test('send_to_session: worker 资格校验 + dispatch 调用', async () => {
   await withIsolatedDatabase(async () => {
-    const projectId = seedMainAgentWorld();
-    const { dispatch, calls } = makeFakeDispatch();
-    const app = appFor(dispatch, projectId);
-    await call(app, {
+    resetWorld();
+    const w = seedWorld();
+    WORLD.projectId = w.projectId;
+    WORLD.workerId = w.workerId;
+    const { orch, dispatchCalls } = makeFakeOrchestrator();
+    const app = appFor(orch);
+    // 合法 worker
+    const ok = await call(app, {
+      jsonrpc: '2.0', id: 4, method: 'tools/call',
+      params: { name: 'send_to_session', arguments: { sessionId: (WORLD.workerId!), message: '做X', mode: 'async' } },
+    }, '?sid=ma-app-1');
+    assert.equal(ok.body.result.content[0].text.includes('task-1'), true);
+    assert.equal(dispatchCalls.length, 1);
+    // 非 worker 目标(root 自己)被拒
+    const bad = await call(app, {
       jsonrpc: '2.0', id: 5, method: 'tools/call',
-      params: { name: 'dispatch_agent', arguments: { name: '1号员工', prompt: '做X' } },
-    }, '?sid=ma-app-1&pm=EvilMode');
-    assert.equal((calls[0] as { permissionMode?: string }).permissionMode, undefined);
+      params: { name: 'send_to_session', arguments: { sessionId: 'ma-app-1', message: 'hi' } },
+    }, '?sid=ma-app-1');
+    assert.match(bad.body.error.message, /TARGET_NOT_WORKER/);
   });
 });
 
-test('initialize/tools_list 正常应答', async () => {
+test('list_peers: 返回 root+worker 含角色与忙闲', async () => {
   await withIsolatedDatabase(async () => {
-    const projectId = seedMainAgentWorld();
-    const { dispatch } = makeFakeDispatch();
-    const app = appFor(dispatch, projectId);
-    const init = await call(app, { jsonrpc: '2.0', id: 6, method: 'initialize' });
-    assert.equal(init.body.result.serverInfo.name, 'planrla-team');
-    const list = await call(app, { jsonrpc: '2.0', id: 7, method: 'tools/list' });
-    assert.deepEqual(list.body.result.tools.map((t: { name: string }) => t.name).sort(), ['dispatch_agent', 'roster']);
+    resetWorld();
+    const w = seedWorld();
+    WORLD.projectId = w.projectId;
+    WORLD.workerId = w.workerId;
+    const { orch } = makeFakeOrchestrator();
+    const app = appFor(orch);
+    const res = await call(app, {
+      jsonrpc: '2.0', id: 6, method: 'tools/call',
+      params: { name: 'list_peers', arguments: {} },
+    }, '?sid=ma-app-1');
+    const peers = JSON.parse(res.body.result.content[0].text);
+    assert.equal(peers.length, 2);
+    const root = peers.find((p: { role: string }) => p.role === 'root');
+    const worker = peers.find((p: { role: string }) => p.role === 'worker');
+    assert.equal(root.sessionId, 'ma-app-1');
+    assert.equal(worker.name, '1号员工');
+    assert.equal(worker.busy, false);
+  });
+});
+
+test('board 未接线时报错;接线后透传', async () => {
+  await withIsolatedDatabase(async () => {
+    resetWorld();
+    const w = seedWorld();
+    WORLD.projectId = w.projectId;
+    WORLD.workerId = w.workerId;
+    const { orch } = makeFakeOrchestrator();
+    const appUnwired = appFor(orch);
+    const res1 = await call(appUnwired, {
+      jsonrpc: '2.0', id: 7, method: 'tools/call',
+      params: { name: 'board_read', arguments: {} },
+    }, '?sid=ma-app-1');
+    assert.match(res1.body.error.message, /not wired/);
+    const appWired = appFor(orch, { boardWired: true });
+    const res2 = await call(appWired, {
+      jsonrpc: '2.0', id: 8, method: 'tools/call',
+      params: { name: 'board_update', arguments: { action: 'create', title: '卡' } },
+    }, '?sid=ma-app-1');
+    assert.equal(res2.body.result.content[0].text, 'ok:create');
   });
 });

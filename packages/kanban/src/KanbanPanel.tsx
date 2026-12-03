@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useKanban } from './KanbanContext';
 import { Board } from './Board';
+import { TruthBoard } from './TruthBoard';
 import { CreateTaskDialog } from './CreateTaskDialog';
 import { ParsePrdDialog } from './ParsePrdDialog';
 import { TaskTemplateEditor } from './TaskTemplateEditor';
@@ -20,6 +21,8 @@ export function KanbanPanel({ isVisible }: { isVisible: boolean }) {
   const [showTemplates, setShowTemplates] = useState(false);
   const [showSchedules, setShowSchedules] = useState(false);
   const [showParsePrd, setShowParsePrd] = useState(false);
+  // REQ-065: SDLC 流水 / 任务真相源 双视图。
+  const [view, setView] = useState<'sdlc' | 'truth'>('sdlc');
 
   return (
     <div className={`${isVisible ? 'block' : 'hidden'} h-full`}>

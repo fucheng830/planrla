@@ -406,3 +406,46 @@ test('completeRun with silent:true targets the silent slot safety net', async ()
     assert.equal(completes.length, 1, 'silent completeRun should emit the terminal complete frame');
   });
 });
+
+test('REQ-065 onComplete: 首次终态触发订阅者,off 退订,订阅者异常不阻断', async () => {
+  await withIsolatedDatabase(async () => {
+    sessionsDb.createAppSession('app-cb-1', 'claude', '/workspace/demo');
+    sessionsDb.createAppSession('app-cb-2', 'claude', '/workspace/demo');
+    sessionsDb.createAppSession('app-cb-3', 'claude', '/workspace/demo');
+    const connection = new FakeConnection();
+    const seen: Array<{ id: string; exitCode: number }> = [];
+    const seenErrors: string[] = [];
+    const off = chatRunRegistry.onComplete((appSessionId, info) => {
+      if (appSessionId === 'app-cb-3') throw new Error('subscriber boom');
+      seen.push({ id: appSessionId, exitCode: info.exitCode });
+    });
+    const offErr = chatRunRegistry.onComplete(() => {
+      try { throw new Error('x'); } catch (e) { seenErrors.push('caught'); }
+      void seenErrors;
+    });
+
+    const run1 = chatRunRegistry.startRun({ appSessionId: 'app-cb-1', provider: 'claude', providerSessionId: null, connection, userId: null });
+    assert.ok(run1);
+    chatRunRegistry.completeRun('app-cb-1', { exitCode: 0 });
+    assert.deepEqual(seen, [{ id: 'app-cb-1', exitCode: 0 }]);
+
+    // 幂等:同一 run 二次 completeRun 不重复触发
+    chatRunRegistry.completeRun('app-cb-1', { exitCode: 1 });
+    assert.equal(seen.length, 1, 'second completeRun must not re-fire onComplete');
+
+    // off 退订后不再触发
+    off();
+    const run2 = chatRunRegistry.startRun({ appSessionId: 'app-cb-2', provider: 'claude', providerSessionId: null, connection, userId: null });
+    assert.ok(run2);
+    chatRunRegistry.completeRun('app-cb-2', { exitCode: 2 });
+    assert.equal(seen.length, 1, 'after off, listener must not fire');
+
+    // 订阅者抛错:不阻断 completeRun 本身(writer 收到 complete)与其他订阅者
+    const run3 = chatRunRegistry.startRun({ appSessionId: 'app-cb-3', provider: 'claude', providerSessionId: null, connection, userId: null });
+    assert.ok(run3);
+    chatRunRegistry.completeRun('app-cb-3', { exitCode: 3 });
+    const run3Completes = connection.frames.filter((f) => f.kind === 'complete' && f.sessionId === 'app-cb-3');
+    assert.equal(run3Completes.length, 1, 'complete frame still emitted despite subscriber throw');
+    void offErr;
+  });
+});

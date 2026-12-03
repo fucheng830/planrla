@@ -14,9 +14,9 @@ import Database from 'better-sqlite3';
 import bcrypt from 'bcrypt';
 
 import { AppError, WORKSPACES_ROOT, getOpenCodeDatabasePath, validateWorkspacePath } from '@/shared/utils.js';
-import { closeSessionsWatcher, initializeSessionsWatcher } from '@/modules/providers/index.js';
+import { closeSessionsWatcher, initializeSessionsWatcher, sessionsService } from '@/modules/providers/index.js';
 import { providerMcpService } from '@/modules/providers/services/mcp.service.js';
-import { createWebSocketServer } from '@/modules/websocket/index.js';
+import { createWebSocketServer, chatRunRegistry } from '@/modules/websocket/index.js';
 
 import { getConnectableHost } from '../shared/networkHosts.js';
 
@@ -90,7 +90,10 @@ import {
 import { createA2aMcpRouter } from './modules/a2a/mcp.route.js';
 import { createA2aInboundRouter } from './modules/a2a/inbound.route.js';
 import { createA2aConfigRouter } from './modules/a2a/config.route.js';
-import { createTeamMcpRouter } from './modules/team/index.js';
+import { createTeamMcpRouter, createOrchestrator } from './modules/team/index.js';
+import { deliverToSession } from './modules/team/deliver.js';
+import { createBoardRouter } from './modules/board/index.js';
+import { initializeDatabase, projectsDb, sessionsDb, userDb  } from './modules/database/index.js';
 import { startA2aDiscovery } from './modules/a2a/discovery.service.js';
 import { runSessionSearchBootstrap } from './modules/search/session-search-indexer.js';
 import voiceRoutes from './voice-proxy.js';
@@ -98,7 +101,6 @@ import browserUseRoutes from './modules/browser-use/browser-use.routes.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
 import { startEnabledPluginServers, stopAllPlugins, getPluginPort } from './utils/plugin-process-manager.js';
-import { initializeDatabase, projectsDb, sessionsDb, userDb } from './modules/database/index.js';
 import { configureWebPush } from './services/vapid-keys.js';
 import { validateApiKey, authenticateToken, authenticateWebSocket } from './middleware/auth.js';
 import { enforceCommercialLicense } from './services/commercial-license.js';
@@ -303,10 +305,77 @@ app.use('/api/mcp/kanban', createKanbanMcpRouter({ getKanban: () => getKanban() 
 // same pattern middleware/auth.js uses in platform mode.
 app.use('/api/mcp/a2a', createA2aMcpRouter({ getUserId: () => userDb.getFirstUser()?.id ?? null }));
 
-// REQ-063 main-agent team tools (roster/dispatch_agent). The URL carries sid;
-// every tool call revalidates that it is still bound as a project's main agent.
+// REQ-065 session-as-worker orchestration wiring: deliver (A2A S3-isomorphic)
+// + completion callback drives queue consumption and root wakeup.
+const workerOrchestrator = createOrchestrator({
+  deliver: (workerSessionId, message, pm) => deliverToSession({ appSessionId: workerSessionId, message, pm }),
+  notifyRoot: (rootSessionId, message, pm) =>
+    deliverToSession({ appSessionId: rootSessionId, message, pm, timeoutMs: 300_000 }),
+  notifyRoot: (rootSessionId, message, pm) =>
+    deliverToSession({ appSessionId: rootSessionId, message, pm }),
+  isBusy: (appSessionId) => chatRunRegistry.isProcessing(appSessionId),
+  isRootSession: (appSessionId) => Boolean(projectsDb.getProjectByMainAgentSessionId(appSessionId)),
+  isCallerWorker: (appSessionId) => {
+    const row = sessionsDb.getSessionById(appSessionId);
+    return Boolean(row && row.parent_session_id);
+  },
+  countActiveWorkers: (rootSessionId) => {
+    const root = sessionsDb.getSessionById(rootSessionId);
+    if (!root?.project_path) return 0;
+    return sessionsDb.getSessionsByProjectPath(root.project_path)
+      .filter((s) => s.parent_session_id === rootSessionId && !s.isArchived).length;
+  },
+  deriveSession: (input) => sessionsService.deriveSession({
+    provider: input.provider,
+    projectPath: input.projectPath,
+    parentSessionId: input.parentSessionId,
+    deriveKind: input.deriveKind,
+  }).sessionId,
+  setCustomName: (sessionId, name) => sessionsDb.updateSessionCustomName(sessionId, name),
+  upsertRole: (input) => {
+    sessionRolesDb.upsert(input);
+  },
+  hasCustomNameConflict: (projectPath, name) => sessionsDb
+    .getSessionsByProjectPath(projectPath)
+    .some((s) => s.custom_name === name && !s.isArchived),
+  getProjectPath: (rootSessionId) => sessionsDb.getSessionById(rootSessionId)?.project_path ?? undefined,
+  getProjectDisplayName: (rootSessionId) => {
+    const root = sessionsDb.getSessionById(rootSessionId);
+    const p = root?.project_path ? projectsDb.getProjectPath(root.project_path) : null;
+    return p?.custom_project_name || p?.project_path?.split(/[\/]/).pop() || 'project';
+  },
+  getRootName: (rootSessionId) => sessionsDb.getSessionById(rootSessionId)?.custom_name ?? 'root',
+  listWorkersOf: (rootSessionId) => {
+    const root = sessionsDb.getSessionById(rootSessionId);
+    if (!root?.project_path) return [];
+    return sessionsDb.getSessionsByProjectPath(root.project_path)
+      .filter((s) => s.parent_session_id === rootSessionId && !s.isArchived)
+      .map((s) => ({ id: s.session_id, name: s.custom_name ?? s.session_id.slice(0, 8), provider: s.provider }));
+  },
+  maxWorkers: Number(process.env.PLANRLA_MAX_WORKERS || 8),
+});
+
+chatRunRegistry.onComplete((appSessionId) => {
+  workerOrchestrator.onWorkerFinished(appSessionId);
+});
+
 app.use('/api/mcp/team', createTeamMcpRouter({
   identity: { getProjectByMainAgentSessionId: (sid) => projectsDb.getProjectByMainAgentSessionId(sid) },
+  orchestrator: workerOrchestrator,
+}));
+
+// REQ-065 board truth-source REST (auth-gated like /api/projects).
+app.use('/api/board', authenticateToken, createBoardRouter({
+  dispatchCard: async ({ rootSessionId, workerSessionId, workerName, message }) => {
+    return workerOrchestrator.dispatch({
+      rootSessionId,
+      workerSessionId,
+      workerName,
+      message,
+      mode: 'async',
+      pm: undefined,
+    });
+  },
 }));
 
 // A2A inbound endpoint (REQ-020 S2, Task 5). Mounted BEFORE auth, alongside

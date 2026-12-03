@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, Check, Copy, Crown, Edit2, Folder, FolderOpen, GitBranch, Network, Pin, PinOff, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Archive, Bot, Check, Copy, Crown, Edit2, Folder, FolderOpen, GitBranch, Network, Pin, PinOff, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { Badge, Button, Dialog, DialogContent, DialogTitle } from '../../../../shared/view/ui';
@@ -306,6 +306,7 @@ export default function SidebarSessionItem({
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1 truncate text-xs font-medium text-workbench-ink">{sessionView.sessionName}</div>
                 {isMainAgent && <Crown className="h-3 w-3 shrink-0 text-primary" aria-label={t('contextMenu.mainAgentBadge', '主 Agent')} />}
+                {session.deriveKind === 'manual' && !isMainAgent && <Bot className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="worker" />}
                 {compactSessionAge && (
                   <span className="ml-auto flex-shrink-0 text-[11px] text-workbench-subtle">{compactSessionAge}</span>
                 )}
@@ -378,6 +379,7 @@ export default function SidebarSessionItem({
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <div className="min-w-0 flex-1 truncate text-sm text-foreground">{sessionView.sessionName}</div>
                 {isMainAgent && <Crown className="h-3 w-3 shrink-0 text-primary" aria-label={t('contextMenu.mainAgentBadge', '主 Agent')} />}
+                {session.deriveKind === 'manual' && !isMainAgent && <Bot className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="worker" />}
                 {isProcessing ? (
                   <span className="flex-shrink0 ml-auto flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center">
                     <span className="h-3 w-3 animate-spin rounded-full border border-muted-foreground/30 border-t-muted-foreground" />
