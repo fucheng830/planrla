@@ -12,6 +12,8 @@ import { buildSessionTree, aggregateStatus } from '../../utils/sessionTree';
 import type { SessionTreeNode } from '../../utils/sessionTree';
 
 import SidebarSessionItem from './SidebarSessionItem';
+import { useWorkerSummariesBatch } from './WorkerTaskBadge';
+import { summaryToLite, rootAggregateBadge } from './workerVisuals';
 
 type SidebarProjectSessionsProps = {
   project: Project;
@@ -132,6 +134,20 @@ export default function SidebarProjectSessions({
     [sessions, activeSessions, completedSessions],
   );
 
+  // REQ-065b: 可见 worker 的批量摘要(15s 轮询)。root 派生聚合徽标,
+  // worker 行派生两行制摘要+状态点。worker 判定与 REQ-065 一致(manual+parent=root)。
+  const mainAgentSessionId = project.mainAgentSessionId ?? null;
+  const workerIds = useMemo(
+    () =>
+      mainAgentSessionId
+        ? sessions
+            .filter((s) => s.deriveKind === 'manual' && s.parentSessionId === mainAgentSessionId)
+            .map((s) => s.id)
+        : [],
+    [sessions, mainAgentSessionId],
+  );
+  const workerSummaries = useWorkerSummariesBatch(workerIds, isExpanded && workerIds.length > 0);
+
   if (!isExpanded) {
     return null;
   }
@@ -151,6 +167,13 @@ export default function SidebarProjectSessions({
     const hasChildren = node.children.length > 0;
     const isSubtreeOpen = expandedSubtrees.has(node.id);
     const session = node as SessionWithProvider;
+    // REQ-065b: root 节点派生聚合徽标「N在跑·M待」(整树 summary 一次派生)。
+    const isRootNode = mainAgentSessionId === session.id;
+    const rootBadge = isRootNode
+      ? rootAggregateBadge(
+          workerIds.map((id) => (workerSummaries[id] ? summaryToLite(workerSummaries[id]) : { state: 'idle' as const, queued: 0 })),
+        )
+      : null;
 
     return (
       <div key={session.id}>
@@ -172,6 +195,8 @@ export default function SidebarProjectSessions({
           onSessionSelect={onSessionSelect}
           onDeleteSession={onDeleteSession}
           onForkSession={onForkSession}
+          workerSummaries={workerSummaries}
+          rootBadge={rootBadge}
           t={t}
         />
         {hasChildren && (

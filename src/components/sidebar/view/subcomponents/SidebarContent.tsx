@@ -16,9 +16,9 @@ import type { SessionTaskStatus } from '../../../../shared/taskStatus';
 import SessionTaskStatusBadge from '../../../../shared/SessionTaskStatusBadge';
 import type { ReleaseInfo } from '../../../../types/sharedTypes';
 import type { ConversationSearchResults, SearchProgress } from '../../hooks/useSidebarController';
-import type { ArchivedProjectListItem, ArchivedSessionListItem, SidebarSearchMode, RecentSessionItem  } from '../../types/types';
+import type { ArchivedProjectListItem, ArchivedSessionListItem, SidebarSearchMode  } from '../../types/types';
 import SessionProviderLogo from '../../../llm-logo-provider/SessionProviderLogo';
-import { getAllSessions, getSessionDate, getSessionName } from '../../utils/utils';
+import { getAllSessions, getSessionDate } from '../../utils/utils';
 import FileTree from '../../../file-tree/view/FileTree';
 import { WorkbenchRail } from '../../../workbench';
 
@@ -61,12 +61,6 @@ type ArchivedSessionGroup = {
   isProjectArchived: boolean;
   sessions: ArchivedSessionListItem[];
   latestActivity: string | null;
-};
-
-type ConversationListItem = {
-  project: Project;
-  session: ReturnType<typeof getAllSessions>[number];
-  lastActivityTime: number;
 };
 
 /**
@@ -132,229 +126,6 @@ function formatCompactArchivedAge(dateString: string | null): string {
   return `${Math.floor(diffInHours / 24)}d`;
 }
 
-type FlatSessionRowProps = {
-  project: Project;
-  session: ReturnType<typeof getAllSessions>[number];
-  sessionTitle: string;
-  age: string;
-  status: SessionTaskStatus;
-  isSelected: boolean;
-  onClick: () => void;
-  onDeleteSession: (projectId: string, sessionId: string, title: string, provider: LLMProvider) => void;
-  onSaveEditingSession: (projectId: string, sessionId: string, name: string, provider: LLMProvider) => void;
-  onRefresh: () => void;
-  /** 紧凑单行布局(「最近」分组用):provider+标题+项目+年龄一行,高度对齐原版最近行。 */
-  compact?: boolean;
-  t: TFunction;
-};
-
-/**
- * 会话标签页(sessions-first 视图)的会话行 —— 与项目树里的 SidebarSessionItem
- * 使用同一 ContextMenu 组件与同一组菜单项,保证两个视图的右键交互一致。
- */
-function FlatSessionRow({
-  project,
-  session,
-  sessionTitle,
-  age,
-  status,
-  isSelected,
-  onClick,
-  onDeleteSession,
-  onSaveEditingSession,
-  onRefresh,
-  compact = false,
-  t,
-}: FlatSessionRowProps) {
-  const provider = session.__provider;
-  const a2aDelegate = useA2aDelegate();
-  const serverA2aExposed = Boolean((session as { a2a_exposed?: unknown }).a2a_exposed);
-  const a2aExposed = a2aDelegate.isExposed(session.id, serverA2aExposed);
-  const a2aPending = a2aDelegate.isPending(session.id);
-
-  const { openSettings } = usePaletteOps();
-  const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [renameValue, setRenameValue] = useState('');
-
-  const isPinned = Boolean((session as { isPinned?: unknown }).isPinned);
-  const jsonlPath = ((session as { jsonlPath?: unknown }).jsonlPath as string | null | undefined) ?? null;
-  const isDesktop = typeof window !== 'undefined' && Boolean(window.electronAPI);
-
-  const flashCopied = (label: string) => {
-    setCopiedLabel(label);
-    window.setTimeout(() => setCopiedLabel((current) => (current === label ? null : current)), 1200);
-  };
-
-  const handleCopy = async (text: string | null | undefined, label: string) => {
-    if (!text) return;
-    if (await copyTextToClipboard(text)) flashCopied(label);
-  };
-
-  const actions: ContextMenuAction[] = [
-    {
-      key: 'a2a',
-      icon: Network,
-      label: a2aExposed ? t('tooltips.a2aDelegateEnabled') : t('tooltips.a2aDelegate'),
-      onSelect: () => void a2aDelegate.toggle(session.id, !a2aExposed),
-      isDisabled: a2aPending,
-    },
-    {
-      key: 'rename',
-      icon: Edit2,
-      label: t('tooltips.editSessionName'),
-      onSelect: () => {
-        setRenameValue(sessionTitle);
-        setRenameOpen(true);
-      },
-    },
-    {
-      key: 'pin',
-      icon: isPinned ? PinOff : Pin,
-      label: isPinned ? t('contextMenu.unpinSession', 'Unpin') : t('contextMenu.pinSession', 'Pin'),
-      onSelect: () => {
-        void api.toggleSessionPin(session.id).then(() => onRefresh());
-      },
-      showDividerBefore: true,
-    },
-    {
-      key: 'archive',
-      icon: Archive,
-      label: t('contextMenu.archiveSession', 'Archive'),
-      onSelect: () => onDeleteSession(project.projectId, session.id, sessionTitle, provider),
-      isDanger: true,
-      showDividerBefore: true,
-    },
-    {
-      key: 'copyId',
-      icon: Copy,
-      label: copiedLabel === 'id' ? t('contextMenu.copied', 'Copied!') : t('contextMenu.copySessionId', 'Copy session ID'),
-      onSelect: () => void handleCopy(session.id, 'id'),
-      showDividerBefore: true,
-    },
-    {
-      key: 'copyPath',
-      icon: Copy,
-      label: copiedLabel === 'path' ? t('contextMenu.copied', 'Copied!') : t('contextMenu.copyPath', 'Copy path'),
-      onSelect: () => void handleCopy(project.fullPath, 'path'),
-    },
-    ...(jsonlPath
-      ? [{
-          key: 'copyLog',
-          icon: Copy,
-          label: copiedLabel === 'log' ? t('contextMenu.copied', 'Copied!') : t('contextMenu.copyLogPath', 'Copy log path'),
-          onSelect: () => void handleCopy(jsonlPath, 'log'),
-        } satisfies ContextMenuAction]
-      : []),
-    ...(isDesktop
-      ? [{
-          key: 'explorer',
-          icon: FolderOpen,
-          label: t('contextMenu.openInExplorer', 'Open in file explorer'),
-          onSelect: () => void window.electronAPI?.openPath?.(project.fullPath),
-        } satisfies ContextMenuAction]
-      : []),
-    {
-      key: 'config',
-      icon: SlidersHorizontal,
-      label: t('contextMenu.goToConfig', 'Go to configuration'),
-      onSelect: () => openSettings('agents', provider),
-      showDividerBefore: true,
-    },
-  ];
-
-  return (
-    <>
-      <ContextMenu actions={actions} menuLabel={t('contextMenu.sessionMenuLabel', 'Session context menu')}>
-        <button
-          className={`w-full rounded-lg border ${compact ? 'px-2 py-0.5' : 'px-2.5 py-2'} text-left transition-colors ${
-            isSelected
-              ? 'border-primary/25 bg-primary/5'
-              : 'border-transparent hover:border-border/60 hover:bg-accent/45'
-          }`}
-          onClick={onClick}
-          draggable
-          onDragStart={(event) =>
-            startSessionDrag(event, {
-              sessionId: session.id,
-              title: sessionTitle,
-              provider,
-            })
-          }
-        >
-          <div className="flex min-w-0 items-center gap-1.5">
-            <SessionProviderLogo provider={provider} className={compact ? 'h-3 w-3 flex-shrink-0' : 'h-3.5 w-3.5 flex-shrink-0'} />
-            <span className={`min-w-0 flex-1 truncate ${compact ? 'text-[11px]' : 'text-xs'} font-medium text-foreground`}>
-              {sessionTitle}
-            </span>
-            {compact && (
-              <span className="flex-shrink-0 text-[10px] text-muted-foreground/70">
-                {project.displayName}
-              </span>
-            )}
-            <SessionTaskStatusBadge status={status} className="flex-shrink-0" />
-            {age && (
-              <span className={`flex-shrink-0 ${compact ? 'text-[10px]' : 'text-[11px]'} text-muted-foreground`}>
-                {age}
-              </span>
-            )}
-          </div>
-          {!compact && (
-            <div className="mt-1 flex min-w-0 items-center gap-2 pl-5">
-              <span className="truncate text-[11px] text-muted-foreground">
-                {project.displayName}
-              </span>
-            </div>
-          )}
-        </button>
-      </ContextMenu>
-
-      <Dialog
-        open={renameOpen}
-        onOpenChange={(next) => {
-          if (!next) setRenameValue('');
-          setRenameOpen(next);
-        }}
-      >
-        <DialogContent className="max-w-md rounded-2xl border-border/80 bg-popover p-5 shadow-2xl">
-          <DialogTitle className="text-base font-semibold text-foreground">
-            {t('renameDialog.title', { defaultValue: 'Rename conversation' })}
-          </DialogTitle>
-          <input
-            type="text"
-            value={renameValue}
-            onChange={(event) => setRenameValue(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && renameValue.trim()) {
-                onSaveEditingSession(project.projectId, session.id, renameValue.trim(), provider);
-                setRenameOpen(false);
-              }
-            }}
-            className="mt-3 w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            autoFocus
-            onFocus={(e) => e.target.select()}
-          />
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setRenameOpen(false)}>
-              {t('renameDialog.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              size="sm"
-              disabled={!renameValue.trim()}
-              onClick={() => {
-                onSaveEditingSession(project.projectId, session.id, renameValue.trim(), provider);
-                setRenameOpen(false);
-              }}
-            >
-              {t('renameDialog.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
 type SidebarContentProps = {
   isPWA: boolean;
   isMobile: boolean;
@@ -400,7 +171,6 @@ type SidebarContentProps = {
   activeTab?: AppTab;
   onOpenWorkbenchTab?: (tab: 'overview' | 'inbox' | 'workflow' | 'schedule' | 'chat') => void;
   projectListProps: SidebarProjectListProps;
-  recentSessions?: RecentSessionItem[];
   completedSessions: CompletedSessionNotificationMap;
   t: TFunction;
 };
@@ -446,7 +216,6 @@ export default function SidebarContent({
   activeTab,
   onOpenWorkbenchTab,
   projectListProps,
-  recentSessions = [],
   completedSessions,
   t,
 }: SidebarContentProps) {
@@ -458,28 +227,6 @@ export default function SidebarContent({
   const activeRailId = resolveActiveRailId({ activeTab, searchMode });
   const showProjectWorkspace = !isWorkbenchTab(activeTab);
   const activeSessions = projectListProps.activeSessions;
-  const conversationListItems: ConversationListItem[] = projects
-    .flatMap((project) =>
-      getAllSessions(project).map((session) => ({
-        project,
-        session,
-        lastActivityTime: getSessionDate(session).getTime(),
-      })),
-    )
-    .sort((itemA, itemB) => {
-      const aRunning = activeSessions.has(itemA.session.id);
-      const bRunning = activeSessions.has(itemB.session.id);
-      if (aRunning && bRunning) {
-        // Both running: most-recently-started first (latest launch on top)
-        const aStarted = activeSessions.get(itemA.session.id)?.startedAt ?? 0;
-        const bStarted = activeSessions.get(itemB.session.id)?.startedAt ?? 0;
-        return bStarted - aStarted;
-      }
-      if (aRunning) return -1;
-      if (bRunning) return 1;
-      return itemB.lastActivityTime - itemA.lastActivityTime;
-    });
-
   // Drag-to-resize the expanded sidebar. Width persists in localStorage;
   // collapsed rail mode ignores it.
   const SIDEBAR_WIDTH_KEY = 'ui.sidebar-width';
@@ -960,62 +707,30 @@ export default function SidebarContent({
           )}
           </div>
         ) : (
-          <SidebarProjectList {...projectListProps} />
+          <>
+            {/* REQ-065b: 归档入口迁至项目区标题行(原在「最近」分组标题行) */}
+            <div className="flex items-center justify-between px-3 pb-1">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/60">
+                {t('projects.title', 'Projects')}
+              </div>
+              <button
+                type="button"
+                onClick={() => onSearchModeChange('archived')}
+                aria-label={t('search.archiveOnlyTooltip', 'Archive only')}
+                title={t('search.archiveOnlyTooltip', 'Archive only')}
+                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground/60 transition-colors hover:bg-accent/70 hover:text-foreground"
+              >
+                <Archive className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <SidebarProjectList {...projectListProps} />
+          </>
         )}
         </ScrollArea>
       </ContextMenu>
 
-      {/* Codex「最近」分组:沿用会话标签页的完整行交互(FlatSessionRow)。
-          原「项目|会话|回收站」chip 行已移除——会话并入这里,回收站入口
-          (Archive 图标)收进本分组标题行右侧。
-          高度约束:模块整体约占侧栏 20%(max-h-[20vh]),行多时内部滚动。 */}
-      {searchMode === 'projects' && recentSessions.length > 0 && (
-        <div className="flex max-h-[20vh] flex-shrink-0 flex-col px-3 pb-2">
-          <div className="flex items-center justify-between pb-1">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/60">
-              {t('projects.recent', '最近')}
-            </div>
-            <button
-              type="button"
-              onClick={() => onSearchModeChange('archived')}
-              aria-pressed={false}
-              aria-label={t('search.archiveOnlyTooltip', 'Archive only')}
-              title={t('search.archiveOnlyTooltip', 'Archive only')}
-              className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground/60 transition-colors hover:bg-accent/70 hover:text-foreground"
-            >
-              <Archive className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-          {conversationListItems.slice(0, 30).map(({ project, session }) => {
-            const completion = completedSessions.get(session.id);
-            const isSelected = projectListProps.selectedSession?.id === session.id;
-            const status: SessionTaskStatus =
-              projectListProps.activeSessions.get(session.id)?.taskStatus ?? completion?.status ?? 'idle';
-            const sessionTitle = getSessionName(session, t);
-            const sessionDate = getSessionDate(session);
-            const age = Number.isNaN(sessionDate.getTime()) ? '' : formatCompactArchivedAge(sessionDate.toISOString());
-            return (
-              <FlatSessionRow
-                key={`${project.projectId}-${session.id}`}
-                project={project}
-                session={session}
-                sessionTitle={sessionTitle}
-                age={age}
-                status={status}
-                isSelected={isSelected}
-                compact
-                onClick={() => onConversationResultClick(project.projectId, session.id, session.__provider)}
-                onDeleteSession={projectListProps.onDeleteSession}
-                onSaveEditingSession={projectListProps.onSaveEditingSession}
-                onRefresh={() => onRefresh()}
-                t={t}
-              />
-            );
-          })}
-          </div>
-        </div>
-      )}
+      {/* REQ-065b 裁决:「最近」分组移除——项目树即唯一导航结构。
+          归档入口迁至项目区标题行(见下方 SidebarProjectList 之前的工具行)。 */}
 
       <SidebarFooter
         updateAvailable={updateAvailable}

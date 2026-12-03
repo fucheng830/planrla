@@ -537,6 +537,32 @@ const mergeCaseDuplicateProjects = (db: Database): void => {
  *
  * FTS5 虚拟表不能 ALTER TABLE；影子表由 INIT/此迁移的 CREATE IF NOT EXISTS 提供。
  */
+// REQ-065b: 旧 worker 会话名一次性迁移。REQ-065 前 spawn 的 worker 会话没有
+// custom_name(prompt 截断命名),用名册锚(provider_session_id)找回名册名。
+// 幂等:有名字跳过;锚匹配不上的跳过(它们本来就是 prompt 截断名,不强改)。
+export const migrateWorkerRosterNames = (db: Database): void => {
+  const candidates = db
+    .prepare(
+      `SELECT s.session_id, s.provider_session_id
+       FROM sessions s
+       JOIN project_agents a
+         ON a.provider_session_id = s.provider_session_id
+       WHERE s.custom_name IS NULL
+         AND s.provider_session_id IS NOT NULL
+         AND s.derive_kind = 'manual'
+         AND s.parent_session_id IS NOT NULL`
+    )
+    .all() as Array<{ session_id: string; provider_session_id: string }>;
+  for (const row of candidates) {
+    const name = db
+      .prepare('SELECT name FROM project_agents WHERE provider_session_id = ? LIMIT 1')
+      .get(row.provider_session_id) as { name: string } | undefined;
+    if (name?.name) {
+      db.prepare('UPDATE sessions SET custom_name = ? WHERE session_id = ?').run(name.name, row.session_id);
+    }
+  }
+};
+
 const migrateSessionSearchToIncremental = (db: Database): void => {
   db.exec(SESSION_SEARCH_STATE_TABLE_SCHEMA_SQL);
 
@@ -699,6 +725,8 @@ export const runMigrations = (db: Database) => {
     ).run();
 
     migrateSessionSearchToIncremental(db);
+
+    migrateWorkerRosterNames(db);
 
     console.log('Database migrations completed successfully');
   } catch (error: any) {

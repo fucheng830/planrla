@@ -567,6 +567,30 @@ router.post(
   }),
 );
 
+// REQ-065b: 批量 worker 摘要——侧边栏「可见即拉」一次请求拿全树,替代逐节点 N+1。
+// 路由顺序:必须注册在 /sessions/:sessionId/worker-summary 之前(否则 "worker-summaries" 被当 sessionId)。
+router.get(
+  '/sessions/worker-summaries',
+  asyncHandler(async (req: Request, res: Response) => {
+    const idsRaw = typeof req.query.ids === 'string' ? req.query.ids : '';
+    const ids = idsRaw.split(',').map((id) => id.trim()).filter(Boolean).slice(0, 64);
+    const summaries = Object.fromEntries(ids.map((sessionId) => {
+      const running = workerTasksDb.runningTask(sessionId);
+      const last = workerTasksDb.lastFinishedTask(sessionId);
+      return [sessionId, {
+        currentTask: running
+          ? { message: running.message.slice(0, 200), startedAt: running.started_at, taskId: running.task_id }
+          : null,
+        lastTask: last
+          ? { message: last.message.slice(0, 200), result: last.result?.slice(0, 500), finishedAt: last.finished_at, state: last.state }
+          : null,
+        queuedMessages: workerTasksDb.queueCount(sessionId),
+      }];
+    }));
+    res.json(createApiSuccessResponse({ summaries }));
+  }),
+);
+
 // REQ-065: worker 任务摘要(currentTask/lastTask)——树上 worker 行点开显示。
 router.get(
   '/sessions/:sessionId/worker-summary',

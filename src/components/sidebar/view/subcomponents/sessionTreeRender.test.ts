@@ -20,3 +20,16 @@ test('折叠状态必须持久化 localStorage(含 projectId)', () => {
   assert.match(source, /localStorage/);
   assert.match(source, /projectId/);
 });
+
+test('REQ-065b: 树级批量摘要 hook 必须在 SidebarProjectSessions 接线', () => {
+  assert.match(source, /useWorkerSummariesBatch/);
+  assert.match(source, /rootAggregateBadge/);
+});
+
+test('REQ-065b: worker 两行制+色块头像+徽标槽位在 SidebarSessionItem 渲染', () => {
+  const itemSource = readFileSync(new URL('./SidebarSessionItem.tsx', import.meta.url), 'utf8');
+  assert.match(itemSource, /workerColorIndex/);
+  assert.match(itemSource, /workerDotKind/);
+  assert.match(itemSource, /workerSummaries/);
+  assert.match(itemSource, /rootBadge/);
+});

@@ -1,35 +1,37 @@
-// REQ-065 增强 2: 树上 worker 行的任务摘要徽标。
-// 挂载于 SidebarSessionItem(worker 会话),hover 展示 currentTask/lastTask。
+// REQ-065b: 项目级批量 worker 摘要。「可见即拉」——每个项目树一次批量请求,
+// 15s 轮询;替代 REQ-065 的逐节点单条拉取(N+1)。
 import { useEffect, useState } from 'react';
 
 import { authenticatedFetch } from '../../../../utils/api';
+import type { WorkerSummaryShape } from './workerVisuals.js';
 
-type WorkerSummary = {
-  currentTask: { message: string; startedAt: string | null; taskId: string } | null;
-  lastTask: { message: string; result: string | null; finishedAt: string | null; state: string } | null;
-  queuedMessages: number;
-};
+export type WorkerSummaryMap = Record<string, WorkerSummaryShape>;
 
-const emptySummary: WorkerSummary = { currentTask: null, lastTask: null, queuedMessages: 0 };
+const emptyMap: WorkerSummaryMap = {};
 
-export function useWorkerSummary(sessionId: string | undefined, enabled: boolean): WorkerSummary {
-  const [summary, setSummary] = useState<WorkerSummary>(emptySummary);
+/**
+ * 批量拉取 worker 摘要。workerIds 变化(增删 worker)即重拉;15s 轮询刷新状态。
+ * workerIds 为空时直接返回空 map(不发请求)。
+ */
+export function useWorkerSummariesBatch(workerIds: string[], enabled: boolean): WorkerSummaryMap {
+  const [summaries, setSummaries] = useState<WorkerSummaryMap>(emptyMap);
+  const idsKey = workerIds.join(',');
 
   useEffect(() => {
-    if (!enabled || !sessionId) {
-      setSummary(emptySummary);
+    if (!enabled || !idsKey) {
+      setSummaries(emptyMap);
       return;
     }
     let cancelled = false;
     const load = async () => {
       try {
         const res = await authenticatedFetch(
-          `/api/providers/sessions/${encodeURIComponent(sessionId)}/worker-summary`,
+          `/api/providers/sessions/worker-summaries?ids=${encodeURIComponent(idsKey)}`,
         );
-        const body = (await res.json()) as { data?: WorkerSummary };
-        if (!cancelled && body.data) setSummary(body.data);
+        const body = (await res.json()) as { data?: { summaries: WorkerSummaryMap } };
+        if (!cancelled && body.data?.summaries) setSummaries(body.data.summaries);
       } catch {
-        if (!cancelled) setSummary(emptySummary);
+        // 网络失败保留上次数据(轮询会再试)
       }
     };
     void load();
@@ -38,13 +40,13 @@ export function useWorkerSummary(sessionId: string | undefined, enabled: boolean
       cancelled = true;
       clearInterval(timer);
     };
-  }, [sessionId, enabled]);
+  }, [idsKey, enabled]);
 
-  return summary;
+  return summaries;
 }
 
-/** 一行式摘要文案:执行中 / 上次任务 / 无记录。 */
-export function workerSummaryLine(summary: WorkerSummary): string {
+/** 一行式摘要文案:执行中 / 上次任务 / 无记录。(REQ-065 既有,签名兼容) */
+export function workerSummaryLine(summary: WorkerSummaryShape): string {
   if (summary.currentTask) {
     return `执行中:${summary.currentTask.message.slice(0, 40)}`;
   }

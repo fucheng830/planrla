@@ -70,7 +70,6 @@ function Sidebar({
     setSearchMode,
     conversationResults,
     isSearching,
-    recentSessions,
     searchProgress,
     clearConversationResults,
     runningSessionsCount,
@@ -319,7 +318,6 @@ function Sidebar({
             activeTab={activeTab}
             onOpenWorkbenchTab={onOpenWorkbenchTab}
             projectListProps={projectListProps}
-            recentSessions={recentSessions}
             onOpenFile={paletteOps.openFile}
             completedSessions={completedSessions}
             t={t}
