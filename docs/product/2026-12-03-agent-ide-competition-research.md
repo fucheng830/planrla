@@ -146,7 +146,7 @@ Running / **Needs you**（代理提问、请求权限或需决策，就地回答
 | 变现重心 | 团队协作 + 云空间 + 企业 | 开源漏斗 → 云/企业/QA 导流 | 模型托管绑定 | 暂无（隐私优先/自托管/无强制登录） |
 | 对 planrla 参照 | 「BYOK 不抽成 + 协作收费」与我们桌面+手机端定位最接近 | MIT 开源是我们 GPL-3.0 开源的直接竞对标尺 | 托管额度制是国内个人用户习惯打法 | **定位最重叠的直接竞品**：多 provider 编排+移动端+worktree 并行 |
 
-**对 planrla 的三条启示**：
+**对 planrla 的四条启示**：
 1. 我们 GPL-3.0 开源 + BYOK（opencodex/各家 key 自带）的形态，市场上已被 Orca（MIT）和 Mira Free 档双重验证——「软件免费不抽成」是行业默认，**变现空间在协作/云常驻/企业**，而非软件本身
 2. Orca 153k★ 证明 orchestration 客户端开源能获得巨大分发；我们 REQ-065 的多员工编排走同样的开源路线不吃亏
 3. Codeon 的「托管模型额度制」是国内个人用户付费习惯的唯一跑通路径——若 planrla 未来做托管版，这是参照模板
@@ -154,4 +154,4 @@ Running / **Needs you**（代理提问、请求权限或需决策，就地回答
 
 ---
 
-**来源**: [Mira Docs — Sessions](https://mirasim.ai/docs/sessions) · [Mira Docs — Concepts](https://mirasim.ai/docs/concepts) · [Mira Docs — Reference](https://mirasim.ai/docs/reference) · [Mira Pricing](https://mirasim.ai/pricing) · [Mira About](https://mirasim.ai/about) · [Mirasim Crunchbase](https://www.crunchbase.com/organization/mirasim) · [Orca Docs — Agents & sessions](https://orca.dev/docs/model/agents-sessions) · [Orca Docs — Worktrees](https://orca.dev/docs/model/worktrees) · [Orca Docs — Settings](https://orca.dev/docs/settings) · [stablyai/orca GitHub](https://github.com/stablyai/orca) · [YC — Stably AI](https://www.ycombinator.com/companies/stably-ai-orca/jobs) · [Stably Pricing](https://www.stably.ai/pricing) · [Codeon 官网](https://codeon.zhkeang.com/) · [boona13/codeon GitHub](https://github.com/boona13/codeon) · [getpaseo/paseo GitHub](https://github.com/getpaseo/paseo) · [Paseo 官网](https://paseo.sh/) · [robbin/paseo-antigravity GitHub](https://github.com/robbin/paseo-antigravity) · [Paseo 插件目录](https://paseo.sh/plugins/robbin/better-paseo-antigravity) · 星尘（T3 Stardust）：Archie 实机观察（2026-12-02/03 截图），无公开 URL
+**来源**: [Mira Docs — Sessions](https://mirasim.ai/docs/sessions) · [Mira Docs — Concepts](https://mirasim.ai/docs/concepts) · [Mira Docs — Reference](https://mirasim.ai/docs/reference) · [Mira Pricing](https://mirasim.ai/pricing) · [Mira About](https://mirasim.ai/about) · [Mirasim Crunchbase](https://www.crunchbase.com/organization/mirasim) · [Orca Docs — Agents & sessions](https://orca.dev/docs/model/agents-sessions) · [Orca Docs — Worktrees](https://orca.dev/docs/model/worktrees) · [Orca Docs — Settings](https://orca.dev/docs/settings) · [stablyai/orca GitHub](https://github.com/stablyai/orca) · [YC — Stably AI](https://www.ycombinator.com/companies/stably-ai-orca/jobs) · [Stably Pricing](https://www.stably.ai/pricing) · [Codeon 官网](https://codeon.zhkeang.com/) · [boona13/codeon GitHub](https://github.com/boona13/codeon) · [getpaseo/paseo GitHub](https://github.com/getpaseo/paseo) · [Paseo 官网](https://paseo.sh/) · [robbin/paseo-antigravity GitHub](https://github.com/robbin/paseo-antigravity) · [better-paseo-antigravity 插件页](https://paseo.sh/plugins/robbin/better-paseo-antigravity)；星尘（T3 Stardust）：Archie 实机观察（2026-12-02/03 截图），官网/主体/定价待查
