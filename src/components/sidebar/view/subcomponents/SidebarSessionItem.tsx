@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Archive, Bot, Check, Copy, Crown, Edit2, Folder, FolderOpen, GitBranch, Network, Pin, PinOff, SlidersHorizontal, Trash2, X } from 'lucide-react';
@@ -11,7 +11,9 @@ import type { Project, ProjectSession, LLMProvider } from '../../../../types/app
 import type { SessionTaskStatus } from '../../../../shared/taskStatus';
 import SessionTaskStatusBadge from '../../../../shared/SessionTaskStatusBadge';
 import type { SessionWithProvider } from '../../types/types';
-import { useWorkerSummary, workerSummaryLine } from './WorkerTaskBadge';
+import { workerSummaryLine } from './WorkerTaskBadge';
+import { workerColorIndex, workerDotKind, summaryToLite, WORKER_COLOR_CLASSES } from './workerVisuals';
+import type { WorkerSummaryShape } from './workerVisuals';
 import { createSessionViewModel } from '../../utils/utils';
 import SessionProviderLogo from '../../../llm-logo-provider/SessionProviderLogo';
 import { useA2aDelegate } from '../../contexts/A2aDelegateContext';
@@ -43,6 +45,10 @@ type SidebarSessionItemProps = {
   ) => void;
   // REQ-049 fork — optional; when absent the fork button is not rendered.
   onForkSession?: (sessionId: string) => void;
+  // REQ-065b: 整树批量摘要 map(root 聚合徽标与 worker 行共用一次拉取)。
+  workerSummaries?: Record<string, WorkerSummaryShape>;
+  // REQ-065b: root 节点的聚合徽标(N在跑·M待),由 SidebarProjectSessions 派生。
+  rootBadge?: { runningCount: number; pendingCount: number } | null;
   t: TFunction;
 };
 
@@ -91,6 +97,8 @@ export default function SidebarSessionItem({
   onSessionSelect,
   onDeleteSession,
   onForkSession,
+  workerSummaries = {},
+  rootBadge = null,
   t,
 }: SidebarSessionItemProps) {
   const sessionView = createSessionViewModel(session, currentTime, t);
@@ -125,10 +133,8 @@ export default function SidebarSessionItem({
   // REQ-065: worker 会话(挂到主 Agent 下的 manual 派生)展示任务摘要徽标。
   const isWorker =
     !isMainAgent && session.deriveKind === 'manual' && Boolean(session.parentSessionId);
-  const workerSummary = useWorkerSummary(
-    isWorker ? session.id : undefined,
-    isWorker && isSelected,
-  );
+  // REQ-065b: 摘要改由树级批量 hook 下传(消除每行一个请求);hover 文案沿用。
+  const workerSummary = workerSummaries[session.id] ?? null;
   const jsonlPath = (session.jsonlPath as string | null | undefined) ?? null;
   const isDesktop = typeof window !== 'undefined' && Boolean(window.electronAPI);
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
@@ -317,10 +323,10 @@ export default function SidebarSessionItem({
                 {session.deriveKind === 'manual' && !isMainAgent && (
                   <span
                     className="relative flex shrink-0 items-center"
-                    title={workerSummaryLine(workerSummary)}
+                    title={workerSummary ? workerSummaryLine(workerSummary) : undefined}
                   >
                     <Bot className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="worker" />
-                    {workerSummary.currentTask && (
+                    {workerSummary?.currentTask && (
                       <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-workbench-info" />
                     )}
                   </span>
@@ -393,40 +399,91 @@ export default function SidebarSessionItem({
             }
           >
             <div className="flex w-full min-w-0 items-center gap-2">
-              {/* Codex 会话行:单行标题 + 右侧状态(spinner/蓝点) */}
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <div className="min-w-0 flex-1 truncate text-sm text-foreground">{sessionView.sessionName}</div>
-                {isMainAgent && <Crown className="h-3 w-3 shrink-0 text-primary" aria-label={t('contextMenu.mainAgentBadge', '主 Agent')} />}
-                {session.deriveKind === 'manual' && !isMainAgent && (
-                  <span
-                    className="relative flex shrink-0 items-center"
-                    title={workerSummaryLine(workerSummary)}
-                  >
-                    <Bot className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="worker" />
-                    {workerSummary.currentTask && (
-                      <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-workbench-info" />
+              {/* REQ-065b: worker 岗位色块头像(名字 hash→色板;借鉴星尘岗位彩色头像) */}
+              {isWorker ? (
+                <span
+                  className={cn(
+                    'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[9px] font-semibold text-white',
+                    WORKER_COLOR_CLASSES[workerColorIndex(sessionView.sessionName)],
+                  )}
+                  aria-hidden
+                >
+                  {sessionView.sessionName.slice(0, 1)}
+                </span>
+              ) : null}
+              {/* REQ-065b 两行制容器(worker 两行;其余会话单行不变) */}
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="min-w-0 flex-1 truncate text-sm text-foreground">{sessionView.sessionName}</div>
+                  {isMainAgent && <Crown className="h-3 w-3 shrink-0 text-primary" aria-label={t('contextMenu.mainAgentBadge', '主 Agent')} />}
+                  {/* REQ-065b: root 聚合徽标「N在跑·M待」 */}
+                  {isMainAgent && rootBadge && (
+                    <span
+                      className="flex flex-shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+                      title={t('sessions.rootAggregate', '员工执行状态聚合')}
+                    >
+                      {rootBadge.runningCount > 0 && <span>{rootBadge.runningCount}在跑</span>}
+                      {rootBadge.pendingCount > 0 && <span>{rootBadge.pendingCount}待</span>}
+                    </span>
+                  )}
+                  {isWorker && (
+                    <>
+                      {/* REQ-065b 状态点:running 蓝脉冲 / pending 琥珀 / idle 灰 */}
+                      {(() => {
+                        const kind = workerSummary ? workerDotKind(summaryToLite(workerSummary)) : 'idle';
+                        return (
+                          <span
+                            className={cn(
+                              'h-1.5 w-1.5 flex-shrink-0 rounded-full',
+                              kind === 'running' && 'animate-pulse bg-workbench-info',
+                              kind === 'pending' && 'bg-amber-500',
+                              kind === 'idle' && 'bg-muted-foreground/40',
+                            )}
+                            aria-label={kind}
+                          />
+                        );
+                      })()}
+                    </>
+                  )}
+                  {!isWorker && (isProcessing ? (
+                    <span className="flex-shrink0 ml-auto flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center">
+                      <span className="h-3 w-3 animate-spin rounded-full border border-muted-foreground/30 border-t-muted-foreground" />
+                    </span>
+                  ) : (
+                    <SessionTaskStatusBadge status={taskStatus} />
+                  ))}
+                  {!isWorker && compactSessionAge && (
+                    <span
+                      className={cn(
+                        'flex-shrink-0 text-[11px] text-workbench-subtle transition-opacity duration-200',
+                        isEditing ? 'opacity-0' : 'group-hover:opacity-0',
+                      )}
+                    >
+                      {compactSessionAge}
+                    </span>
+                  )}
+                  {isPinned && (
+                    <Pin className="h-3 w-3 flex-shrink-0 fill-primary/20 text-primary" aria-label={t('tooltips.pinnedSession', 'Pinned')} />
+                  )}
+                </div>
+                {isWorker && (
+                  <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                    <span
+                      className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground/80"
+                      title={workerSummary ? workerSummaryLine(workerSummary) : undefined}
+                    >
+                      {workerSummary ? workerSummaryLine(workerSummary) : t('sessions.workerNoTasks', '暂无任务记录')}
+                    </span>
+                    {/* REQ-065b 徽标槽位:本期 queued 数顶替,REQ-066 后切 needs-you 数 */}
+                    {workerSummary && workerSummary.queuedMessages > 0 && (
+                      <span
+                        className="flex h-4 min-w-4 flex-shrink-0 items-center justify-center rounded-full bg-amber-500/90 px-1 text-[10px] font-semibold text-white"
+                        title={t('sessions.queuedBadge', '{{count}} 条消息排队中', { count: workerSummary.queuedMessages })}
+                      >
+                        {workerSummary.queuedMessages}
+                      </span>
                     )}
-                  </span>
-                )}
-                {isProcessing ? (
-                  <span className="flex-shrink0 ml-auto flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center">
-                    <span className="h-3 w-3 animate-spin rounded-full border border-muted-foreground/30 border-t-muted-foreground" />
-                  </span>
-                ) : (
-                  <SessionTaskStatusBadge status={taskStatus} />
-                )}
-                {compactSessionAge && (
-                  <span
-                    className={cn(
-                      'flex-shrink-0 text-[11px] text-workbench-subtle transition-opacity duration-200',
-                      isEditing ? 'opacity-0' : 'group-hover:opacity-0',
-                    )}
-                  >
-                    {compactSessionAge}
-                  </span>
-                )}
-                {isPinned && (
-                  <Pin className="h-3 w-3 flex-shrink-0 fill-primary/20 text-primary" aria-label={t('tooltips.pinnedSession', 'Pinned')} />
+                  </div>
                 )}
               </div>
             </div>
