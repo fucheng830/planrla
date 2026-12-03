@@ -11,7 +11,7 @@ import { SchedulesDialog } from './SchedulesDialog';
 
 import { Button } from './ui';
 
-export function KanbanPanel({ isVisible }: { isVisible: boolean }) {
+export function KanbanPanel({ isVisible, mainAgentSessionId }: { isVisible: boolean; mainAgentSessionId?: string | null }) {
   const { t } = useTranslation('kanban');
   const { rootId, loading, error, refresh, nextTask } = useKanban();
   // CreateTaskDialog and TaskTemplateEditor are mounted at the panel root so
@@ -23,6 +23,8 @@ export function KanbanPanel({ isVisible }: { isVisible: boolean }) {
   const [showParsePrd, setShowParsePrd] = useState(false);
   // REQ-065: SDLC 流水 / 任务真相源 双视图。
   const [view, setView] = useState<'sdlc' | 'truth'>('sdlc');
+  // REQ-065 真相源派工:root(主 Agent)会话 id + 它的 worker 名单。
+  const [workers, setWorkers] = useState<Array<{ sessionId: string; name: string }>>([]);
 
   return (
     <div className={`${isVisible ? 'block' : 'hidden'} h-full`}>
@@ -30,6 +32,22 @@ export function KanbanPanel({ isVisible }: { isVisible: boolean }) {
         <EmptyState text={t('panel.emptyProject')} />
       ) : (
         <div className="flex h-full flex-col">
+          <div className="flex items-center gap-1 border-b border-workbench-border px-3 py-1.5">
+            <button
+              type="button"
+              onClick={() => setView('sdlc')}
+              className={`rounded px-2 py-0.5 text-xs ${view === 'sdlc' ? 'bg-accent font-medium' : 'text-muted-foreground'}`}
+            >
+              SDLC 流水
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('truth')}
+              className={`rounded px-2 py-0.5 text-xs ${view === 'truth' ? 'bg-accent font-medium' : 'text-muted-foreground'}`}
+            >
+              任务真相源
+            </button>
+          </div>
           <div className="ds-panel-header px-3">
             <Button size="sm" onClick={() => setShowCreate(true)}>
               {t('panel.newTask')}
@@ -66,7 +84,11 @@ export function KanbanPanel({ isVisible }: { isVisible: boolean }) {
             </div>
           )}
           <div className="flex-1 overflow-hidden">
-            <Board />
+            {view === 'truth' ? (
+              <TruthBoard projectId={rootId} rootSessionId={mainAgentSessionId ?? undefined} />
+            ) : (
+              <Board />
+            )}
           </div>
         </div>
       )}

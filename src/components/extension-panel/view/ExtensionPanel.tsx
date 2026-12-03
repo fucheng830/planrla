@@ -248,7 +248,7 @@ export default function ExtensionPanel({
           <EmbeddedBrowser overlayActive={newTabMenuOpen} />
         )}
         {activeTabId === 'kanban' && (
-          <KanbanPanel isVisible />
+          <KanbanPanel isVisible mainAgentSessionId={selectedProject.mainAgentSessionId ?? null} />
         )}
         {activeTabId === 'cron' && (
           <CronPromptsPanel isVisible />

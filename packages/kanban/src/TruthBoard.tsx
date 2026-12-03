@@ -21,7 +21,6 @@ export type TruthCard = {
 
 type TruthBoardProps = {
   projectId: string;
-  workers: Array<{ sessionId: string; name: string }>;
   /** 主 Agent(root)session id,派工时需要。 */
   rootSessionId?: string;
 };
@@ -39,14 +38,45 @@ const STATUS_LABEL: Record<TruthCard['status'], string> = {
   done: '已完成',
 };
 
-export function TruthBoard({ projectId, workers, rootSessionId }: TruthBoardProps) {
+export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
   const [cards, setCards] = useState<TruthCard[]>([]);
+  const [workers, setWorkers] = useState<Array<{ sessionId: string; name: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newLane, setNewLane] = useState<TruthCard['lane']>('ready');
   const [dispatchTarget, setDispatchTarget] = useState<string | null>(null);
+
+  // worker 名单:项目下挂到 root 的 manual 子会话(REQ-065 session-as-worker)。
+  useEffect(() => {
+    if (!rootSessionId) {
+      setWorkers([]);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/projects/${encodeURIComponent(projectId)}/sessions?limit=100`,
+          { headers: { Authorization: `Bearer ${localStorage.getItem('token') ?? ''}` } },
+        );
+        const body = (await res.json()) as {
+          sessions?: Array<{ id: string; parentSessionId?: string | null; deriveKind?: string | null; customName?: string | null; summary?: string | null }>;
+        };
+        if (cancelled) return;
+        const list = (body.sessions ?? [])
+          .filter((s) => s.parentSessionId === rootSessionId && s.deriveKind === 'manual')
+          .map((s) => ({ sessionId: s.id, name: s.summary || s.id.slice(0, 8) }));
+        setWorkers(list);
+      } catch {
+        if (!cancelled) setWorkers([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, rootSessionId]);
 
   const load = useCallback(async () => {
     if (!projectId) return;
