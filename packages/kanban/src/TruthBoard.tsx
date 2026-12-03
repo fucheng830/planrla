@@ -190,9 +190,14 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
   }, [cards]);
 
   const doneCards = useMemo(() => cards.filter((c) => c.status === 'done'), [cards]);
+  // REQ-065 增强 5:卡点击展开详情浮层(裁决完整时间线/描述全文/会话溯源)。
+  const [detailCard, setDetailCard] = useState<TruthCard | null>(null);
 
   const CardView = ({ card }: { card: TruthCard }) => (
-    <div className="rounded-lg border bg-card p-3 text-sm">
+    <div
+      className="cursor-pointer rounded-lg border bg-card p-3 text-sm transition-colors hover:border-primary/40"
+      onClick={() => setDetailCard(card)}
+    >
       <div className="flex items-start justify-between gap-2">
         <span className="font-medium">{card.title}</span>
         <span
@@ -287,12 +292,72 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
         {card.status !== 'done' && (
           <button
             type="button"
-            onClick={() => void patchCard(card.id, { action: 'complete' })}
+            onClick={(e) => {
+              e.stopPropagation();
+              void patchCard(card.id, { action: 'complete' });
+            }}
             className="rounded px-2 py-0.5 text-xs text-muted-foreground hover:bg-accent"
           >
             直接完成
           </button>
         )}
+      </div>
+    </div>
+  );
+
+  /** 详情浮层:裁决完整时间线/描述全文/溯源跳转(V3 视觉稿形态)。 */
+  const DetailOverlay = ({ card, onClose }: { card: TruthCard; onClose: () => void }) => (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6" onClick={onClose}>
+      <div
+        className="max-h-[80vh] w-full max-w-md overflow-auto rounded-xl border bg-card p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <h3 className="text-base font-semibold">{card.title}</h3>
+          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+            {STATUS_LABEL[card.status]}
+          </span>
+        </div>
+        {card.description && <p className="mb-3 text-sm text-muted-foreground">{card.description}</p>}
+        {card.lane === 'blocked' && card.blocked_reason && (
+          <p className="mb-3 flex items-center gap-1 text-sm text-amber-600 dark:text-amber-400">
+            <Ban className="h-3 w-3" /> 等:{card.blocked_reason}
+          </p>
+        )}
+        {card.session_ref && (
+          <p className="mb-3 text-xs text-muted-foreground">
+            溯源:{card.session_ref.slice(0, 12)}…
+          </p>
+        )}
+        <h4 className="mb-2 flex items-center gap-1 text-sm font-medium">
+          <Gavel className="h-3 w-3" /> 裁决时间线
+        </h4>
+        {card.verdicts.length === 0 ? (
+          <p className="text-xs italic text-muted-foreground">暂无裁决记录</p>
+        ) : (
+          <div className="space-y-2 border-l border-border pl-3">
+            {card.verdicts.map((v, i) => (
+              <div key={i} className="relative">
+                <span className="absolute -left-[17px] top-1.5 h-2 w-2 rounded-full bg-primary" />
+                <p className="text-xs font-medium text-foreground">{v.date.slice(0, 16).replace('T', ' ')}</p>
+                <p className="text-xs text-muted-foreground">{v.verdict}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        {card.result_summary && (
+          <div className="mt-4">
+            <h4 className="mb-1 text-sm font-medium">结果</h4>
+            <p className="rounded bg-muted p-2 text-xs">{card.result_summary}</p>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-4 w-full rounded border px-3 py-1.5 text-xs hover:bg-accent"
+        >
+          关闭
+        </button>
       </div>
     </div>
   );
@@ -368,6 +433,7 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
           </div>
         ))}
       </div>
+      {detailCard && <DetailOverlay card={detailCard} onClose={() => setDetailCard(null)} />}
       {doneCards.length > 0 && (
         <div className="border-t px-2 py-2">
           <p className="mb-1 text-xs font-medium text-muted-foreground">已完成(留痕)</p>

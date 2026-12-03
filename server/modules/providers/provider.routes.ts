@@ -9,7 +9,7 @@ import { providerCapabilitiesService } from '@/modules/providers/services/provid
 import { providerMcpService } from '@/modules/providers/services/mcp.service.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
 import { providerSkillsService } from '@/modules/providers/services/skills.service.js';
-import { projectsDb, sessionsDb } from '@/modules/database/index.js';
+import { projectsDb, sessionsDb, workerTasksDb } from '@/modules/database/index.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
 import type {
   LLMProvider,
@@ -564,6 +564,36 @@ router.post(
     }
     const result = sessionsService.deriveSession({ provider, projectPath, parentSessionId, deriveKind });
     res.status(201).json(createApiSuccessResponse(result));
+  }),
+);
+
+// REQ-065: worker 任务摘要(currentTask/lastTask)——树上 worker 行点开显示。
+router.get(
+  '/sessions/:sessionId/worker-summary',
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessionId = parseSessionId(req.params.sessionId);
+    const running = workerTasksDb.runningTask(sessionId);
+    const last = workerTasksDb.lastFinishedTask(sessionId);
+    res.json(
+      createApiSuccessResponse({
+        currentTask: running
+          ? {
+              message: running.message.slice(0, 200),
+              startedAt: running.started_at,
+              taskId: running.task_id,
+            }
+          : null,
+        lastTask: last
+          ? {
+              message: last.message.slice(0, 200),
+              result: last.result?.slice(0, 500),
+              finishedAt: last.finished_at,
+              state: last.state,
+            }
+          : null,
+        queuedMessages: workerTasksDb.queueCount(sessionId),
+      }),
+    );
   }),
 );
 
