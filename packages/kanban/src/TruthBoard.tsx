@@ -293,7 +293,7 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between px-2 py-2">
         <span className="text-xs text-muted-foreground">
-          任务真相源 · 三档泳道 · 完成留痕(近 7 天)
+          聚焦真实需求，按条件流转——每个任务都有明确去向 · 完成留痕(近 7 天)
         </span>
         <button
           type="button"
@@ -365,10 +365,25 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
           <p className="mb-1 text-xs font-medium text-muted-foreground">已完成(留痕)</p>
           <div className="space-y-1">
             {doneCards.map((card) => (
-              <div key={card.id} className="flex items-center gap-2 text-xs text-muted-foreground">
-                <CheckCircle2 className="h-3 w-3" />
+              <div
+                key={card.id}
+                className="flex items-center gap-2 rounded border bg-card px-2 py-1.5 text-xs text-muted-foreground"
+              >
+                <CheckCircle2 className="h-3 w-3 shrink-0" />
                 <span className="line-through">{card.title}</span>
-                {card.completed_at && <span>{card.completed_at.slice(0, 10)}</span>}
+                {card.worker_session_id && (
+                  <span className="flex items-center gap-1 text-muted-foreground/80">
+                    <Bot className="h-3 w-3" />
+                    {workers.find((w) => w.sessionId === card.worker_session_id)?.name ??
+                      card.worker_session_id.slice(0, 8)}
+                  </span>
+                )}
+                {card.completed_at && (
+                  <span className="ml-auto flex items-center gap-1">
+                    <Clock3 className="h-3 w-3" />
+                    {card.completed_at.slice(0, 16).replace('T', ' ')}
+                  </span>
+                )}
                 {card.result_summary && <span className="truncate">· {card.result_summary.slice(0, 60)}</span>}
               </div>
             ))}
