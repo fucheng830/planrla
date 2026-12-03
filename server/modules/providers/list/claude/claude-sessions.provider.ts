@@ -215,6 +215,29 @@ function isInternalContent(content: string): boolean {
 }
 
 /**
+ * Claude CLI writes non-message bookkeeping rows into the same JSONL stream
+ * (`queue-operation` enqueue/dequeue, `api-request`/`api-request-blob` full
+ * request snapshots, `last-prompt` pointers, …). These rows carry
+ * `message.role === 'user'` with the raw prompt text inside, so the user-role
+ * normalizer below happily turns them into duplicate chat bubbles.
+ *
+ * REQ-064 遗留 #2（2026-12-03 实测）:一个「你好」渲染两条气泡的第二个独立来源——
+ * 磁盘只有 1 条 user 行,第二条来自 `api-request-blob` 快照的裸文本 part。
+ * Filter them out by row `type` before normalization.
+ */
+const INTERNAL_ROW_TYPES = new Set([
+  'queue-operation',
+  'api-request',
+  'api-request-blob',
+  'api-request-shape',
+  'last-prompt',
+  'atis-latch',
+  'cost-state',
+  'custom-title',
+  'agent-name',
+]);
+
+/**
  * Claude wraps local slash-command metadata in lightweight XML-like tags inside
  * a plain string payload. We intentionally parse only the small tag surface we
  * care about instead of introducing a generic XML parser for untrusted history.
@@ -340,6 +363,9 @@ function normalizeRawSegment(
 
   const normalized: NormalizedMessage[] = [];
   for (const raw of sortByTimestamp(rawSegment)) {
+    if (typeof raw.type === 'string' && INTERNAL_ROW_TYPES.has(raw.type)) {
+      continue;
+    }
     normalized.push(...normalizeMessage(raw, sessionId));
   }
 
@@ -533,6 +559,12 @@ export class ClaudeSessionsProvider implements IProviderSessions {
   normalizeMessage(rawMessage: unknown, sessionId: string | null): NormalizedMessage[] {
     const raw = readObjectRecord(rawMessage);
     if (!raw) {
+      return [];
+    }
+
+    // CLI 内部簿记行(queue-operation/api-request-blob 快照/last-prompt 等)带
+    // role=user 的裸 prompt 文本,直进 user 分支会产重复气泡(REQ-064 遗留 #2)。
+    if (typeof raw.type === 'string' && INTERNAL_ROW_TYPES.has(raw.type)) {
       return [];
     }
 
