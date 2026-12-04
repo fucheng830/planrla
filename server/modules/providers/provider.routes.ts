@@ -24,6 +24,14 @@ import { AppError, asyncHandler, createApiSuccessResponse } from '@/shared/utils
 
 const router = express.Router();
 
+// REQ-066: needs-you 计数源(内存 registry,orchestrator 装配后注入)。
+// 路由导出的是 Router 实例而非工厂,用模块级惰性 setter(同 chatApprovalListener 范式);
+// 装配前缺省恒 0,server/index.js 调 setWorkerNeedsYouSource 后生效。
+let needsYouCountSource: (sessionId: string) => number = () => 0;
+export function setWorkerNeedsYouSource(fn: (sessionId: string) => number): void {
+  needsYouCountSource = fn;
+}
+
 const readPathParam = (value: unknown, name: string): string => {
   if (typeof value === 'string') {
     return value;
@@ -585,6 +593,7 @@ router.get(
           ? { message: last.message.slice(0, 200), result: last.result?.slice(0, 500), finishedAt: last.finished_at, state: last.state }
           : null,
         queuedMessages: workerTasksDb.queueCount(sessionId),
+        needsYouCount: needsYouCountSource(sessionId),
       }];
     }));
     res.json(createApiSuccessResponse({ summaries }));
