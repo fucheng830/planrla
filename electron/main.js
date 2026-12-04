@@ -63,6 +63,18 @@ ipcMain.handle('cloud-auth:remove', () => deleteCloudToken());
 // Renderer 主题变化时同步缓存，供下次启动选背景色（见 createWindow）
 ipcMain.on('theme-cache:set', (_e, effectiveDark) => {
   if (typeof effectiveDark === 'boolean') writeThemeCache(app.getPath('userData'), effectiveDark);
+  // REQ-067: titleBarOverlay 只在窗口创建时读一次色值,运行时切主题必须显式更新,
+  // 否则右侧系统按钮区停留旧主题色(与 web 自绘条断层)。深浅色值与 createWindow 保持同源。
+  if (mainWindow && !mainWindow.isDestroyed() && process.platform !== 'darwin') {
+    const titlebarBg = effectiveDark ? '#161616' : '#f8f8f8';
+    const symbolColor = effectiveDark ? '#f0f0f0' : '#262626';
+    try {
+      mainWindow.setTitleBarOverlay({ color: titlebarBg, symbolColor, height: 40 });
+    } catch (err) {
+      // setTitleBarOverlay 在未启用 overlay 的平台(macOS)/旧版本会抛,静默即可
+      console.warn('[theme] setTitleBarOverlay failed:', err?.message || err);
+    }
+  }
 });
 
 // ---- 系统通知（REQ-042）----
@@ -190,11 +202,20 @@ function createWindow() {
   // 造成窗口四周出现深色"黑边"。
   const cache = readThemeCache(app.getPath('userData'));
   const effectiveDark = cache ? cache.effectiveDark : nativeTheme.shouldUseDarkColors;
-  // Light titlebar uses a soft gray (not pure white) so the unavoidable 1px
-  // DWM window border reads as an intentional edge instead of a black
-  // hairline against white.
-  const titlebarBg = effectiveDark ? '#0b1120' : '#f3f4f6';
-  const symbolColor = effectiveDark ? '#e5e7eb' : '#374151';
+  // REQ-067: overlay 色必须与前端主题 token 逐值一致——titleBarOverlay 只盖右侧
+  // 系统按钮区，左侧标题条由 web TitleBar.tsx（bg-background）自绘，两组色不一致
+  // 就会在按钮区左缘出现竖向色差分界线（Archie 2026-12-04 截图报障）。
+  // 值对应 src/index.css 的 :root / .dark：
+  //   --background  light hsl(0 0% 97.3%) = #f8f8f8 | dark hsl(0 0% 8.6%) = #161616
+  //   --foreground  light hsl(0 0% 15%)   = #262626 | dark hsl(0 0% 94%)  = #f0f0f0
+  // 改前端主题变量时务必同步这里（反之亦然）。
+  const titlebarBg = effectiveDark ? '#161616' : '#f8f8f8';
+  const symbolColor = effectiveDark ? '#f0f0f0' : '#262626';
+  // macOS uses hiddenInset without titleBarOverlay; preserve its pre-REQ-067
+  // BrowserWindow background while Windows/Linux match the web canvas token.
+  const windowBackgroundColor = process.platform === 'darwin'
+    ? (effectiveDark ? '#0b1120' : '#f3f4f6')
+    : titlebarBg;
   const titleBarStyle = process.platform === 'darwin' ? 'hiddenInset' : 'hidden';
 
   mainWindow = new BrowserWindow({
@@ -202,7 +223,7 @@ function createWindow() {
     width: 1280,
     height: 840,
     icon: resolveAppIcon(),
-    backgroundColor: titlebarBg,
+    backgroundColor: windowBackgroundColor,
     titleBarStyle,
     // Win/Linux: 系统绘制 minimize/maximize/close 按钮，颜色/高度可控（Electron 15+，38 完整支持）
     titleBarOverlay: process.platform !== 'darwin'
