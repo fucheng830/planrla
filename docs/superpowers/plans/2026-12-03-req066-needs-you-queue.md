@@ -1102,7 +1102,7 @@ git commit -m "feat(066): deliver 权限三态+WorkerRunWriter 接线"
 
 spec ③：needs-you 事件 → registry 记 pending → root 空闲 `notifyRoot` 直接驱动 / root 忙入 `worker_message_queue` target=root（既有持久化，重启恢复——验收 5「排队不丢」）；**去重**：root 队列已有同 worker 未消费 needs-you 通知不重复入队（决策 B：每 needs-you 一条，同 worker 去重）。移除点：`approval-timeout` 事件（超时移除+root 超时通知，决策 D）+ worker 轮终态（executeTask/tryDispatchQueue 的 finish 处清空）。
 
-- [ ] **Step 1: 追加失败测试**
+- [x] **Step 1: 追加失败测试**
 
 在 `orchestrator.test.ts` 追加（沿用 makeDeps/fullDeps + withIsolatedDatabase 范式）：
 
@@ -1195,12 +1195,12 @@ test('worker 轮终态: completeRun/finish 清空该 session pending', async () 
 });
 ```
 
-- [ ] **Step 2: 跑测试确认 FAIL**
+- [x] **Step 2: 跑测试确认 FAIL**
 
 Run: `TSX_TSCONFIG_PATH=server/tsconfig.json node --import tsx --test server/modules/team/tests/orchestrator.test.ts`
 Expected: 新 5 测试 FAIL（onNeedsYou 等不存在）+ 既有 9 PASS
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 3a. orchestrator.ts import 区加：
 
@@ -1333,12 +1333,12 @@ import { createNeedsYouRegistry, type NeedsYouEntry, type NeedsYouRegistry } fro
 export { type NeedsYouEntry, type NeedsYouRegistry } from './needs-you-registry.js';
 ```
 
-- [ ] **Step 4: 跑全部 orchestrator 测试确认 PASS**
+- [x] **Step 4: 跑全部 orchestrator 测试确认 PASS**
 
 Run: `TSX_TSCONFIG_PATH=server/tsconfig.json node --import tsx --test server/modules/team/tests/orchestrator.test.ts server/modules/team/tests/needs-you-registry.test.ts`
 Expected: 14 + 5(含 getByRequestId) tests PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/modules/team/orchestrator.ts server/modules/team/tests/orchestrator.test.ts server/modules/team/needs-you-registry.ts server/modules/team/tests/needs-you-registry.test.ts server/modules/team/index.ts
@@ -1358,7 +1358,7 @@ git commit -m "feat(066): orchestrator needs-you 编排(知情/去重/终态清�
 
 生产装配：deliver 的 onNeedsYou → orchestrator.onNeedsYou（Task 6 的 needsYouSink 注入点）；deliverToSession 增加的 `permissionProfile`/`onNeedsYou` 由 index.js 的 orchestrator deps 传入。**provider → app id 反查**：`NeedsYouEvent.providerSessionId` 是 provider-native id，onNeedsYou 入口用 `sessionsDb.getSessionByProviderSessionId` 换 app id（metadata._sessionId 是 provider id，见背景知识）。
 
-- [ ] **Step 1: 追加失败测试（needsYouCount 端点组合）**
+- [x] **Step 1: 追加失败测试（needsYouCount 端点组合）**
 
 `worker-summaries.test.ts` 追加（与既有组合逻辑测试同范式，registry 注入）：
 
@@ -1384,12 +1384,12 @@ test('路由源码: worker-summaries 端点必须读 needsYouCount', () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认 FAIL**
+- [x] **Step 2: 跑测试确认 FAIL**
 
 Run: `TSX_TSCONFIG_PATH=server/tsconfig.json node --import tsx --test server/modules/providers/tests/worker-summaries.test.ts`
 Expected: 新 2 FAIL + 既有 2 PASS
 
-- [ ] **Step 3: 端点改动**
+- [x] **Step 3: 端点改动**
 
 provider.routes.ts 的 worker-summaries handler（L577-589 的 map 内）加一项：
 
@@ -1416,7 +1416,7 @@ export function setWorkerNeedsYouSource(fn: (sessionId: string) => number): void
 
 handler 内用 `needsYouCountSource(sessionId)`。index.js 装配后调 `setWorkerNeedsYouSource(workerOrchestrator.needsYouCount)`。（同 chatApprovalListener 的 setter 范式——claude-sdk.js L72。）
 
-- [ ] **Step 4: index.js 装配**
+- [x] **Step 4: index.js 装配**
 
 4a. import 区（team 导出后）无需新 import（workerOrchestrator 已有）。
 
@@ -1489,12 +1489,12 @@ setWorkerNeedsYouSource(workerOrchestrator.needsYouCount);
 
 （createWebSocketServer 调用在 L143 早于 workerOrchestrator 定义 L310——闭包引用：JS 函数体内引用后定义的 const 没问题，只要调用发生在初始化后（WS handler 运行时早已装配完）。**核实顺序风险**：handleChatConnection 的 dependencies 对象在 L143-169 字面量构造，`workerOrchestrator` 是 L310 的 const——字面量里直接引用会 TDZ 报错。解法：改成惰性 getter——dependencies.chat.resolveToolApproval 字段在每次消息到达时才调用，但对象字面量构造时就要求值。**把 chat 依赖块挪到 workerOrchestrator 之后装配**，或用函数引用转发：在 L167 处先定义 `let orchestratorRef = null;`，resolveToolApproval 包装为 `(requestId, decision) => { orchestratorRef?.needsYouResolved(requestId); return resolveToolApproval(requestId, decision); }`，L310 后赋值 `orchestratorRef = workerOrchestrator;`。**采用 orchestratorRef 转发**——不动既有装配顺序。）
 
-- [ ] **Step 5: 跑测试 + typecheck**
+- [x] **Step 5: 跑测试 + typecheck**
 
 Run: `TSX_TSCONFIG_PATH=server/tsconfig.json node --import tsx --test server/modules/providers/tests/worker-summaries.test.ts && npx tsc --noEmit -p server/tsconfig.json`
 Expected: 4 tests PASS，typecheck 无错
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add server/index.js server/modules/providers/provider.routes.ts server/modules/providers/tests/worker-summaries.test.ts
@@ -1516,7 +1516,7 @@ git commit -m "feat(066): needs-you 装配与 needsYouCount 端点"
 
 spec UI 收口：徽标数据源 queued → needs-you（琥珀徽标语义不变，tooltip 换文案）；worker 状态点 pending 态 `queued>0 → needsYouCount>0`；root 聚合徽标「M待」= Σ needs-you>0 的 worker 数。REQ-065b 已留槽位注释（`REQ-066 后切 needs-you 数`）。
 
-- [ ] **Step 1: 改 workerVisuals.test.ts（先红）**
+- [x] **Step 1: 改 workerVisuals.test.ts（先红）**
 
 类型与派生改动：
 
@@ -1563,12 +1563,12 @@ test('summaryToLite: needsYouCount 派生(缺字段兼容旧数据归零)', () =
 
 （色块 hash 测试原样保留——不动。）
 
-- [ ] **Step 2: 跑测试确认 FAIL**
+- [x] **Step 2: 跑测试确认 FAIL**
 
 Run: `TSX_TSCONFIG_PATH=server/tsconfig.json node --import tsx --test src/components/sidebar/view/subcomponents/workerVisuals.test.ts`
 Expected: FAIL — needsYou 字段不存在
 
-- [ ] **Step 3: 改 workerVisuals.ts**
+- [x] **Step 3: 改 workerVisuals.ts**
 
 ```ts
 export type WorkerSummaryLite = {
@@ -1611,7 +1611,7 @@ export function summaryToLite(summary: WorkerSummaryShape): WorkerSummaryLite {
 
 （`workerColorIndex`/`WORKER_COLOR_CLASSES` 原样不动。）
 
-- [ ] **Step 4: SidebarSessionItem 徽标槽位切换**
+- [x] **Step 4: SidebarSessionItem 徽标槽位切换**
 
 L477-485 的 queued 徽标块替换：
 
@@ -1629,7 +1629,7 @@ L477-485 的 queued 徽标块替换：
 
 （状态点/聚合徽标渲染无需改——它们吃 `workerDotKind`/`rootBadge`，数据源已在纯函数层切换。）
 
-- [ ] **Step 5: i18n 词条**
+- [x] **Step 5: i18n 词条**
 
 `zh-CN/sidebar.json` 的 `sessions` 组（L44-46 处）加：
 
@@ -1645,7 +1645,7 @@ L477-485 的 queued 徽标块替换：
 
 （`queuedBadge`/`workerNoTasks`/`rootAggregate` 保留——queued 徽标渲染已移除但词条无引用者可留，避免多 locale 联动；本 REQ 只动 zh-CN/en 两个主 locale。）
 
-- [ ] **Step 6: sessionTreeRender.test.ts 追加 source-pattern 断言**
+- [x] **Step 6: sessionTreeRender.test.ts 追加 source-pattern 断言**
 
 ```ts
 test('REQ-066: 徽标槽位切 needs-you 数(queued 顶替退役)', () => {
@@ -1655,12 +1655,12 @@ test('REQ-066: 徽标槽位切 needs-you 数(queued 顶替退役)', () => {
 });
 ```
 
-- [ ] **Step 7: 跑测试 + typecheck + build**
+- [x] **Step 7: 跑测试 + typecheck + build**
 
 Run: `TSX_TSCONFIG_PATH=server/tsconfig.json node --import tsx --test src/components/sidebar/view/subcomponents/workerVisuals.test.ts src/components/sidebar/view/subcomponents/sessionTreeRender.test.ts && npx tsc --noEmit && npm run build 2>&1 | tail -5`
 Expected: 全 PASS；tsc 无错；build 成功
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/components/sidebar/view/subcomponents/workerVisuals.ts src/components/sidebar/view/subcomponents/workerVisuals.test.ts src/components/sidebar/view/subcomponents/SidebarSessionItem.tsx src/components/sidebar/view/subcomponents/sessionTreeRender.test.ts src/i18n/locales/zh-CN/sidebar.json src/i18n/locales/en/sidebar.json
@@ -1679,7 +1679,7 @@ git commit -m "feat(066): 徽标槽位切 needs-you 数"
 
 决策 E：审批卡 sender 从 app id 前 8 位改为 worker 会话名。数据源 = Task 5 已加的 `sessionName`（服务端 `pendingChatApprovals` 条目字段，deliver 路径传 worker custom_name）。
 
-- [ ] **Step 1: 类型与渲染改动**
+- [x] **Step 1: 类型与渲染改动**
 
 1a. `ChatApprovalInfo` 加字段：
 
@@ -1724,12 +1724,12 @@ export interface ChatApprovalInfo {
 
 （**注意**：`waitForToolApproval` 的 `metadata._sessionId` 是 provider-native id——审批卡 `sessionId` 字段当前就是 provider id 前 8 位。Task 5 的 sessionName 由 deliver 路径 options.sessionSummary 传入；**普通 chat 会话路径 sessionSummary 也已传**（queryClaudeSDK options 现状）——两侧同名通道，普通会话名与 worker 名都覆盖。）
 
-- [ ] **Step 2: typecheck + build**
+- [x] **Step 2: typecheck + build**
 
 Run: `npx tsc --noEmit && npm run build 2>&1 | tail -5`
 Expected: 无错，build 成功
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/components/workbench/pages/InboxPage.tsx
@@ -1744,17 +1744,21 @@ git commit -m "feat(066): 审批卡显示 worker 会话名"
 
 **Files:** 无新改动（验证任务）
 
-- [ ] **Step 1: 全量测试**
+- [x] **Step 1: 全量测试**
 
 Run: `npm run test 2>&1 | tail -8`
 Expected: 全绿（既有 576+ 全过 + 本需求新增 ~20 个）
 
-- [ ] **Step 2: 验收预检三件套**
+- [x] **Step 2: 验收预检三件套**
 
 Run: `npm run typecheck && npm run build && git diff --check`
 Expected: 全过
 
-- [ ] **Step 3: 手工冒烟（dev server + 真实 Claude worker，对照 spec 验收标准 1-9）**
+- [x] **Step 3: 手工冒烟（dev server + 真实 Claude worker，对照 spec 验收标准 1-9）**
+
+> **2026-12-04 执行说明**：自动化部分（全量测试/三件套）已过;以下 10 步为
+> 真实 UI/真实 Claude worker 冒烟,**留给 Archie 手工执行**（见交付报告的手工
+> 验收清单）。spike RESULT=A → 第 6 条为非关键回归点。
 
 1. `npm run server:dev` + `npm run dev`
 2. 主 Agent 派工含需审批操作（如「让 1号员工 执行 `touch spike.txt`」）→ worker 轮挂起不失败：侧边栏 1号员工徽标出「1」、root 收 needs-you 通知消息（含 worker 名/工具/摘要）【验收 1】
@@ -1767,7 +1771,7 @@ Expected: 全过
 9. REQ-065 回归：派工/排队/完成唤醒/list_peers/看板联动正常【验收 9】
 10. root 忙时（root 轮进行中派工触发 needs-you）→ 通知入 root 队列；重启 dev server → 队列恢复消费【验收 5】
 
-- [ ] **Step 4: 收尾 commit（如有微调）**
+- [x] **Step 4: 收尾 commit（如有微调）**
 
 ```bash
 git add -A && git commit -m "chore(066): 冒烟微调" || true
