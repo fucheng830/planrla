@@ -41,14 +41,16 @@ export class A2AInboundWriter {
     this.onProviderSessionId = onProviderSessionId;
   }
 
-  private chunks: string[] = [];
+  // REQ-066: chunks/timer/done/finish 改 protected——子类(WorkerRunWriter)需要在
+  // 审批挂起期间冻结/重建业务计时器并复用同一 finish 结算语义;对外行为零变化。
+  protected chunks: string[] = [];
   // REQ-065: provider-native id captured from setSessionId/session_created so
   // deliverToSession can persist the app-id → provider-id resume mapping.
   private providerSessionId: string | null = null;
   private readonly onProviderSessionId?: (sessionId: string) => void;
   private resolveDone?: (r: A2aInboundResult) => void;
-  private timer?: NodeJS.Timeout;
-  private done = false;
+  protected timer?: NodeJS.Timeout;
+  protected done = false;
 
   /**
    * Entry point invoked by spawnFns with each outbound normalized message.
@@ -150,7 +152,7 @@ export class A2AInboundWriter {
     });
   }
 
-  private finish(r: A2aInboundResult): void {
+  protected finish(r: A2aInboundResult): void {
     if (this.done) return;
     this.done = true;
     if (this.timer) {

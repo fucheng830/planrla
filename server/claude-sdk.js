@@ -81,7 +81,7 @@ function createRequestId() {
 }
 
 function waitForToolApproval(requestId, options = {}) {
-  const { timeoutMs = TOOL_APPROVAL_TIMEOUT_MS, signal, onCancel, metadata } = options;
+  const { timeoutMs = TOOL_APPROVAL_TIMEOUT_MS, signal, onCancel, metadata, sessionName } = options;
 
   return new Promise(resolve => {
     let settled = false;
@@ -144,6 +144,7 @@ function waitForToolApproval(requestId, options = {}) {
       const entry = {
         requestId,
         sessionId: metadata._sessionId || null,
+        sessionName: sessionName || null,   // REQ-066 决策 E: worker 名(审批卡直显)
         toolName: metadata._toolName,
         question: extracted.question,
         options: extracted.options.length > 0 ? extracted.options : undefined,
@@ -160,6 +161,22 @@ function resolveToolApproval(requestId, decision) {
   if (resolver) {
     resolver(decision);
   }
+}
+
+// REQ-066: 外部(orchestrator needs-you 编排)按 requestId 主动移除挂起审批。
+// 与超时/abort 同语义:结算 null(canUseTool 侧转 deny) + removed 事件带原因。
+// 入口在 removeToolApproval 的调用方清理自己的 registry 条目,这里不依赖 onCancel。
+function removeToolApproval(requestId, reason) {
+  const resolver = pendingToolApprovals.get(requestId);
+  if (!resolver) return;
+  if (pendingChatApprovals.has(requestId)) {
+    const entry = pendingChatApprovals.get(requestId);
+    if (reason) entry.reason = reason;
+    pendingChatApprovals.delete(requestId);
+    notifyChatApproval('removed', entry);
+  }
+  resolver(null);
+  pendingToolApprovals.delete(requestId);
 }
 
 // Match stored permission entries against a tool + input combo.
@@ -733,9 +750,14 @@ async function queryClaudeSDK(command, options = {}, ws) {
       const decision = await waitForToolApproval(requestId, {
         // AskUserQuestion respects the auto-continue timeout when enabled;
         // ExitPlanMode and other interactive tools keep waiting indefinitely.
+        // REQ-066: deliver 路径可注入 permissionApprovalTimeoutMs(needs-you 窗口,
+        // 默认 24h);chat 路径不传 → undefined → 沿用 55s 默认,行为字节不变。
         timeoutMs: requiresInteraction && toolName === 'AskUserQuestion' && options.askUserQuestionAutoContinue
           ? (Number(options.askUserQuestionAutoContinueTimeoutMs) || 300000)
-          : (requiresInteraction ? 0 : undefined),
+          : (requiresInteraction ? 0
+            : (options.permissionApprovalTimeoutMs
+              ? Math.max(1000, Number(options.permissionApprovalTimeoutMs) || 55000)
+              : undefined)),
         signal: context?.signal,
         metadata: {
           _sessionId: capturedSessionId || sessionId || null,
@@ -743,6 +765,7 @@ async function queryClaudeSDK(command, options = {}, ws) {
           _input: input,
           _receivedAt: new Date(),
         },
+        sessionName: sessionSummary || null,   // REQ-066 决策 E: 审批卡会话名
         exposeChatApproval: options.emitHookEvents !== true,
         onCancel: (reason) => {
           ws.send(createNormalizedMessage({ kind: 'permission_cancelled', requestId, reason, sessionId: capturedSessionId || sessionId || null, provider: 'claude' }));
@@ -782,6 +805,13 @@ async function queryClaudeSDK(command, options = {}, ws) {
 
     // Set stream-close timeout for interactive tools (Query constructor reads it synchronously). Claude Agent SDK has a default of 5s and this overrides it
     const prevStreamTimeout = process.env.CLAUDE_CODE_STREAM_CLOSE_TIMEOUT;
+    // REQ-066: needs-you 窗口超过默认 300s 时把 stream-close 超时对齐到
+    // 窗口+60s 余量,防 SDK 在长挂起期间断流。spike 结论 RESULT=A(实测 660s
+    // 挂起流保持)——本分支保守保留,只影响注入大窗口的 deliver 路径。
+    const approvalWindowMs = Number(options.permissionApprovalTimeoutMs) || 0;
+    if (approvalWindowMs > 300_000) {
+      process.env.CLAUDE_CODE_STREAM_CLOSE_TIMEOUT = String(approvalWindowMs + 60_000);
+    }
     process.env.CLAUDE_CODE_STREAM_CLOSE_TIMEOUT = '300000';
 
     let queryInstance;
@@ -1050,6 +1080,7 @@ export {
   isClaudeSDKSessionActive,
   getActiveClaudeSDKSessions,
   resolveToolApproval,
+  removeToolApproval,
   getPendingApprovalsForSession,
   reconnectSessionWriter,
   waitForToolApproval,
