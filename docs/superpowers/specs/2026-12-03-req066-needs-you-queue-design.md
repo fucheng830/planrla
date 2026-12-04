@@ -1,7 +1,7 @@
 # REQ-066 Worker Needs-you 队列（权限请求/提问挂起-应答闭环）设计
 
 - **日期**: 2026-12-03
-- **状态**: v1.0（开放问题 5 项待 Archie 拍板）
+- **状态**: spec v1.1 定稿（开放问题五项已全部定案，Archie 2026-12-03 拍板「全部按推荐来」）
 - **来源**: user:archie（REQ-065 交付后 dontAsk 一律拒绝的卡死风险；竞品研究确认 Needs-you 就地应答为三家共同核心）
 - **依赖**: REQ-065 session-as-worker（accepted，orchestrator/deliver/队列/唤醒链路全复用）、REQ-065b 侧边栏团队树（accepted，徽标槽位本期切真实 needs-you 数）
 
