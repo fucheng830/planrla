@@ -1,4 +1,5 @@
 // REQ-065b: worker 视觉纯函数——色块 hash/状态点语义/root 聚合徽标/summary 派生。
+// REQ-066: 徽标数据源 queued → needs-you(琥珀徽标语义不变,数据源切换)。
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -14,32 +15,36 @@ test('色块索引:同名字恒定,异名分散(6 色板不塌缩)', () => {
   }
 });
 
-test('root 聚合徽标:running/queued 派生,全空返回 null', () => {
-  const running: WorkerSummaryLite = { state: 'running', queued: 0 };
-  const done: WorkerSummaryLite = { state: 'idle', queued: 0 };
-  const queued: WorkerSummaryLite = { state: 'idle', queued: 2 };
+test('root 聚合徽标: pending 按 needsYou>0 的 worker 数计', () => {
+  const running: WorkerSummaryLite = { state: 'running', needsYou: 0 };
+  const done: WorkerSummaryLite = { state: 'idle', needsYou: 0 };
+  const waiting: WorkerSummaryLite = { state: 'idle', needsYou: 1 };
   assert.deepEqual(rootAggregateBadge([]), null);
   assert.deepEqual(rootAggregateBadge([done, done]), null);
-  assert.deepEqual(rootAggregateBadge([running, done, queued]), { runningCount: 1, pendingCount: 1 });
-  assert.deepEqual(rootAggregateBadge([queued, queued]), { runningCount: 0, pendingCount: 2 });
+  assert.deepEqual(rootAggregateBadge([running, done, waiting]), { runningCount: 1, pendingCount: 1 });
+  assert.deepEqual(rootAggregateBadge([waiting, waiting]), { runningCount: 0, pendingCount: 2 });
 });
 
-test('状态点语义:running>queued>idle 三态映射', () => {
-  const running: WorkerSummaryLite = { state: 'running', queued: 0 };
-  const queuedOnly: WorkerSummaryLite = { state: 'idle', queued: 3 };
-  const idle: WorkerSummaryLite = { state: 'idle', queued: 0 };
+test('状态点语义:running>needsYou>idle 三态映射', () => {
+  const running: WorkerSummaryLite = { state: 'running', needsYou: 0 };
+  const needsYouOnly: WorkerSummaryLite = { state: 'idle', needsYou: 3 };
+  const idle: WorkerSummaryLite = { state: 'idle', needsYou: 0 };
   assert.equal(workerDotKind(running), 'running');
-  assert.equal(workerDotKind(queuedOnly), 'pending');
+  assert.equal(workerDotKind(needsYouOnly), 'pending');
   assert.equal(workerDotKind(idle), 'idle');
 });
 
-test('summaryToLite:单条 summary 派生 running/idle + queued', () => {
+test('summaryToLite: needsYouCount 派生(缺字段兼容旧数据归零)', () => {
   assert.deepEqual(
-    summaryToLite({ currentTask: null, lastTask: null, queuedMessages: 0 }),
-    { state: 'idle', queued: 0 },
+    summaryToLite({ currentTask: null, lastTask: null, queuedMessages: 0, needsYouCount: 0 }),
+    { state: 'idle', needsYou: 0 },
   );
   assert.deepEqual(
-    summaryToLite({ currentTask: { message: 'x', startedAt: null, taskId: 't' }, lastTask: null, queuedMessages: 2 }),
-    { state: 'running', queued: 2 },
+    summaryToLite({ currentTask: { message: 'x', startedAt: null, taskId: 't' }, lastTask: null, queuedMessages: 2, needsYouCount: 1 }),
+    { state: 'running', needsYou: 1 },
+  );
+  assert.deepEqual(
+    summaryToLite({ currentTask: null, lastTask: null, queuedMessages: 0 } as never),
+    { state: 'idle', needsYou: 0 },
   );
 });

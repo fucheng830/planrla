@@ -171,7 +171,7 @@ export default function SidebarProjectSessions({
     const isRootNode = mainAgentSessionId === session.id;
     const rootBadge = isRootNode
       ? rootAggregateBadge(
-          workerIds.map((id) => (workerSummaries[id] ? summaryToLite(workerSummaries[id]) : { state: 'idle' as const, queued: 0 })),
+          workerIds.map((id) => (workerSummaries[id] ? summaryToLite(workerSummaries[id]) : { state: 'idle' as const, needsYou: 0 })),
         )
       : null;
 

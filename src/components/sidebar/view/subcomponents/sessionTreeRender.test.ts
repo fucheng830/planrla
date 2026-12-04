@@ -33,3 +33,9 @@ test('REQ-065b: worker 两行制+色块头像+徽标槽位在 SidebarSessionItem
   assert.match(itemSource, /workerSummaries/);
   assert.match(itemSource, /rootBadge/);
 });
+
+test('REQ-066: 徽标槽位切 needs-you 数(queued 顶替退役)', () => {
+  const itemSource = readFileSync(new URL('./SidebarSessionItem.tsx', import.meta.url), 'utf8');
+  assert.match(itemSource, /needsYouCount/);
+  assert.match(itemSource, /needsYouBadge/);
+});
