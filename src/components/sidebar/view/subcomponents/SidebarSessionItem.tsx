@@ -474,13 +474,13 @@ export default function SidebarSessionItem({
                     >
                       {workerSummary ? workerSummaryLine(workerSummary) : t('sessions.workerNoTasks', '暂无任务记录')}
                     </span>
-                    {/* REQ-065b 徽标槽位:本期 queued 数顶替,REQ-066 后切 needs-you 数 */}
-                    {workerSummary && workerSummary.queuedMessages > 0 && (
+                    {/* REQ-066: 徽标槽位切 needs-you 数(琥珀语义不变) */}
+                    {workerSummary && (workerSummary.needsYouCount ?? 0) > 0 && (
                       <span
                         className="flex h-4 min-w-4 flex-shrink-0 items-center justify-center rounded-full bg-amber-500/90 px-1 text-[10px] font-semibold text-white"
-                        title={t('sessions.queuedBadge', '{{count}} 条消息排队中', { count: workerSummary.queuedMessages })}
+                        title={t('sessions.needsYouBadge', '{{count}} 项等待你处理', { count: workerSummary.needsYouCount })}
                       >
-                        {workerSummary.queuedMessages}
+                        {workerSummary.needsYouCount}
                       </span>
                     )}
                   </div>

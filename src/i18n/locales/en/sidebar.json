@@ -42,6 +42,7 @@
     "showMore": "Show more sessions",
     "workerNoTasks": "No task records yet",
     "queuedBadge": "{{count}} messages queued",
+    "needsYouBadge": "{{count}} items need your attention",
     "rootAggregate": "Worker execution aggregate"
   },
   "tooltips": {

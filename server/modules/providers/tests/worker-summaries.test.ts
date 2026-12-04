@@ -9,6 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { closeConnection, initializeDatabase, workerTasksDb } from '@/modules/database/index.js';
+import { createNeedsYouRegistry } from '@/modules/team/index.js';
 
 test('批量 summary 组合:多 worker 各自独立 + 互不串扰', async () => {
   const previousDatabasePath = process.env.DATABASE_PATH;
@@ -57,4 +58,22 @@ test('路由顺序:worker-summaries 精确路径必须注册在 :sessionId 参�
   assert.ok(exactPos >= 0, '批量端点应存在');
   assert.ok(paramPos >= 0, '单条端点应存在');
   assert.ok(exactPos < paramPos, '批量端点必须先注册,否则路径被 :sessionId 吞掉');
+});
+
+// REQ-066: worker-summaries 每条增 needsYouCount(内存 registry 查询)。
+test('needsYouCount: registry 查询进 summary 组合,空 worker 归零', () => {
+  const registry = createNeedsYouRegistry();
+  registry.add({
+    requestId: 'r1', appSessionId: 'w1', rootSessionId: 'r', workerName: '1号',
+    toolName: 'Bash', inputPreview: 'ls', receivedAt: new Date().toISOString(),
+  });
+  // 与端点 handler 相同组合(行为锚定)
+  const needsYouCount = (id: string) => registry.needsYouCount(id);
+  assert.equal(needsYouCount('w1'), 1);
+  assert.equal(needsYouCount('w2'), 0);
+});
+
+test('路由源码: worker-summaries 端点必须读 needsYouCount', () => {
+  const source = readFileSync(new URL('../provider.routes.ts', import.meta.url), 'utf8');
+  assert.ok(source.includes('needsYouCount'), '批量端点应输出 needsYouCount');
 });

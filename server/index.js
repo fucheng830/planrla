@@ -73,6 +73,7 @@ import userRoutes from './routes/user.js';
 import geminiRoutes from './routes/gemini.js';
 import pluginsRoutes from './routes/plugins.js';
 import providerRoutes from './modules/providers/provider.routes.js';
+import { setWorkerNeedsYouSource } from './modules/providers/provider.routes.js';
 import searchRoutes from './modules/search/search.routes.js';
 import syncRoutes from './modules/sync/sync.routes.js';
 import { createTeamMessageRouter, createGatewayIngestRouter, createTeamMessageStore } from './modules/team-messages/index.js';
@@ -90,6 +91,7 @@ import {
 import { createA2aMcpRouter } from './modules/a2a/mcp.route.js';
 import { createA2aInboundRouter } from './modules/a2a/inbound.route.js';
 import { createA2aConfigRouter } from './modules/a2a/config.route.js';
+import { filterOutbound } from './modules/a2a/index.js';
 import { createTeamMcpRouter, createOrchestrator } from './modules/team/index.js';
 import { deliverToSession } from './modules/team/deliver.js';
 import { createBoardRouter } from './modules/board/index.js';
@@ -129,6 +131,11 @@ const MAX_FILE_UPLOAD_SIZE_MB = 200;
 const MAX_FILE_UPLOAD_SIZE_BYTES = MAX_FILE_UPLOAD_SIZE_MB * 1024 * 1024;
 const MAX_FILE_UPLOAD_COUNT = 20;
 
+// REQ-066: workerOrchestrator 定义在 L~340(装配区),chat WS 的
+// resolveToolApproval 包装(L~150)先于此构造——用 ref 转发避开 TDZ,
+// 装配完成后赋值(orchestratorRef 模式,计划 T8 Step 4d)。
+let workerOrchestratorRef = null;
+
 console.log('SERVER_PORT from env:', process.env.SERVER_PORT);
 
 function readUsageNumber(value) {
@@ -164,7 +171,12 @@ const wss = createWebSocketServer(server, {
             kimi: abortKimiSession,
             zcode: abortZcodeSession,
         },
-        resolveToolApproval,
+        // REQ-066: 应答回流 → needs-you registry 移除(徽标归零)。
+        // workerOrchestrator 在下方才定义,用 ref 转发避开 TDZ,装配后赋值。
+        resolveToolApproval: (requestId, decision) => {
+            try { workerOrchestratorRef?.needsYouResolved(requestId); } catch { /* best-effort */ }
+            return resolveToolApproval(requestId, decision);
+        },
         getPendingApprovalsForSession,
     },
     shell: {
@@ -307,12 +319,41 @@ app.use('/api/mcp/a2a', createA2aMcpRouter({ getUserId: () => userDb.getFirstUse
 
 // REQ-065 session-as-worker orchestration wiring: deliver (A2A S3-isomorphic)
 // + completion callback drives queue consumption and root wakeup.
+// REQ-066: worker 轮走 needs-you 画像(deliver 内 WorkerRunWriter 挂起);
+// needs-you 事件经 onNeedsYou 转入 orchestrator(provider id 反查 app id)。
+const rootSessionIdForWorker = (appSessionId) => {
+  const row = sessionsDb.getSessionById(appSessionId);
+  return row?.parent_session_id ?? appSessionId;
+};
 const workerOrchestrator = createOrchestrator({
-  deliver: (workerSessionId, message, pm) => deliverToSession({ appSessionId: workerSessionId, message, pm }),
+  deliver: (workerSessionId, message, pm) => deliverToSession({
+    appSessionId: workerSessionId,
+    message,
+    pm,
+    permissionProfile: 'worker',
+    onNeedsYou: (event) => {
+      if (event.kind === 'needs-you') {
+        // provider-native id → app id(canUseTool metadata 带 provider id)
+        const row = event.providerSessionId
+          ? sessionsDb.getSessionByProviderSessionId(event.providerSessionId)
+          : null;
+        const appSessionId = row?.session_id ?? workerSessionId;
+        workerOrchestrator.onNeedsYou({
+          appSessionId,
+          rootSessionId: rootSessionIdForWorker(appSessionId),
+          workerName: row?.custom_name ?? workerSessionId.slice(0, 8),
+          requestId: event.requestId,
+          toolName: event.toolName,
+          inputPreview: filterOutbound(JSON.stringify(event.input ?? {})).slice(0, 200),
+        });
+      } else if (event.kind === 'approval-timeout') {
+        workerOrchestrator.onNeedsYouTimeout(event.requestId);
+      }
+    },
+  }),
+  // root 唤醒轮保持自治画像(REQ-065 二元权限,不产生 needs-you)。
   notifyRoot: (rootSessionId, message, pm) =>
-    deliverToSession({ appSessionId: rootSessionId, message, pm, timeoutMs: 300_000 }),
-  notifyRoot: (rootSessionId, message, pm) =>
-    deliverToSession({ appSessionId: rootSessionId, message, pm }),
+    deliverToSession({ appSessionId: rootSessionId, message, pm, timeoutMs: 300_000, permissionProfile: 'root' }),
   isBusy: (appSessionId) => chatRunRegistry.isProcessing(appSessionId),
   isRootSession: (appSessionId) => Boolean(projectsDb.getProjectByMainAgentSessionId(appSessionId)),
   isCallerWorker: (appSessionId) => {
@@ -354,6 +395,10 @@ const workerOrchestrator = createOrchestrator({
   },
   maxWorkers: Number(process.env.PLANRLA_MAX_WORKERS || 8),
 });
+
+// REQ-066: 装配收口——chat 应答回流的 registry 移除 ref + REST needsYouCount 源。
+workerOrchestratorRef = workerOrchestrator;
+setWorkerNeedsYouSource((sessionId) => workerOrchestrator.needsYouCount(sessionId));
 
 chatRunRegistry.onComplete((appSessionId) => {
   workerOrchestrator.onWorkerFinished(appSessionId);

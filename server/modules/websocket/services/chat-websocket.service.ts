@@ -126,7 +126,15 @@ async function handleChatSend(
         // 不能让主 Agent 每轮为派工弹确认框(kanban runner 同理默认 bypass)。
         // 注意通道:mapCliOptionsToSDK 只认 toolsSettings.allowedTools,顶层
         // allowedTools 会被忽略;这里合并进 toolsSettings(保留前端已有白名单)。
-        const TEAM_MCP_TOOLS = ['mcp__planrla-team__roster', 'mcp__planrla-team__dispatch_agent'];
+        // REQ-066 修正:白名单换 REQ-065 五工具(旧名单是 REQ-063 退役名,导致 root 轮
+        // 非 bypass 时 team 工具误弹审批框)。
+        const TEAM_MCP_TOOLS = [
+          'mcp__planrla-team__spawn_worker',
+          'mcp__planrla-team__list_peers',
+          'mcp__planrla-team__send_to_session',
+          'mcp__planrla-team__board_read',
+          'mcp__planrla-team__board_update',
+        ];
         const toolsSettings = (runtimeOptions.toolsSettings && typeof runtimeOptions.toolsSettings === 'object'
           ? runtimeOptions.toolsSettings
           : {}) as Record<string, unknown>;

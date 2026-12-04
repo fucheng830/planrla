@@ -40,6 +40,8 @@ export interface BackgroundTaskInfo {
 export interface ChatApprovalInfo {
   requestId: string;
   sessionId: string | null;
+  /** REQ-066 决策 E: 服务端解析的会话名(worker 审批卡直显,如「1号员工」)。 */
+  sessionName?: string | null;
   toolName: string;
   question: string;
   options?: string[];
@@ -374,7 +376,9 @@ export function InboxPage({ project }: { project: Project }) {
     // Direct-chat tool approvals — 待处理 threads with a real approval card.
     const approvalSessions = chatApprovals.map((approval): MessageSession => ({
       id: `approval-${approval.requestId}`,
-      sender: `会话 ${approval.sessionId?.slice(0, 8) ?? '??'}`,
+      // REQ-066 决策 E: 服务端已把 provider id 反查为会话名(worker custom_name);
+      // 无名回落 id 前 8 位(普通聊天会话现状)。
+      sender: approval.sessionName || `会话 ${approval.sessionId?.slice(0, 8) ?? '??'}`,
       source: 'AI 协作',
       category: '待处理',
       preview: approval.question,
@@ -389,7 +393,7 @@ export function InboxPage({ project }: { project: Project }) {
       question: approval.question,
       options: approval.options,
       statusLabel: '等待确认',
-      binding: { session: approval.sessionId?.slice(0, 8), status: '等待批准' },
+      binding: { session: approval.sessionName || approval.sessionId?.slice(0, 8), status: '等待批准' },
     }));
     return [...mapped, ...customerSessions, ...teamSessions, ...bgSessions, ...approvalSessions];
   }, [backgroundTasks, chatApprovals, cronTasks, project.displayName, project.sessions, runningSessions, tasks, teamMessages, templates]);
