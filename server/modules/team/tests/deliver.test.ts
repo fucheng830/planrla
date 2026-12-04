@@ -16,7 +16,10 @@ import { deliverToSession } from '../deliver.js';
 function captureSpawn(pmSeen: { value: string | undefined }) {
   return async (_prompt: string, options: Record<string, unknown>, writer: unknown) => {
     pmSeen.value = options.permissionMode as string;
-    void writer;
+    // 先让 deliverToSession 注册 waitComplete(与 REQ-065 测试同范式),
+    // 再立即终结 writer,避免每个 case 空等 120s 业务超时(断言只看 permissionMode)。
+    await new Promise((r) => setImmediate(r));
+    (writer as { send: (m: unknown) => void }).send({ kind: 'complete', exitCode: 0 });
   };
 }
 
@@ -122,6 +125,8 @@ test('REQ-066 worker profile: spawn options 注入 permissionApprovalTimeoutMs �
     const original = spawnFns.claude;
     spawnFns.claude = async (_p: string, options: Record<string, unknown>, writer: unknown) => {
       Object.assign(seen, { permissionApprovalTimeoutMs: options.permissionApprovalTimeoutMs, sessionSummary: options.sessionSummary });
+      // 同上:先等 waitComplete 注册,再 complete(否则 resolver 未挂导致挂死)。
+      await new Promise((r) => setImmediate(r));
       (writer as { send: (m: unknown) => void }).send({ kind: 'complete', exitCode: 0 });
     };
     try {
