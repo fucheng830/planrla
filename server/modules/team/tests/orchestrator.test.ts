@@ -314,3 +314,96 @@ test('deliver 失败: 履历落 failed,仍唤醒 root 报告失败', async () =>
     assert.match(wakeups[0].text, /失败|failed|崩/);
   });
 });
+
+// REQ-066: onNeedsYou 编排——registry 记 pending/root 知情/忙时入队去重/终态清空。
+test('onNeedsYou: registry 记 pending + root 空闲直接投递通知(含 worker 名/工具)', async () => {
+  await withIsolatedDatabase(async () => {
+    const wakeups: string[] = [];
+    const { deps } = makeDeps();
+    const orch = createOrchestrator({
+      ...deps,
+      ...fullDeps({
+        notifyRoot: async (_root: string, text: string) => { wakeups.push(text); return { state: 'completed' as const, text: 'ack' }; },
+        listWorkersOf: () => [{ id: 'w1', name: '1号员工', provider: 'claude' }],
+      }),
+    });
+    orch.onNeedsYou({
+      appSessionId: 'w1', rootSessionId: 'r1', workerName: '1号员工',
+      requestId: 'req-n1', toolName: 'Bash', inputPreview: 'rm -rf node_modules',
+    });
+    assert.equal(orch.needsYouCount('w1'), 1, 'registry 记 pending');
+    assert.equal(wakeups.length, 1, 'root 空闲 → 直接通知');
+    assert.match(wakeups[0], /1号员工/);
+    assert.match(wakeups[0], /Bash/);
+    assert.match(wakeups[0], /rm -rf node_modules/);
+  });
+});
+
+test('onNeedsYou: root 忙时入 root 队列;同 worker 去重,跨 worker 各一条(决策 B)', async () => {
+  await withIsolatedDatabase(async () => {
+    let rootBusy = true;
+    const { deps } = makeDeps();
+    const orch = createOrchestrator({
+      ...deps,
+      ...fullDeps({
+        isBusy: (id: string) => (id === 'r1' ? rootBusy : false),
+        notifyRoot: async () => ({ state: 'completed' as const, text: 'ack' }),
+        listWorkersOf: () => [{ id: 'w1', name: '1号', provider: 'claude' }, { id: 'w2', name: '2号', provider: 'claude' }],
+      }),
+    });
+    orch.onNeedsYou({ appSessionId: 'w1', rootSessionId: 'r1', workerName: '1号', requestId: 'q1', toolName: 'Bash', inputPreview: 'a' });
+    orch.onNeedsYou({ appSessionId: 'w1', rootSessionId: 'r1', workerName: '1号', requestId: 'q2', toolName: 'Write', inputPreview: 'b' });
+    orch.onNeedsYou({ appSessionId: 'w2', rootSessionId: 'r1', workerName: '2号', requestId: 'q3', toolName: 'Bash', inputPreview: 'c' });
+    // root 队列:同 worker(w1) 未消费通知去重 → 1 条;w2 各自 1 条 → 共 2
+    assert.equal(workerTasksDb.queueCount('r1'), 2, '同 worker 去重,跨 worker 各一条');
+    rootBusy = false;
+    await orch.tryDispatchQueue('r1');
+    await orch.waitForIdle('r1');
+    assert.equal(workerTasksDb.queueCount('r1'), 0, '空闲后消费完毕');
+  });
+});
+
+test('needsYouResolved: 应答移除 registry + 徽标归零', async () => {
+  await withIsolatedDatabase(async () => {
+    const { deps } = makeDeps();
+    const orch = createOrchestrator({ ...deps, ...fullDeps() });
+    orch.onNeedsYou({ appSessionId: 'w1', rootSessionId: 'r1', workerName: '1号', requestId: 'q1', toolName: 'Bash', inputPreview: 'a' });
+    orch.needsYouResolved('q1');
+    assert.equal(orch.needsYouCount('w1'), 0);
+  });
+});
+
+test('onNeedsYouTimeout: 超时移除 + root 收超时通知(决策 D)', async () => {
+  await withIsolatedDatabase(async () => {
+    const wakeups: string[] = [];
+    const { deps } = makeDeps();
+    const orch = createOrchestrator({
+      ...deps,
+      ...fullDeps({
+        notifyRoot: async (_r: string, text: string) => { wakeups.push(text); return { state: 'completed' as const, text: 'ack' }; },
+      }),
+    });
+    orch.onNeedsYou({ appSessionId: 'w1', rootSessionId: 'r1', workerName: '1号', requestId: 'q1', toolName: 'Bash', inputPreview: 'a' });
+    // 首条 needs-you 通知是 fire-and-forget,等它落地再触发超时,断言才稳定。
+    await new Promise((r) => setImmediate(r));
+    orch.onNeedsYouTimeout('q1');
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(orch.needsYouCount('w1'), 0, '超时移除');
+    assert.equal(wakeups.length, 2, '两条通知:首条 needs-you 知情 + 超时通知');
+    assert.match(wakeups[1], /超时/, '超时通知含决策 D 文案');
+  });
+});
+
+test('worker 轮终态: completeRun/finish 清空该 session pending', async () => {
+  await withIsolatedDatabase(async () => {
+    const { deps } = makeDeps();
+    const orch = createOrchestrator({ ...deps, ...fullDeps({ listWorkersOf: () => [{ id: 'w1', name: '1号', provider: 'claude' }] }) });
+    orch.onNeedsYou({ appSessionId: 'w1', rootSessionId: 'r1', workerName: '1号', requestId: 'q1', toolName: 'Bash', inputPreview: 'a' });
+    await orch.dispatch({ rootSessionId: 'r1', workerSessionId: 'w1', workerName: '1号', message: '会完成的单', mode: 'async' });
+    // executeTask 走完(假 deliver 立即 completed)→ 终态清空
+    await orch.waitForIdle('w1');
+    await orch.waitForIdle('r1');
+    assert.equal(orch.needsYouCount('w1'), 0, 'worker 轮终态清空 pending');
+  });
+});

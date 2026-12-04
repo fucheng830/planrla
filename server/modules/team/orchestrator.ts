@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto';
 
 import { sessionRolesDb, workerTasksDb } from '@/modules/database/index.js';
 
+import { createNeedsYouRegistry, type NeedsYouEntry, type NeedsYouRegistry } from './needs-you-registry.js';
+
 export type WorkerPeer = { id: string; name: string; provider: string };
 export type DeliverResult = { state: 'completed' | 'failed' | 'timeout'; text: string };
 
@@ -38,6 +40,8 @@ export type OrchestratorDeps = {
   maxWorkers?: number;
   maxQueuePerWorker?: number;
   maxMessageBytes?: number;
+  /** REQ-066: needs-you registry 实例(测试注入隔离实例;生产由 createOrchestrator 内建)。 */
+  needsYouRegistry?: NeedsYouRegistry;
 };
 
 export type DispatchResult = { taskId: string; queued: boolean };
@@ -71,6 +75,75 @@ export function createOrchestrator(deps: OrchestratorDeps) {
     while (backgroundWork.has(sessionId)) {
       await Promise.all([...backgroundWork.get(sessionId)!]);
     }
+  }
+
+  // REQ-066 §②/§③: 内存 needs-you registry + root 知情。
+  // resolved 移除的徽标归零由 REST 轮询自带;timeout 的 root 通知走
+  // onNeedsYouTimeout 显式入口,registry 的 onRemoved 不重复投递。
+  const needsYou = deps.needsYouRegistry ?? createNeedsYouRegistry();
+  /** root 队列中已有同 worker 未消费 needs-you 通知(决策 B 去重键)。 */
+  const needsYouQueuedWorkers = new Set<string>();
+  /** needs-you root 通知的 fire-and-forget 块(waitForIdle/测试可等)。 */
+  const needsYouWork = new Map<string, Set<Promise<unknown>>>();
+
+  function trackNeedsYouWork(rootSessionId: string, work: Promise<unknown>): void {
+    const pending = needsYouWork.get(rootSessionId) ?? new Set<Promise<unknown>>();
+    needsYouWork.set(rootSessionId, pending);
+    pending.add(work);
+    const cleanup = () => {
+      pending.delete(work);
+      if (pending.size === 0) needsYouWork.delete(rootSessionId);
+    };
+    void work.then(cleanup, cleanup);
+  }
+
+  async function waitNeedsYouIdle(rootSessionId: string): Promise<void> {
+    while (needsYouWork.has(rootSessionId)) {
+      await Promise.all([...needsYouWork.get(rootSessionId)!]);
+    }
+  }
+
+  function notifyRootOfNeedsYou(input: {
+    rootSessionId: string;
+    workerName: string;
+    workerSessionId: string;
+    summary: string;
+    timeout: boolean;
+  }): void {
+    const text = input.timeout
+      ? `worker「${input.workerName}」的批准请求等待超时，已按拒绝处理继续执行。`
+      : input.summary;
+    const taskId = randomUUID();
+    workerTasksDb.create({ taskId, workerSessionId: input.rootSessionId, rootSessionId: input.rootSessionId, message: text, mode: 'async' });
+    if (deps.isBusy(input.rootSessionId) || activeDeliveries.has(input.rootSessionId)) {
+      if (workerTasksDb.queueCount(input.rootSessionId) >= maxQueue) {
+        workerTasksDb.finish(taskId, { state: 'failed', result: 'root 唤醒队列已满' });
+        return;
+      }
+      // 决策 B 去重:同 worker 已有未消费 needs-you 通知则不再入队。
+      if (!input.timeout && needsYouQueuedWorkers.has(input.workerSessionId)) {
+        workerTasksDb.finish(taskId, { state: 'failed', result: 'deduped' }); // 占位行不入队
+        return;
+      }
+      if (!input.timeout) needsYouQueuedWorkers.add(input.workerSessionId);
+      workerTasksDb.enqueue({ taskId, targetSessionId: input.rootSessionId, message: text, mode: 'async' });
+      return;
+    }
+    workerTasksDb.markRunning(taskId);
+    activeDeliveries.add(input.rootSessionId);
+    const work = (async () => {
+      try {
+        const rootResult = await deps.notifyRoot(input.rootSessionId, text);
+        workerTasksDb.finish(taskId, { state: rootResult.state, result: rootResult.text.slice(0, 500) });
+      } catch (error) {
+        workerTasksDb.finish(taskId, { state: 'failed', result: error instanceof Error ? error.message : String(error) });
+      } finally {
+        activeDeliveries.delete(input.rootSessionId);
+        needsYouQueuedWorkers.delete(input.workerSessionId);
+        await tryDispatchQueue(input.rootSessionId);
+      }
+    })();
+    trackNeedsYouWork(input.rootSessionId, work);
   }
 
   function composeWorkerMessage(rootSessionId: string, workerSessionId: string, workerName: string, message: string): string {
@@ -109,6 +182,10 @@ ${message}`;
       outcome = { state: 'failed', text: error instanceof Error ? error.message : String(error) };
     }
     workerTasksDb.finish(input.taskId, { state: outcome.state, result: outcome.text.slice(0, 500) });
+    // REQ-066: worker 轮终态 → 该 session 的 needs-you pending 全清(兜底,
+    // 正常路径应答/超时已移除;此处防挂起中断/abort 残留)。
+    needsYou.clearSession(input.workerSessionId);
+    needsYouQueuedWorkers.delete(input.workerSessionId);
     try {
       if (input.notifyRoot) {
         await notifyRootOfCompletion(input.rootSessionId, input.workerName, input.message, outcome, input.pm);
@@ -248,6 +325,9 @@ ${message}`;
         }
         workerTasksDb.finish(taskId, { state: outcome.state, result: outcome.text.slice(0, 500) });
         workerTasksDb.markQueueDone(queued.id);
+        // REQ-066: 队列消费的轮终态同样清 needs-you pending(兜底)。
+        needsYou.clearSession(sessionId);
+        needsYouQueuedWorkers.delete(sessionId);
         activeDeliveries.delete(sessionId);
         // Root wakeup messages do not wake root again. Worker tasks do.
         const taskRoot = task?.root_session_id;
@@ -305,7 +385,41 @@ ${message}`;
     }
   }
 
-  return { dispatch, spawn, recover, onWorkerFinished, tryDispatchQueue, waitForIdle };
+  return {
+    dispatch, spawn, recover, onWorkerFinished, tryDispatchQueue, waitForIdle,
+    // REQ-066: needs-you 编排接口(index.js 把 deliver 的 NeedsYouEvent 接到这里)。
+    onNeedsYou(entry: Omit<NeedsYouEntry, 'receivedAt'>): void {
+      needsYou.add({ ...entry, receivedAt: new Date().toISOString() });
+      notifyRootOfNeedsYou({
+        rootSessionId: entry.rootSessionId,
+        workerName: entry.workerName,
+        workerSessionId: entry.appSessionId,
+        summary: needsYou.summary(entry.requestId) ?? `worker「${entry.workerName}」正在等待批准。`,
+        timeout: false,
+      });
+    },
+    /** 用户应答 → registry 移除(徽标归零)。 */
+    needsYouResolved(requestId: string): void {
+      needsYou.remove(requestId, 'resolved');
+    },
+    /** 挂起窗口耗尽 → registry 移除 + root 超时通知(决策 D)。 */
+    onNeedsYouTimeout(requestId: string): void {
+      const entry = needsYou.getByRequestId(requestId);
+      needsYou.remove(requestId, 'timeout');
+      if (entry) {
+        notifyRootOfNeedsYou({
+          rootSessionId: entry.rootSessionId,
+          workerName: entry.workerName,
+          workerSessionId: entry.appSessionId,
+          summary: '',
+          timeout: true,
+        });
+      }
+    },
+    needsYouCount(appSessionId: string): number {
+      return needsYou.needsYouCount(appSessionId);
+    },
+  };
 }
 
 export type Orchestrator = ReturnType<typeof createOrchestrator>;
