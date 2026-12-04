@@ -79,6 +79,14 @@
     font-family: var(--ds-font-sans);
 }
 
+/* REQ-068: fixed workbench inset-0 already fills the viewport; inheriting
+   min-height:100dvh here pushes the bottom edge past the window when the
+   desktop titlebar inset (env(titlebar-area-height)) shifts top down 40px,
+   clipping the chat composer. This fixed container must not add min-height. */
+.ds-workbench-fixed {
+    min-height: 0;
+}
+
 .ds-surface {
     background: hsl(var(--ds-surface));
     border: 1px solid hsl(var(--ds-border));
