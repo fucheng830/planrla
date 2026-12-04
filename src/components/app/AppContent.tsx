@@ -291,7 +291,7 @@ function AppContentInner() {
 
   return (
     <div
-      className={`ds-workbench fixed inset-0 flex ${typeof window !== 'undefined' && window.electronAPI && window.electronAPI.platform !== 'darwin' ? 'border-t border-workbench-border' : ''}`}
+      className={`ds-workbench ds-workbench-fixed fixed inset-0 flex ${typeof window !== 'undefined' && window.electronAPI && window.electronAPI.platform !== 'darwin' ? 'border-t border-workbench-border' : ''}`}
       style={{ top: 'env(titlebar-area-height, 0px)', bottom: 'var(--keyboard-height, 0px)' }}
     >
       {!isMobile ? (
