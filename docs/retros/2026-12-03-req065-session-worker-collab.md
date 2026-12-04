@@ -1,7 +1,7 @@
 # REQ-065 Session-as-Worker 对等会话协作 实施回顾
 
 - **日期**: 2026-12-03
-- **状态**: 实施完成,待 Archie 验收(真实链路冒烟已通,完整验收待授权确认)
+- **状态**: 已验收(2026-12-03 Archie 验收通过,真实链路完整验收)
 - **分支**: `feat/req065-session-worker`(worktree `req065-session-worker`,未合并)
 - **范围**: session 即员工 / spawn_worker+list_peers+send_to_session 三工具 / 异步+完成唤醒 / 消息排队 / 多 provider / 看板任务真相源 / REQ-063 名册退役
 
