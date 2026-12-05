@@ -8,6 +8,11 @@ import type {
   ProviderModelsDefinition,
 } from "../../../../types/app";
 import SessionProviderLogo from "../../../llm-logo-provider/SessionProviderLogo";
+// REQ-072: 展示层剥推断强度后缀（`<id>|reasoning=<effort>` 是存储约定，不进文案）
+import { splitModelReasoningSuffix } from "../../hooks/useChatProviderState";
+
+const stripModelReasoningDisplaySuffix = (rawValue: string): string =>
+  splitModelReasoningSuffix(rawValue).model;
 import {
   Dialog,
   DialogTrigger,
@@ -142,10 +147,16 @@ export default function ProviderSelectionEmptyState({
 
   const currentModelLabel = useMemo(() => {
     const config = getModelConfig(provider, providerModelCatalog);
-    const found = config.OPTIONS.find(
-      (o: { value: string; label: string }) => o.value === currentModel,
-    );
-    return found?.label || currentModel;
+    // REQ-072: 存储值可带 `|reasoning=<effort>` 后缀，展示时剥掉（先直配，失败再剥后缀匹配）
+    const found =
+      config.OPTIONS.find(
+        (o: { value: string; label: string }) => o.value === currentModel,
+      )
+      ?? config.OPTIONS.find(
+        (o: { value: string; label: string }) =>
+          o.value === stripModelReasoningDisplaySuffix(currentModel),
+      );
+    return found?.label || stripModelReasoningDisplaySuffix(currentModel);
   }, [provider, currentModel, providerModelCatalog]);
 
   const setModelForProvider = useCallback(
@@ -299,22 +310,22 @@ export default function ProviderSelectionEmptyState({
             {
               {
                 claude: t("providerSelection.readyPrompt.claude", {
-                  model: claudeModel,
+                  model: stripModelReasoningDisplaySuffix(claudeModel),
                 }),
                 cursor: t("providerSelection.readyPrompt.cursor", {
-                  model: cursorModel,
+                  model: stripModelReasoningDisplaySuffix(cursorModel),
                 }),
                 codex: t("providerSelection.readyPrompt.codex", {
-                  model: codexModel,
+                  model: stripModelReasoningDisplaySuffix(codexModel),
                 }),
                 gemini: t("providerSelection.readyPrompt.gemini", {
-                  model: geminiModel,
+                  model: stripModelReasoningDisplaySuffix(geminiModel),
                 }),
                 opencode: t("providerSelection.readyPrompt.opencode", {
-                  model: opencodeModel,
+                  model: stripModelReasoningDisplaySuffix(opencodeModel),
                 }),
                 kimi: t("providerSelection.readyPrompt.kimi", {
-                  model: kimiModel,
+                  model: stripModelReasoningDisplaySuffix(kimiModel),
                 }),
                 zcode: t("providerSelection.readyPrompt.zcode", {
                   model: "builtin:bigmodel-coding-plan/GLM-5.2",
