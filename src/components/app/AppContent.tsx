@@ -1,26 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { KanbanProvider, configureKanbanEvents  } from '@planrla/kanban';
+import type { PickerCandidateSession } from '@planrla/chat';
+import { toCandidateSession } from '@planrla/chat';
 
 import Sidebar from '../sidebar/view/Sidebar';
 import MainContent from '../main-content/view/MainContent';
 import CommandPalette from '../command-palette/CommandPalette';
 import { useTerminalTabs } from '../terminal-panel/hooks/useTerminalTabs';
 import TerminalPanel from '../terminal-panel/view/TerminalPanel';
-import { KanbanProvider } from '@planrla/kanban';
-import { configureKanbanEvents } from '@planrla/kanban';
 import { MarkdownEditorProvider, useMarkdownEditor } from '../markdown-editor/context/MarkdownEditorContext';
 import { MarkdownEditorPanel } from '../markdown-editor/view/MarkdownEditorPanel';
 import { BackgroundTasksPanel } from '../background-tasks/view/BackgroundTasksPanel';
 import { useWebSocket } from '../../contexts/WebSocketContext';
 import { PaletteOpsProvider, usePaletteOpsRegister } from '../../contexts/PaletteOpsContext';
 import { useExtensionPanel } from '../extension-panel/hooks/useExtensionPanel';
+import { resolveMarkdownTabSync } from '../extension-panel/hooks/markdownTabSync';
 import { useDeviceSettings } from '../../hooks/useDeviceSettings';
 import { useSessionProtection } from '../../hooks/useSessionProtection';
 import { useProjectsState } from '../../hooks/useProjectsState';
 import { getAllSessions } from '../sidebar/utils/utils';
-import type { PickerCandidateSession } from '@planrla/chat';
-import { toCandidateSession } from '@planrla/chat';
 import { api } from '../../utils/api';
 
 type RunningSessionApiItem = {
@@ -231,6 +231,39 @@ function AppContentInner() {
     openMarkdownEditor(selectedProject?.projectId, selectedProject?.fullPath);
   }, [openMarkdownEditor, selectedProject?.projectId, selectedProject?.fullPath]);
 
+  // REQ-072 — 扩展栏「Markdown」页签入口:页签链路打开编辑器(embedded 渲染)。
+  const markdownEditor = useMarkdownEditor();
+  const handleOpenMarkdownTab = useCallback(() => {
+    if (!selectedProject?.projectId || !selectedProject?.fullPath) return;
+    markdownEditor.openTab(selectedProject.projectId, selectedProject.fullPath);
+    // 保持扩展栏本身开启并激活 markdown 页签(closeTab 后重开等场景)。
+    extensionPanel.openTab('markdown');
+  }, [markdownEditor, extensionPanel, selectedProject?.projectId, selectedProject?.fullPath]);
+
+  // REQ-072 — 状态收敛:把「页签态 + 编辑器态」投影给纯决策函数,
+  // 单向 effect 执行收敛动作(打开编辑器是显式命令,不进 effect,防死循环)。
+  useEffect(() => {
+    const action = resolveMarkdownTabSync({
+      activeTabId: extensionPanel.activeTabId,
+      editorOpen: markdownEditor.isOpen,
+      editorSurface: markdownEditor.surface,
+      editorProjectId: markdownEditor.projectId,
+      selectedProjectId: selectedProject?.projectId ?? null,
+    });
+    if (action === 'close-tab') {
+      extensionPanel.closeTab('markdown');
+    } else if (action === 'close-editor') {
+      markdownEditor.close();
+    } else if (action === 'retarget-editor' && selectedProject?.projectId && selectedProject?.fullPath) {
+      markdownEditor.retarget(selectedProject.projectId, selectedProject.fullPath);
+    }
+  }, [
+    extensionPanel,
+    markdownEditor,
+    selectedProject?.projectId,
+    selectedProject?.fullPath,
+  ]);
+
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
       return undefined;
@@ -371,6 +404,7 @@ function AppContentInner() {
             allPickerSessions={allPickerSessions}
             projects={projects}
             onForkAtMessage={handleForkAtMessage}
+            onOpenMarkdownTab={handleOpenMarkdownTab}
             extensionPanel={extensionPanel}
           />
         </KanbanProvider>

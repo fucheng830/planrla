@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
+import type { SessionEstablishedContext, SessionNavigationOptions, PickerCandidateSession  } from '@planrla/chat';
 
 import type { AppTab, Project, ProjectSession } from '../../../types/app';
 import type { ExtensionTabId, ExtensionPanelController } from '../../extension-panel/hooks/useExtensionPanel';
@@ -8,8 +9,6 @@ import type {
   MarkSessionProcessing,
   SessionActivityMap,
 } from '../../../hooks/useSessionProtection';
-import type { SessionEstablishedContext, SessionNavigationOptions } from '@planrla/chat';
-import type { PickerCandidateSession } from '@planrla/chat';
 import type { SettingsMainTab } from '../../settings/types/types';
 
 export type MainContentProps = {
@@ -32,6 +31,8 @@ export type MainContentProps = {
   onShowSettings: (tab?: SettingsMainTab) => void;
   /** REQ-060 续 — 打开后台任务 modal（扩展栏后台任务 tab 触发）。 */
   onOpenBackgroundTasks?: () => void;
+  /** REQ-072 — 页签链路打开 Markdown 编辑器并定位文件（.md 分流用）。 */
+  onOpenMarkdownTab?: (projectId: string, projectPath: string, initialPath?: string | null) => void;
   externalMessageUpdate: number;
   newSessionTrigger: number;
   /** Cross-project session candidates for the SessionReferencePicker's
