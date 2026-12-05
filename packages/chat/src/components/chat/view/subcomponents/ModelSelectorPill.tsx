@@ -3,7 +3,21 @@ import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown } from 'lucide-react';
 
 import SessionProviderLogo from '../../../llm-logo-provider/SessionProviderLogo';
-import type { LLMProvider, ProviderModelOption, ProviderModelsDefinition } from '../../../../types/app';
+import type {
+  LLMProvider,
+  ProviderModelOption,
+  ProviderModelsDefinition,
+  ProviderReasoningEffort,
+} from '../../../../types/app';
+
+/** REQ-072: 模型值推断强度后缀（`<id>|reasoning=<effort>`，与 server 侧约定一致）。 */
+const REASONING_SUFFIX_PATTERN = /\|reasoning=([A-Za-z0-9_-]*)$/;
+
+const splitModelReasoningSuffix = (rawValue: string): { model: string; reasoning: string | null } => {
+  const match = REASONING_SUFFIX_PATTERN.exec(rawValue);
+  if (!match) return { model: rawValue, reasoning: null };
+  return { model: rawValue.slice(0, match.index), reasoning: match[1] || null };
+};
 
 const PROVIDER_NAMES: Record<LLMProvider, string> = {
   claude: 'Claude',
@@ -85,10 +99,30 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
     );
   }, [options, searchQuery]);
 
-  const currentLabel = useMemo(
-    () => options.find((o) => o.value === currentModel)?.label || currentModel,
-    [options, currentModel],
+  // REQ-072: currentModel 可带 `|reasoning=<effort>` 后缀（分段器写回）。
+  const currentBaseModel = useMemo(
+    () => splitModelReasoningSuffix(currentModel).model,
+    [currentModel],
   );
+  const currentReasoning = useMemo(
+    () => splitModelReasoningSuffix(currentModel).reasoning,
+    [currentModel],
+  );
+
+  const currentLabel = useMemo(
+    () => options.find((o) => o.value === currentBaseModel)?.label || currentBaseModel,
+    [options, currentBaseModel],
+  );
+
+  // REQ-072: 当前选中模型的推断强度档位；无档位（空数组/缺失）时整段隐藏。
+  // 目录行 value 可能带 size 后缀（glm/glm-5.3-flash[1m]），直配失败时剥后缀再匹配（与 server 合并层同约定）。
+  const currentReasoningEfforts = useMemo<ProviderReasoningEffort[]>(() => {
+    const direct = options.find((o) => o.value === currentBaseModel);
+    if (direct) return direct.reasoningEfforts ?? [];
+    const baseId = currentBaseModel.replace(/\[[^\]]+\]$/, '');
+    const base = baseId !== currentBaseModel ? options.find((o) => o.value === baseId) : undefined;
+    return base?.reasoningEfforts ?? [];
+  }, [options, currentBaseModel]);
 
   useEffect(() => {
     setHighlightIndex((previous) =>
@@ -97,9 +131,17 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
   }, [filteredOptions.length]);
 
   const confirmOption = (option: ProviderModelOption) => {
-    onSelect(provider, option.value);
+    // REQ-072: 切模型保留已有推断强度后缀（同模型在代理目录有档位时）。
+    const efforts = option.reasoningEfforts ?? [];
+    const keepReasoning = currentReasoning && efforts.some((e) => e.value === currentReasoning);
+    onSelect(provider, keepReasoning ? `${option.value}|reasoning=${currentReasoning}` : option.value);
     setOpen(false);
     triggerRef.current?.focus();
+  };
+
+  // REQ-072: 分段器单选写回——同一 active-model 存储通道（onSelect），value 带 reasoning 后缀。
+  const selectReasoningEffort = (effort: ProviderReasoningEffort) => {
+    onSelect(provider, `${currentBaseModel}|reasoning=${effort.value}`);
   };
 
   // REQ-070:↑↓ 循环选择、Enter 确认、Escape 关闭回触发器
@@ -134,26 +176,8 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
     }
   };
 
-  const modelDescription = (value: string): string => {
-    switch (value) {
-      case 'default':
-        return t('input.modelDescDefault');
-      case 'fable':
-        return t('input.modelDescFable');
-      case 'sonnet':
-        return t('input.modelDescSonnet');
-      case 'sonnet[1m]':
-        return t('input.modelDescSonnet1m');
-      case 'opus[1m]':
-        return t('input.modelDescOpus1m');
-      case 'haiku':
-        return t('input.modelDescHaiku');
-      default: {
-        const fromProvider = options.find((o) => o.value === value)?.description;
-        return fromProvider ?? '';
-      }
-    }
-  };
+  // REQ-072: 目录动态化后描述直接来自 option（settings 档位语义/代理目录），组件不再持 value→文案映射。
+  const modelDescription = (option: ProviderModelOption): string => option.description ?? '';
 
   return (
     <div ref={rootRef} className="relative">
@@ -201,7 +225,7 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
               </div>
             ) : (
               filteredOptions.map((o, index) => {
-                const isSelected = o.value === currentModel;
+                const isSelected = o.value === currentBaseModel;
                 const isHighlighted = index === highlightIndex;
                 return (
                   <button
@@ -223,13 +247,45 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
                       )}
                     </span>
                     <span className="min-w-0 truncate text-xs text-muted-foreground">
-                      {modelDescription(o.value) || o.description}
+                      {modelDescription(o) || o.description}
                     </span>
                   </button>
                 );
               })
             )}
           </div>
+          {currentReasoningEfforts.length > 0 && (
+            <div
+              data-model-selector-efforts
+              className="border-t border-border p-1"
+            >
+              <div className="px-2.5 pb-1 text-xs text-muted-foreground">
+                {t('input.modelReasoningLabel')}
+              </div>
+              <div role="radiogroup" aria-label={t('input.modelReasoningLabel')} className="flex flex-wrap gap-1 px-1 pb-1">
+                {currentReasoningEfforts.map((effort) => {
+                  const isEffortChecked = currentReasoning === effort.value
+                    || (effort.default === true && !currentReasoning);
+                  return (
+                    <button
+                      key={effort.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={isEffortChecked ? 'true' : 'false'}
+                      onClick={() => selectReasoningEffort(effort)}
+                      className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
+                        isEffortChecked
+                          ? 'bg-accent text-foreground'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {effort.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

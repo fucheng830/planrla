@@ -74,6 +74,15 @@ export type ProviderModelOption = {
   value: string;
   label: string;
   description?: string;
+  /** REQ-072 代理侧推断强度档位（当前选中模型有值时前端渲染分段器）。 */
+  reasoningEfforts?: ProviderReasoningEffort[];
+};
+
+/** REQ-072 单条推断强度档位（代理 /v1/models reasoning_efforts 原样语义）。 */
+export type ProviderReasoningEffort = {
+  value: string;
+  label: string;
+  default?: boolean;
 };
 
 /**
