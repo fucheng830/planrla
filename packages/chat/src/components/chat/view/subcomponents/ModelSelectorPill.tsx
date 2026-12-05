@@ -215,7 +215,7 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
                 setHighlightIndex(0);
               }}
               placeholder={t('input.modelSearchPlaceholder')}
-              className="w-full rounded-md bg-transparent px-2 py-1.5 text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
+              className="w-full rounded-md bg-transparent px-2 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
           <div className="max-h-72 overflow-y-auto p-1" role="listbox" aria-label={t('input.modelSearchPlaceholder')}>
@@ -236,17 +236,17 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
                     data-current={isSelected ? 'true' : undefined}
                     onMouseEnter={() => setHighlightIndex(index)}
                     onClick={() => confirmOption(o)}
-                    className={`flex w-full flex-col gap-0.5 rounded-md px-2.5 py-[5px] text-left text-[13px] leading-4 transition-colors ${
+                    className={`flex w-full flex-col gap-0.5 rounded-md px-2.5 py-1 text-left text-xs leading-4 transition-colors ${
                       isHighlighted ? 'bg-accent' : ''
                     } ${isSelected ? 'data-[current=true]:bg-accent' : ''}`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="min-w-0 truncate text-foreground">{o.label}</span>
                       {isSelected && (
-                        <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <Check className="ml-auto h-3 w-3 shrink-0 text-muted-foreground" />
                       )}
                     </span>
-                    <span className="min-w-0 truncate text-xs text-muted-foreground">
+                    <span className="min-w-0 truncate text-[11px] leading-3.5 text-muted-foreground">
                       {modelDescription(o) || o.description}
                     </span>
                   </button>
@@ -259,7 +259,7 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
               data-model-selector-efforts
               className="border-t border-border p-1"
             >
-              <div className="px-2.5 pb-1 text-xs text-muted-foreground">
+              <div className="px-2.5 pb-1 text-[11px] text-muted-foreground">
                 {t('input.modelReasoningLabel')}
               </div>
               <div role="radiogroup" aria-label={t('input.modelReasoningLabel')} className="flex flex-wrap gap-1 px-1 pb-1">
@@ -273,7 +273,7 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
                       role="radio"
                       aria-checked={isEffortChecked ? 'true' : 'false'}
                       onClick={() => selectReasoningEffort(effort)}
-                      className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
+                      className={`rounded-full px-2 py-0.5 text-[11px] leading-4 transition-colors ${
                         isEffortChecked
                           ? 'bg-accent text-foreground'
                           : 'text-muted-foreground hover:text-foreground'

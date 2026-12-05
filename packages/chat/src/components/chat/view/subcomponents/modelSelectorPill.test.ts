@@ -43,10 +43,16 @@ test('REQ-070 panel is a w-96 command palette: p-1 padding, search input on top,
   assert.doesNotMatch(pillSource, /border-b border-border\/60 bg-muted\/30 px-3 py-2/);
 });
 
-test('REQ-070 rows are two-line: model name text-[13px] + description text-xs from i18n-or-provider', () => {
-  // 行主字号 13px（Orca text-[13px] leading-4），描述 text-xs
-  assert.match(pillSource, /text-\[13px\]/);
-  assert.match(pillSource, /text-xs/);
+test('REQ-070 rows are two-line: model name text-xs + description text-[11px] per Orca size spec', () => {
+  // Orca appearance 规格：行主名 --text-xs≈12px、描述 --text-2xs≈11px（复验缩小批）
+  const rowClass = /rounded-md px-2\.5 py-1 text-left ([^`]*?)transition-colors/.exec(pillSource)?.[1] ?? '';
+  assert.match(rowClass, /text-xs/);
+  assert.doesNotMatch(rowClass, /text-\[13px\]/);
+  // 描述行 11px
+  assert.match(pillSource, /text-\[11px\][^"]*text-muted-foreground/);
+  // 搜索框保持 14px 基准
+  assert.match(pillSource, /placeholder:text-muted-foreground"\s*\n?\s*\/>/) ;
+  assert.match(pillSource, /px-2 py-1\.5 text-sm text-foreground/);
   // 行内结构：名称块 + 描述块（truncate 双行式）
   assert.match(pillSource, /truncate[^>]*>{o\.label}</);
   assert.match(pillSource, /renderModelDescription|o\.description/);
@@ -55,10 +61,10 @@ test('REQ-070 rows are two-line: model name text-[13px] + description text-xs fr
 test('REQ-070 selected row: right-aligned Check and aria-current accent highlight', () => {
   // aria-current 标记当前行（data-current accent 高亮由 CSS/类承接）
   assert.match(pillSource, /aria-current/);
-  // 选中行右侧 ml-auto Check（Orca: size-3.5 text-muted-foreground）
+  // 选中行右侧 ml-auto Check（缩小批同步 Orca size-3）
   assert.match(pillSource, /ml-auto/);
   const checkClass = /<Check className="([^"]*)"/.exec(pillSource)?.[1] ?? '';
-  assert.match(checkClass, /h-3\.5 w-3\.5/);
+  assert.match(checkClass, /h-3 w-3/);
   assert.match(checkClass, /ml-auto/);
   assert.match(checkClass, /text-muted-foreground/);
   // data-current accent 高亮类
