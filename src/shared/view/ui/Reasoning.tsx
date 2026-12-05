@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BrainIcon, ChevronDownIcon } from 'lucide-react';
 
 import { cn } from '../../../lib/utils';
+
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from './Collapsible';
 import { Shimmer } from './Shimmer';
 
@@ -170,6 +171,15 @@ export const ReasoningTrigger = React.memo<ReasoningTriggerProps>(
         {children ?? (
           <>
             <BrainIcon className="h-4 w-4" />
+            {/* REQ-069: 思考流式态三点 pulse(动效语汇对齐 Orca;纯 CSS 动画
+                由 motion.css 的 .ds-thinking-pulse 承担,结构零改动)。 */}
+            {isStreaming && (
+              <span className="ds-thinking-pulse" aria-hidden>
+                <span />
+                <span />
+                <span />
+              </span>
+            )}
             {getThinkingMessage
               ? getThinkingMessage(isStreaming, duration)
               : getDefaultThinkingMessage(t, isStreaming, duration)}

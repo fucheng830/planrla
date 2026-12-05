@@ -12,6 +12,8 @@ type CompactSummaryCardProps = {
   archivedCount?: number | null;
   /** REQ-052: opens the archive (history) panel. */
   onViewArchivedHistory?: () => void;
+  /** REQ-069: 历史渲染时抑制入场动画(挂 ds-msg-still,防整屏重放)。 */
+  still?: boolean;
 };
 
 /**
@@ -23,6 +25,7 @@ export default function CompactSummaryCard({
   message,
   archivedCount,
   onViewArchivedHistory,
+  still = false,
 }: CompactSummaryCardProps) {
   const { t } = useTranslation('common');
   const [isExpanded, setIsExpanded] = useState(false);
@@ -35,7 +38,7 @@ export default function CompactSummaryCard({
   return (
     <div
       data-message-timestamp={message.timestamp || undefined}
-      className="chat-message mx-auto w-full max-w-3xl px-3 sm:px-0"
+      className={`chat-message ${still ? 'ds-msg-still' : ''} mx-auto w-full max-w-3xl px-3 sm:px-0`}
     >
       <div className="rounded-2xl border border-workbench-border bg-workbench-muted/40 px-4 py-3">
         <div className="flex items-center gap-2">
