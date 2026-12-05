@@ -189,12 +189,7 @@
     "clearInput": "清空输入",
     "scrollToBottom": "滚动到底部",
     "modelSearchPlaceholder": "搜索模型...",
-    "modelDescDefault": "推荐大多数任务使用",
-    "modelDescFable": "最适合困难、长时间运行的任务",
-    "modelDescSonnet": "高效应对日常任务",
-    "modelDescSonnet1m": "带 100 万 token 上下文的 Sonnet",
-    "modelDescOpus1m": "带 100 万 token 上下文的 Opus",
-    "modelDescHaiku": "最快适合快速问答"
+    "modelReasoningLabel": "推断强度"
   },
   "providerSelection": {
     "title": "选择您的智能助手",

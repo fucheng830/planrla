@@ -11,6 +11,18 @@ import type {
 import { resolveSessionPermissionMode } from '../../../shared/defaults/permissionDefaults';
 import { resolveInitialModel } from '../../../shared/defaults/modelDefaults';
 
+/**
+ * REQ-072: 模型值推断强度后缀（`<model-id>|reasoning=<effort>`，与 server 侧约定一致）。
+ * 模型选择器分段器写回的值经同一 active-model 存储通道保存；展示/发送侧拆后缀取纯 id。
+ */
+const REASONING_SUFFIX_PATTERN = /\|reasoning=([A-Za-z0-9_-]*)$/;
+
+export const splitModelReasoningSuffix = (rawValue: string): { model: string; reasoning: string | null } => {
+  const match = REASONING_SUFFIX_PATTERN.exec(rawValue);
+  if (!match) return { model: rawValue, reasoning: null };
+  return { model: rawValue.slice(0, match.index), reasoning: match[1] || null };
+};
+
 const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
   claude: 'opus',
   cursor: 'gpt-5.3-codex',
@@ -434,6 +446,8 @@ export function useChatProviderState({ selectedSession, selectedProject }: UseCh
   ) => {
     const normalizedSessionId = typeof sessionId === 'string' ? sessionId.trim() : '';
     if (!normalizedSessionId) {
+      // REQ-072: 默认作用域同样存全值（可含 `|reasoning=<effort>` 后缀），
+      // localStorage 读回时由 splitModelReasoningSuffix 展示纯 id、resume 链路拆后缀。
       setStoredProviderModel(targetProvider, model);
       return {
         scope: 'default' as const,

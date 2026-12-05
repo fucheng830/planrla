@@ -103,11 +103,12 @@ test('REQ-070 colors use existing tokens only: no raw hex, no new gray utilities
   assert.match(pillSource, /border-border/);
 });
 
-test('REQ-070 i18n: search placeholder and model descriptions exist in en and zh-CN', () => {
+test('REQ-070 i18n: search placeholder exists in en and zh-CN; REQ-072 retires per-tier desc keys', () => {
   const enInput = enChat.input as Record<string, unknown>;
   const zhInput = zhChat.input as Record<string, unknown>;
   assert.match(String(enInput.modelSearchPlaceholder), /[Ss]earch/);
   assert.ok(String(zhInput.modelSearchPlaceholder).length > 0);
+  // REQ-072 目录动态化后，value→i18n 描述映射退役（描述来自 settings/代理目录）
   for (const key of [
     'modelDescDefault',
     'modelDescFable',
@@ -116,14 +117,15 @@ test('REQ-070 i18n: search placeholder and model descriptions exist in en and zh
     'modelDescOpus1m',
     'modelDescHaiku',
   ]) {
-    assert.ok(String(enInput[key]).length > 0, `en input.${key} missing`);
-    assert.ok(String(zhInput[key]).length > 0, `zh-CN input.${key} missing`);
+    assert.equal(enInput[key], undefined, `en input.${key} should be retired`);
+    assert.equal(zhInput[key], undefined, `zh-CN input.${key} should be retired`);
   }
 });
 
 test('REQ-070 claude default model label drops (recommended); recommendation expressed by first position', () => {
+  // label 无 (recommended) 后缀（描述里的 "Recommended for most tasks" 是 Orca 文案，REQ-072 沿用）
   assert.match(claudeModelsSource, /label: 'Default',/);
-  assert.doesNotMatch(claudeModelsSource, /recommended/i);
+  assert.doesNotMatch(claudeModelsSource, /label: '[^']*\(\s*recommended\s*\)/i);
   // value/id 不变
   assert.match(claudeModelsSource, /value: 'default'/);
   // Default 仍是 OPTIONS 首项（置顶表达推荐）

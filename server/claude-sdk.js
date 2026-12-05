@@ -19,7 +19,20 @@ import os from 'os';
 
 import { query } from '@anthropic-ai/claude-agent-sdk';
 
-import { CLAUDE_FALLBACK_MODELS, providerModelsService , sessionsService , providerAuthService  } from './modules/providers/index.js';
+import { CLAUDE_FALLBACK_MODELS, providerModelsService , sessionsService , providerAuthService , splitModelReasoningSuffix  } from './modules/providers/index.js';
+
+/**
+ * REQ-072: 拆模型值里的推断强度后缀（`<id>|reasoning=<effort>`）。
+ * 纯 id 原样返回 { model, reasoning: null }；空 effort 视为未设置。
+ */
+const splitClaudeModelReasoningSuffix = (rawValue) => {
+  const value = typeof rawValue === 'string' ? rawValue.trim() : '';
+  if (!value) {
+    return { model: value, reasoning: null };
+  }
+  const { model, reasoning } = splitModelReasoningSuffix(value);
+  return { model, reasoning: reasoning || null };
+};
 import { resolveClaudeCodeExecutablePath } from './shared/claude-cli-path.js';
 import {
   createNotificationEvent,
@@ -230,6 +243,10 @@ function mapCliOptionsToSDK(options = {}) {
   const spawnEnv = { ...process.env };
   for (const key of options.envStrip ?? []) {
     delete spawnEnv[key];
+  }
+  // REQ-072: 分段器选择的推断强度经 spawn env 透传（会话级覆盖 settings.json 的全局值）。
+  if (options.claudeReasoningEffort) {
+    spawnEnv.CLAUDE_CODE_EFFORT_LEVEL = options.claudeReasoningEffort;
   }
   sdkOptions.env = spawnEnv;
 
@@ -630,10 +647,16 @@ async function queryClaudeSDK(command, options = {}, ws) {
       options.model,
     );
 
+    // REQ-072: 模型值可带推断强度后缀（<model-id>|reasoning=<effort>，模型选择器分段器写入）。
+    // 拆开后 model 只传纯 id 给 SDK；effort 经 spawn env CLAUDE_CODE_EFFORT_LEVEL 透传给 CLI
+    // （env 链路已有注释：SDK 0.2.113 起 options.env 整体替换进程 env，mapCliOptionsToSDK 负责）。
+    const parsedModelValue = splitClaudeModelReasoningSuffix(resolvedModel || options.model);
+
     // Map CLI options to SDK format
     const sdkOptions = mapCliOptionsToSDK({
       ...options,
-      model: resolvedModel || options.model,
+      model: parsedModelValue.model || options.model,
+      ...(parsedModelValue.reasoning ? { claudeReasoningEffort: parsedModelValue.reasoning } : {}),
     });
 
     // Load MCP configuration (~/.claude.json) + merge any caller-provided servers.

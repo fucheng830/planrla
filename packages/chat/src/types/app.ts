@@ -1,9 +1,18 @@
 export type LLMProvider = 'claude' | 'cursor' | 'codex' | 'gemini' | 'opencode' | 'kimi' | 'zcode';
 
+/** REQ-072 单条推断强度档位（后端代理 /v1/models reasoning_efforts 语义）。 */
+export type ProviderReasoningEffort = {
+  value: string;
+  label: string;
+  default?: boolean;
+};
+
 export type ProviderModelOption = {
   value: string;
   label: string;
   description?: string;
+  /** 当前模型带推断强度档位时前端渲染分段器（REQ-072）。 */
+  reasoningEfforts?: ProviderReasoningEffort[];
 };
 
 export type ProviderModelsDefinition = {

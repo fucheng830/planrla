@@ -6,7 +6,7 @@ export type { ExternalRunningSessionsSource } from './services/sessions.service.
 export { providerModelsService } from './services/provider-models.service.js';
 export { providerCapabilitiesService } from './services/provider-capabilities.service.js';
 export { providerAuthService } from './services/provider-auth.service.js';
-export { CLAUDE_FALLBACK_MODELS } from './list/claude/claude-models.provider.js';
+export { CLAUDE_FALLBACK_MODELS, splitModelReasoningSuffix } from './list/claude/claude-models.provider.js';
 export { spawnFns } from './spawn-fns.js';
 export type { SpawnFn } from './spawn-fns.js';
 
