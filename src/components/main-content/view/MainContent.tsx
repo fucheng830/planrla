@@ -14,12 +14,7 @@ import type { CodeEditorDiffInfo } from '../../code-editor/types/types';
 import { usePaletteOpsRegister } from '../../../contexts/PaletteOpsContext';
 import { useUiPreferences } from '../../../hooks/useUiPreferences';
 import { useEditorSidebar } from '../../code-editor/hooks/useEditorSidebar';
-import {
-  markdownSurfaceFromAction,
-  toMarkdownRelativePath,
-  type MarkdownOpenAction,
-} from '../../markdown-editor/hooks/markdownRouting';
-import { MarkdownPreviewOverlay } from '../../markdown-editor/view/MarkdownPreviewOverlay';
+import { isMarkdownFilePath, toMarkdownRelativePath } from '../../markdown-editor/hooks/markdownRouting';
 import EditorSidebar from '../../code-editor/view/EditorSidebar';
 
 import MainContentHeader from './subcomponents/MainContentHeader';
@@ -93,54 +88,26 @@ function MainContent({
     isMobile,
   });
 
-  // REQ-072 复验 — .md 打开浮层状态(对话内点击的纯预览)。单文件浮层:
-  // 再次点击换文件即替换内容,Esc/X/遮罩关闭。
-  const [mdPreview, setMdPreview] = useState<{ projectId: string; filePath: string } | null>(null);
-  const closeMdPreview = useCallback(() => setMdPreview(null), []);
-
-  // REQ-072 — 文件打开分流(按来源动作):
-  //   对话内点击(工具卡/文件列表/右键内置打开/命令面板)→ 纯预览浮层;
-  //   扩展栏文件树/页签 → 完整编辑器页签(目录树+编辑);
-  //   非 markdown → CodeEditor(各入口原行为)。
+  // REQ-072 — 文件打开分流:.md/.markdown 走 REQ-047 Markdown 编辑器
+  // (页签链路定位该文件),其余文件保持 CodeEditor 路径不变。
+  // REQ-072 二复验(Archie 2026-12-06):纯预览浮层撤销——所有入口
+  // (对话内点击/扩展栏文件树/页签/命令面板)统一走带目录树的完整编辑器。
   // diffInfo 与 CodeEditorDiffInfo 兼容(structural 子集);带 diff 的 Review
-  // 打开永远走 CodeEditor(diff 视图不属于 markdown 预览)。
-  const handleFileOpenFrom = useCallback(
-    (action: MarkdownOpenAction, filePath: string, diffInfo: CodeEditorDiffInfo | null = null, projectId?: string) => {
-      if (!diffInfo) {
-        const surface = markdownSurfaceFromAction(action, filePath);
-        if (surface !== 'code-editor') {
-          const target =
-            (projectId ? projects?.find((p) => p.projectId === projectId) : undefined)
-            ?? selectedProject;
-          if (target?.projectId && target.fullPath) {
-            if (surface === 'editor-tab') {
-              onOpenMarkdownTab?.(target.projectId, target.fullPath, toMarkdownRelativePath(filePath, target.fullPath));
-            } else {
-              setMdPreview({ projectId: target.projectId, filePath: toMarkdownRelativePath(filePath, target.fullPath) });
-            }
-            return;
-          }
+  // 打开永远走 CodeEditor(diff 视图不属于 markdown 编辑器)。
+  const handleFileOpen = useCallback(
+    (filePath: string, diffInfo: CodeEditorDiffInfo | null = null, projectId?: string) => {
+      if (!diffInfo && isMarkdownFilePath(filePath)) {
+        const target =
+          (projectId ? projects?.find((p) => p.projectId === projectId) : undefined)
+          ?? selectedProject;
+        if (target?.projectId && target.fullPath) {
+          onOpenMarkdownTab?.(target.projectId, target.fullPath, toMarkdownRelativePath(filePath, target.fullPath));
+          return;
         }
       }
       handleCodeFileOpen(filePath, diffInfo, projectId);
     },
     [handleCodeFileOpen, onOpenMarkdownTab, projects, selectedProject],
-  );
-
-  // 兼容包装:原 handleFileOpen 签名(无来源语义的调用方默认对话动作)。
-  const handleFileOpen = useCallback(
-    (filePath: string, diffInfo: CodeEditorDiffInfo | null = null, projectId?: string) => {
-      handleFileOpenFrom('tool-click', filePath, diffInfo, projectId);
-    },
-    [handleFileOpenFrom],
-  );
-
-  // REQ-072 复验 — 扩展栏文件树入口:保持完整编辑器(目录树+编辑)。
-  const handleExtensionTreeFileOpen = useCallback(
-    (filePath: string, projectId?: string) => {
-      handleFileOpenFrom('extension-file-tree', filePath, null, projectId);
-    },
-    [handleFileOpenFrom],
   );
 
   useEffect(() => {
@@ -161,8 +128,7 @@ function MainContent({
       // Open in the right-side editor sidebar without switching tabs — the file
       // tree now lives in the extension panel, so the main area stays on the
       // current tab (usually chat) while the file opens alongside it.
-      // REQ-072 复验:palette 属对话侧轻量入口,.md 走纯预览浮层。
-      handleFileOpenFrom('palette-open', filePath);
+      handleFileOpen(filePath);
     },
   });
 
@@ -264,15 +230,9 @@ function MainContent({
             projects={projects ?? []}
             // Review 标签带 diffInfo 打开（以 diff 形式展示）；项目文件树带其所属
             // 项目的 projectId；都不带时回退到当前选中项目。
-            // REQ-072 复验:文件树 .md 走完整编辑器(extension-file-tree 动作),
-            // 其余走 CodeEditor;Review diffInfo 直通。
-            onFileOpen={(filePath, options) => {
-              if (options?.diffInfo) {
-                handleCodeFileOpen(filePath, options.diffInfo, options?.projectId);
-              } else {
-                handleExtensionTreeFileOpen(filePath, options?.projectId);
-              }
-            }}
+            onFileOpen={(filePath, options) =>
+              handleFileOpen(filePath, options?.diffInfo ?? null, options?.projectId)
+            }
             onShowSettings={onShowSettings}
             onOpenBackgroundTasks={onOpenBackgroundTasks}
             onOpenMarkdownTab={onOpenMarkdownTab}
@@ -357,15 +317,6 @@ function MainContent({
         />
       </div>
       </FileRefContextMenu>
-
-      {/* REQ-072 复验 — 对话内点 .md 的纯预览浮层(无目录树/编辑工具栏) */}
-      {mdPreview && (
-        <MarkdownPreviewOverlay
-          projectId={mdPreview.projectId}
-          filePath={mdPreview.filePath}
-          onClose={closeMdPreview}
-        />
-      )}
     </div>
   );
 }
