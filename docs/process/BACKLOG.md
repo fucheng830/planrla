@@ -92,12 +92,20 @@
 - **验收标准草稿**:① Electron Win 1280×840 实机：WCO 可见、top inset=40、fixed workbench bottom=840、prompt form bottom≤840，textarea/footer/send 按钮完整可见（截图留档 `debug/ui-acceptance/req068-composer-visible.png`）；② Web/PWA 和 macOS（无 WCO inset）布局不回归；③ `npm run typecheck && npm run build && git diff --check` 通过，相关测试通过。
 - **来源**:user:archie（Electron 验收反馈 + 实机 DOM/CDP/系统截图复现）。
 
+| REQ-070 | 模型选择器对齐 Orca（触发器 ghost 化 + w-96 命令面板弹层：搜索/两行式描述/Check 勾选/键盘导航；claude 默认 label 去 (recommended) 改置顶表达） | — | P2 | fix | doing | user:archie | _(走查驱动,免 spec:orca item 18 逆向规格)_ | _(待写)_ | 进行中（feat/model-selector-orca，TDD） | **背景**:2026-12-05 Archie 截图反馈模型选择器与 Orca 不一致。**目标**:按 Orca 生产包逆向规格重做 ModelSelectorPill 触发器（ghost 按钮无边框 hover 仅前景色）与弹层（w-96 p-1 搜索置顶/两行式模型名+描述/选中行 Check+aria-current accent/↑↓ Enter Escape 键盘导航）；claude 默认 label 'Default (recommended)'→'Default' 推荐语义改置顶排序，不改模型 id/值。**约束**:颜色零新色值（muted-foreground/accent/popover/border）、字号按规格（行主 13px/描述 xs）、不破坏 REQ-060 令牌按钮/权限圆点、wanxiang vendor 不动。**验收**:①触发器 ghost 化 ②弹层 w-96 搜索置顶 i18n ③两行式描述 ④Check+aria-current ⑤键盘全通 ⑥provider 过滤+空态 ⑦TDD ⑧typecheck/build/全量测试不回归 ⑨真实 app 三态截图存 debug/ui-acceptance/。等 Archie 实机验收,不合 main。 |
 ### REQ-069 四要素
 - **背景**:Archie 在原型页 `planrla-chat-orca-v2-planrla-theme.html`（orca item 11 comment 全路径）拍板：chat UI 采纳 Orca 动效语汇、配色维持 planrla 原始主题色（REQ-056 品牌蓝 + traj-user 蓝 14% 气泡）。现行 chat 零动效（消息直出、工具卡瞬开、composer 无 focus 环/glow），与 Orca 的 150-200ms ease-out 语汇有体感差距。
 - **目标**:五类动效落地（消息入场/工具卡思考块展开/思考 pulse/composer focus+glow/quiet-turn 离场）+ textarea `field-sizing:content` 自动伸缩；颜色、字号、组件结构零改动。
 - **范围**:① 动效 token 层 `src/design-system/motion.css`（150ms hover/入场、200ms 展开、2s glow；ease `cubic-bezier(0.16,1,0.3,1)`；明暗共用零色值）；② MessageComponent/ChatComposer/CompactSummaryCard/ArchiveMessagesPanel 仅 className 挂钩；③ glow 先做纯 CSS 类 `ds-composer-glow`（数据源绑定另行立项）；④ 新增源码断言测试锁 token。
 - **验收标准草稿**:① 五类动效实机各一验证点（含 glow 触发方式=临时挂类演示/后续绑 needs-you）；② motion.css 无 hex 色值、无字号声明（颜色零改动）；③ 603 基线不回归；④ typecheck && build && git diff --check 过；⑤ 新增源码断言测试过。
 - **来源**:user:archie（orca item 11,原型页 v2 拍板）。
+
+### REQ-070 四要素
+- **背景**:2026-12-05 Archie 截图反馈 chat 输入区模型选择器与 Orca 不一致（orca item 18 逆向规格）：planrla ModelSelectorPill 触发器带 `hover:bg-muted` 灰底、claude 默认模型 label 写死 `Default (recommended)`（`server/modules/providers/list/claude/claude-models.provider.ts:20`）、弹层 w-72 单行式无搜索/无描述/无键盘导航。Orca 生产包（NativeChatComposer-BedxYqDP.js）逆向规格：触发器=ghost 按钮（无边框无底色 text-muted-foreground hover 仅前景色加深 chevron size-3）；弹层=w-96 p-1 命令面板式（顶部搜索框、每行两行式=模型名 13px+描述 text-xs、选中行右侧 Check 勾选+data-current accent 高亮、ArrowDown 打开聚焦面板/↑↓ 选择/Enter 确认/Escape 关闭回触发器）。
+- **目标**:ModelSelectorPill 触发器与弹层按 Orca 逆向规格重做；claude 默认模型 label 去 `(recommended)` 后缀（推荐语义改置顶排序表达，不改 id/值）。
+- **范围**:①`packages/chat/src/components/chat/view/subcomponents/ModelSelectorPill.tsx`（触发器+弹层+键盘）；②i18n `chat.json` input 命名空间新增搜索 placeholder 与模型描述文案（zh-CN/en，其余语言 fallback en）；③`server/modules/providers/list/claude/claude-models.provider.ts` 仅 label 字段。不动：wanxiang vendor、REQ-060 令牌按钮/权限圆点、模型 id/值、弹层 fixed 绕裁剪定位方案。
+- **验收标准草稿**:①触发器 ghost 化（无边框/无 bg，hover 仅前景色变化）；②弹层 w-96、p-1、搜索框置顶（i18n）；③每行两行式（模型名+描述，Orca 文案 i18n 化）；④选中行右侧 Check+aria-current accent 高亮；⑤键盘 ArrowDown/↑↓/Enter/Escape 全通；⑥provider 切换过滤该 provider OPTIONS、空态文案保留；⑦TDD 先失败后实现；⑧typecheck+build+全量测试不回归；⑨真实 app 三态截图（默认/展开选中/搜索过滤）存 debug/ui-acceptance/。
+- **来源**:user:archie（orca item 18,2026-12-05 截图反馈）。
 
 ### REQ-054 四要素
 - **背景**:LoopX Wish Console 当前是独立的 React/Vite 视觉原型,使用本地 mock 数据;Planrla 已具备 Express REST、WebSocket、Agent、任务编排和插件 server 能力,需要让愿望控制面进入真实执行链路。
