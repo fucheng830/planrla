@@ -283,11 +283,18 @@ export function useChatProviderState({ selectedSession, selectedProject }: UseCh
     current: string,
     def: ProviderModelsDefinition,
   ): string => {
+    // REQ-072: 值可带 `|reasoning=<effort>` 后缀——剥后缀匹配目录，命中则原值保留。
+    const matchesCatalog = (candidate: string | null): boolean => {
+      if (!candidate) return false;
+      if (def.OPTIONS.some((o) => o.value === candidate)) return true;
+      const { model } = splitModelReasoningSuffix(candidate);
+      return model !== candidate && def.OPTIONS.some((o) => o.value === model);
+    };
     const stored = localStorage.getItem(storageKey);
-    if (stored && def.OPTIONS.some((o) => o.value === stored)) {
-      return stored;
+    if (matchesCatalog(stored)) {
+      return stored as string;
     }
-    if (current && def.OPTIONS.some((o) => o.value === current)) {
+    if (matchesCatalog(current)) {
       return current;
     }
     return def.DEFAULT;

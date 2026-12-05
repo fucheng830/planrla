@@ -115,10 +115,14 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
   );
 
   // REQ-072: 当前选中模型的推断强度档位；无档位（空数组/缺失）时整段隐藏。
-  const currentReasoningEfforts = useMemo<ProviderReasoningEffort[]>(
-    () => options.find((o) => o.value === currentBaseModel)?.reasoningEfforts ?? [],
-    [options, currentBaseModel],
-  );
+  // 目录行 value 可能带 size 后缀（glm/glm-5.3-flash[1m]），直配失败时剥后缀再匹配（与 server 合并层同约定）。
+  const currentReasoningEfforts = useMemo<ProviderReasoningEffort[]>(() => {
+    const direct = options.find((o) => o.value === currentBaseModel);
+    if (direct) return direct.reasoningEfforts ?? [];
+    const baseId = currentBaseModel.replace(/\[[^\]]+\]$/, '');
+    const base = baseId !== currentBaseModel ? options.find((o) => o.value === baseId) : undefined;
+    return base?.reasoningEfforts ?? [];
+  }, [options, currentBaseModel]);
 
   useEffect(() => {
     setHighlightIndex((previous) =>
