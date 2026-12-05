@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown } from 'lucide-react';
 
 import SessionProviderLogo from '../../../llm-logo-provider/SessionProviderLogo';
-import type { LLMProvider, ProviderModelsDefinition } from '../../../../types/app';
+import type { LLMProvider, ProviderModelOption, ProviderModelsDefinition } from '../../../../types/app';
 
 const PROVIDER_NAMES: Record<LLMProvider, string> = {
   claude: 'Claude',
@@ -21,25 +22,51 @@ type ModelSelectorPillProps = {
   onSelect: (provider: LLMProvider, model: string) => void;
 };
 
-/** Codex 输入器右下角模型选择胶囊:当前 provider·model,点开浮层直选。 */
+/** Codex 输入器右下角模型选择胶囊(REQ-070 对齐 Orca):ghost 触发器 + w-96 命令面板弹层。 */
 export default function ModelSelectorPill({ provider, currentModel, catalog, onSelect }: ModelSelectorPillProps) {
+  const { t } = useTranslation('chat');
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [panelStyle, setPanelStyle] = useState<{ bottom: number; left: number } | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [highlightIndex, setHighlightIndex] = useState(0);
 
   const toggleOpen = () => {
     if (!open && rootRef.current) {
       const rect = rootRef.current.getBoundingClientRect();
-      // fixed 定位绕开输入器 overflow:hidden 的裁剪;面板底边贴按钮上方 8px
-      setPanelStyle({ bottom: window.innerHeight - rect.top + 8, left: rect.right - 288 });
+      // fixed 定位绕开输入器 overflow:hidden 的裁剪;面板底边贴按钮上方 8px(沿用 REQ-060 方案)
+      setPanelStyle({ bottom: window.innerHeight - rect.top + 8, left: rect.right - 384 });
     }
     setOpen((v) => !v);
   };
 
+  // REQ-070:ArrowDown 从触发器打开并聚焦搜索框,焦点随即入面板
+  const onTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!open) toggleOpen();
+    }
+  };
+
+  useEffect(() => {
+    if (!open) {
+      setSearchQuery('');
+      setHighlightIndex(0);
+      return;
+    }
+    searchRef.current?.focus();
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onDocClick = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+      if (
+        rootRef.current &&
+        !rootRef.current.contains(event.target as Node)
+      ) {
         setOpen(false);
       }
     };
@@ -48,48 +75,156 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
   }, [open]);
 
   const options = useMemo(() => catalog[provider]?.OPTIONS ?? [], [catalog, provider]);
+  const filteredOptions = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return options;
+    return options.filter(
+      (o) =>
+        o.label.toLowerCase().includes(query) ||
+        (o.description ?? '').toLowerCase().includes(query),
+    );
+  }, [options, searchQuery]);
+
   const currentLabel = useMemo(
     () => options.find((o) => o.value === currentModel)?.label || currentModel,
     [options, currentModel],
   );
 
+  useEffect(() => {
+    setHighlightIndex((previous) =>
+      previous < filteredOptions.length ? previous : 0,
+    );
+  }, [filteredOptions.length]);
+
+  const confirmOption = (option: ProviderModelOption) => {
+    onSelect(provider, option.value);
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  // REQ-070:↑↓ 循环选择、Enter 确认、Escape 关闭回触发器
+  const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setHighlightIndex((previous) =>
+        filteredOptions.length === 0 ? 0 : (previous + 1) % filteredOptions.length,
+      );
+      return;
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setHighlightIndex((previous) =>
+        filteredOptions.length === 0
+          ? 0
+          : (previous - 1 + filteredOptions.length) % filteredOptions.length,
+      );
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const chosen = filteredOptions[highlightIndex];
+      if (chosen) confirmOption(chosen);
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+  };
+
+  const modelDescription = (value: string): string => {
+    switch (value) {
+      case 'default':
+        return t('input.modelDescDefault');
+      case 'fable':
+        return t('input.modelDescFable');
+      case 'sonnet':
+        return t('input.modelDescSonnet');
+      case 'sonnet[1m]':
+        return t('input.modelDescSonnet1m');
+      case 'opus[1m]':
+        return t('input.modelDescOpus1m');
+      case 'haiku':
+        return t('input.modelDescHaiku');
+      default: {
+        const fromProvider = options.find((o) => o.value === value)?.description;
+        return fromProvider ?? '';
+      }
+    }
+  };
+
   return (
     <div ref={rootRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={toggleOpen}
-        className="flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        title="选择模型"
+        onKeyDown={onTriggerKeyDown}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title={PROVIDER_NAMES[provider] ?? provider}
+        className="flex h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
         <SessionProviderLogo provider={provider} className="h-3.5 w-3.5 shrink-0" />
         <span className="max-w-[140px] truncate font-medium">{PROVIDER_NAMES[provider] ?? provider}</span>
-        <span className="max-w-[160px] truncate text-muted-foreground/70">{currentLabel}</span>
+        <span className="max-w-[160px] truncate">{currentLabel}</span>
         <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
       </button>
 
       {open && (
         <div
-          className="fixed z-[60] w-72 overflow-hidden rounded-xl border border-border bg-popover shadow-[0_8px_32px_hsl(0_0%_0%/0.14)]"
+          ref={panelRef}
+          data-model-selector-panel
+          onKeyDown={handlePanelKeyDown}
+          className="fixed z-[60] flex w-96 max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-border bg-popover shadow-[0_8px_32px_hsl(0_0%_0%/0.14)]"
           style={panelStyle ? { bottom: panelStyle.bottom, left: Math.max(8, panelStyle.left) } : undefined}
         >
-          <div className="border-b border-border/60 bg-muted/30 px-3 py-2 text-xs font-semibold text-foreground">
-            {PROVIDER_NAMES[provider] ?? provider} 模型
+          <div className="p-1 pb-0">
+            <input
+              ref={searchRef}
+              type="text"
+              value={searchQuery}
+              onChange={(event) => {
+                setSearchQuery(event.target.value);
+                setHighlightIndex(0);
+              }}
+              placeholder={t('input.modelSearchPlaceholder')}
+              className="w-full rounded-md bg-transparent px-2 py-1.5 text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
+            />
           </div>
-          <div className="max-h-72 overflow-y-auto py-1">
-            {options.length === 0 ? (
-              <div className="px-3 py-2 text-xs text-muted-foreground">暂无可用模型</div>
+          <div className="max-h-72 overflow-y-auto p-1" role="listbox" aria-label={t('input.modelSearchPlaceholder')}>
+            {filteredOptions.length === 0 ? (
+              <div className="px-2.5 py-1.5 text-xs text-muted-foreground" role="presentation">
+                {t('providerSelection.noModels', { defaultValue: '暂无可用模型' })}
+              </div>
             ) : (
-              options.map((o) => {
+              filteredOptions.map((o, index) => {
                 const isSelected = o.value === currentModel;
+                const isHighlighted = index === highlightIndex;
                 return (
                   <button
                     key={o.value}
                     type="button"
-                    onClick={() => { onSelect(provider, o.value); setOpen(false); }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-muted"
+                    role="option"
+                    aria-current={isSelected ? 'true' : undefined}
+                    data-current={isSelected ? 'true' : undefined}
+                    onMouseEnter={() => setHighlightIndex(index)}
+                    onClick={() => confirmOption(o)}
+                    className={`flex w-full flex-col gap-0.5 rounded-md px-2.5 py-[5px] text-left text-[13px] leading-4 transition-colors ${
+                      isHighlighted ? 'bg-accent' : ''
+                    } ${isSelected ? 'data-[current=true]:bg-accent' : ''}`}
                   >
-                    <span className="min-w-0 flex-1 truncate text-foreground">{o.label}</span>
-                    {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="min-w-0 truncate text-foreground">{o.label}</span>
+                      {isSelected && (
+                        <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      )}
+                    </span>
+                    <span className="min-w-0 truncate text-xs text-muted-foreground">
+                      {modelDescription(o.value) || o.description}
+                    </span>
                   </button>
                 );
               })

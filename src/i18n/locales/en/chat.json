@@ -214,7 +214,14 @@
     "clickToChangeMode": "Click to change permission mode (or press Tab in input)",
     "showAllCommands": "Show all commands",
     "clearInput": "Clear input",
-    "scrollToBottom": "Scroll to bottom"
+    "scrollToBottom": "Scroll to bottom",
+    "modelSearchPlaceholder": "Search models...",
+    "modelDescDefault": "Recommended for most tasks",
+    "modelDescFable": "Best for hard, long-running tasks",
+    "modelDescSonnet": "Efficient for everyday tasks",
+    "modelDescSonnet1m": "Sonnet with a 1M token context window",
+    "modelDescOpus1m": "Opus with a 1M token context window",
+    "modelDescHaiku": "Fastest for quick answers"
   },
   "providerSelection": {
     "title": "Choose Your AI Assistant",
