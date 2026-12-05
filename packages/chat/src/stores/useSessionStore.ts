@@ -91,6 +91,19 @@ export interface NormalizedMessage {
   // Cursor-specific ordering
   sequence?: number;
   rowid?: number;
+  /**
+   * REQ-071: dispatch origin metadata. Present on user text rows produced by
+   * cron prompt dispatches (live: tagged by the chat run registry; history:
+   * tagged read-side by the sessions service). The renderer turns these rows
+   * into a standalone trigger card outside the user bubble.
+   */
+  cronMeta?: {
+    source: 'cron';
+    taskId: string;
+    taskName: string;
+    trigger: 'schedule' | 'manual' | 'catch-up';
+    cronExpression?: string;
+  };
 }
 
 // ─── Per-session slot ────────────────────────────────────────────────────────

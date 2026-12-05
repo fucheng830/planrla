@@ -462,5 +462,11 @@
     "dropSessionReference": "Drop to reference this session",
     "cancel": "Cancel",
     "confirm": "Reference"
+  },
+  "cronTrigger": {
+    "taskFallback": "Scheduled task",
+    "scheduledRun": "Scheduled",
+    "manualRun": "Manual run",
+    "catchUpRun": "Catch-up"
   }
 }

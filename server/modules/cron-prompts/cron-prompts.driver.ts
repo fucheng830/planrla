@@ -205,12 +205,22 @@ export function createCronPromptsDriver(deps: {
     if (!appSessionId) {
       appSessionId = sessionsService.createAppSession(task.provider as LLMProvider, cwd).sessionId;
     }
+    // REQ-071: run 元数据随 startRun 传入,registry 给本 run 的 user text 帧
+    // 打 cronMeta 标(live WS),fetchHistory 读侧按 cron_prompt_runs 补标(REST)。
+    // 前端据此把定时 prompt 渲染为气泡外独立卡,而非伪装成手打用户消息。
     const run = chatRunRegistry.startRun({
       appSessionId,
       provider: task.provider as LLMProvider,
       providerSessionId: providerSessionId ?? null,
       connection: STUB_CONNECTION,
       userId: null,
+      runMeta: {
+        source: 'cron',
+        taskId: task.id,
+        taskName: task.name,
+        trigger,
+        cronExpression: task.cronExpression,
+      },
     });
     if (!run) {
       log(`[cron-prompts] session busy, skip run (task=${task.id})`);
@@ -297,6 +307,13 @@ export function createCronPromptsDriver(deps: {
           providerSessionId: null,
           connection: STUB_CONNECTION,
           userId: null,
+          runMeta: {
+            source: 'cron',
+            taskId: task.id,
+            taskName: task.name,
+            trigger,
+            cronExpression: task.cronExpression,
+          },
         });
         if (newRun) {
           const rotateRunId = `${task.id}:rotate:${Date.now()}`;

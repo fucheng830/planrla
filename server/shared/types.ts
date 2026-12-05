@@ -295,6 +295,20 @@ export type NormalizedMessage = {
   rowid?: number;
   /** Set by silent runs (REQ-030); frontend drops these frames. */
   silent?: boolean;
+  /**
+   * REQ-071: dispatch origin metadata. Present on user text rows produced by
+   * cron prompt dispatches (live: tagged by the chat run registry from
+   * `runMeta`; history: tagged read-side by the sessions service). The
+   * frontend renders tagged rows as a standalone trigger card outside the
+   * user bubble.
+   */
+  cronMeta?: {
+    source: 'cron';
+    taskId: string;
+    taskName: string;
+    trigger: 'schedule' | 'manual' | 'catch-up';
+    cronExpression?: string;
+  };
   [key: string]: unknown;
 };
 

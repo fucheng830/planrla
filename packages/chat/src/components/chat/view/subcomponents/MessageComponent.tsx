@@ -155,7 +155,37 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
       data-message-timestamp={message.timestamp || undefined}
       className={`group/msg chat-message ${msgStillClass} mx-auto w-full max-w-3xl ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end px-3 sm:px-0' : 'px-3 sm:px-0'}`}
     >
-      {message.type === 'user' ? (
+      {message.type === 'cron-trigger' ? (
+        /* REQ-071: cron 定时任务触发的 prompt 独立卡——消息流中气泡外渲染,
+            不进用户气泡 DOM 子树。样式对齐工具卡 token(白底/细边/圆角/阴影),
+            明暗主题经 border/card/muted-foreground token 适配。 */
+        <div
+          data-cron-card="true"
+          className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_3px_hsl(0_0%_0%/0.06)]"
+        >
+          <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+            <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-muted/60 text-muted-foreground">
+              <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+            <span className="truncate text-xs font-semibold text-foreground">
+              {message.cronMeta?.taskName || t('cronTrigger.taskFallback', { defaultValue: '定时任务' })}
+            </span>
+            <span className="ml-auto flex flex-shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+              {message.cronMeta?.trigger === 'manual'
+                ? t('cronTrigger.manualRun', { defaultValue: '手动触发' })
+                : message.cronMeta?.trigger === 'catch-up'
+                  ? t('cronTrigger.catchUpRun', { defaultValue: '补跑' })
+                  : t('cronTrigger.scheduledRun', { defaultValue: '定时触发' })}
+              <span>{formattedTime}</span>
+            </span>
+          </div>
+          <div className="whitespace-pre-wrap break-words px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+            {String(message.content || '')}
+          </div>
+        </div>
+      ) : message.type === 'user' ? (
         /* User message bubble on the right */
         <div className="flex w-full justify-end">
           {/* Codex 用户气泡:浅蓝底 + 右上角小圆角(方向指示),轻阴影 */}

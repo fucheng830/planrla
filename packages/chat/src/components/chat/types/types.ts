@@ -54,6 +54,17 @@ export interface ChatMessage {
   isLocalCommand?: boolean;
   isLocalCommandStdout?: boolean;
   isCompactSummary?: boolean;
+  /**
+   * REQ-071: cron dispatch origin metadata. Rows carrying it render as a
+   * standalone trigger card outside the user bubble (type: 'cron-trigger').
+   */
+  cronMeta?: {
+    source: 'cron';
+    taskId: string;
+    taskName: string;
+    trigger: 'schedule' | 'manual' | 'catch-up';
+    cronExpression?: string;
+  };
   isSubagentContainer?: boolean;
   subagentState?: {
     childTools: SubagentChildTool[];
