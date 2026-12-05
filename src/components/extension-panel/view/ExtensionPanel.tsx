@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Activity, CalendarClock, FileText, Folder, GitBranch, Globe, Inbox, KanbanSquare, LayoutDashboard, Plus, Route, X } from 'lucide-react';
-
-import GitPanel from '../../git-panel/view/GitPanel';
 import { KanbanPanel } from '@planrla/kanban';
 import { CronPromptsPanel } from '@planrla/scheduler';
+
+import GitPanel from '../../git-panel/view/GitPanel';
 import FileTree from '../../file-tree/view/FileTree';
+import { MarkdownEditorPanel } from '../../markdown-editor/view/MarkdownEditorPanel';
 import { BackgroundTasksContent } from '../../background-tasks/view/BackgroundTasksPanel';
 import ErrorBoundary from '../../main-content/view/ErrorBoundary';
 import { OverviewPage } from '../../workbench/pages/OverviewPage';
@@ -27,6 +28,8 @@ type ExtensionPanelProps = {
   onShowSettings?: (tab?: SettingsMainTab) => void;
   /** REQ-060 续：打开后台任务 modal（原侧栏搜索旁按钮的入口迁入）。 */
   onOpenBackgroundTasks?: () => void;
+  /** REQ-072 — 页签链路打开 Markdown 编辑器（当前选中项目）；页签开动作由调用方处理。 */
+  onOpenMarkdownTab?: (projectId: string, projectPath: string) => void;
   /** Controlled tab state — owned by useExtensionPanel in AppContent so the
    *  header toolbar and sidebar can open/activate/toggle tabs too. */
   openTabs: ExtensionTabId[];
@@ -66,6 +69,7 @@ export default function ExtensionPanel({
   onFileOpen,
   onShowSettings,
   onOpenBackgroundTasks,
+  onOpenMarkdownTab,
   openTabs,
   activeTabId,
   fileProjects,
@@ -96,6 +100,17 @@ export default function ExtensionPanel({
     e.preventDefault();
     setIsResizing(true);
   }, []);
+
+  // REQ-072 — 「+」菜单/空态入口点 Markdown:页签与编辑器一起打开(显式命令);
+  // 其余页签只开页签。编辑器已随页签链路打开时不重复 open(保留文件选择)。
+  const handleOpenTabWithEditor = useCallback((id: StaticExtensionTabId) => {
+    if (id === 'markdown' && activeTabId !== 'markdown') {
+      if (selectedProject?.projectId && selectedProject.fullPath) {
+        onOpenMarkdownTab?.(selectedProject.projectId, selectedProject.fullPath);
+      }
+    }
+    onOpenTab(id);
+  }, [onOpenTab, onOpenMarkdownTab, selectedProject, activeTabId]);
 
   useEffect(() => {
     if (!isResizing) return;
@@ -187,7 +202,7 @@ export default function ExtensionPanel({
                     <button
                       key={id}
                       type="button"
-                      onClick={() => { onOpenTab(id); setNewTabMenuOpen(false); }}
+                      onClick={() => { handleOpenTabWithEditor(id); setNewTabMenuOpen(false); }}
                       className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-workbench-subtle hover:bg-workbench-muted hover:text-workbench-ink"
                     >
                       <meta.icon className="h-3 w-3" />
@@ -220,7 +235,7 @@ export default function ExtensionPanel({
                 <button
                   key={id}
                   type="button"
-                  onClick={() => onOpenTab(id)}
+                  onClick={() => handleOpenTabWithEditor(id)}
                   className="flex flex-col items-center gap-2 text-muted-foreground/50 transition-colors hover:text-foreground"
                 >
                   <meta.icon className="h-10 w-10" strokeWidth={1} />
@@ -232,10 +247,11 @@ export default function ExtensionPanel({
         )}
 
         {activeTabId === 'markdown' && (
-          <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <FileText className="h-8 w-8 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Markdown editor</p>
-          </div>
+          <ErrorBoundary showDetails>
+            {/* REQ-072 — 页签即编辑器:嵌入态 MarkdownEditorPanel(复用 REQ-047
+                面板与 AI 选段改;close 后由 AppContent tabSync effect 收敛页签)。 */}
+            <MarkdownEditorPanel variant="embedded" />
+          </ErrorBoundary>
         )}
         {activeTabId === 'review' && (
           <GitPanel

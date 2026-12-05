@@ -10,9 +10,11 @@ import FileTree from '../../file-tree/view/FileTree';
 import GitRepositoryModal from '../../git-panel/view/modals/GitRepositoryModal';
 import PluginTabContent from '../../plugins/view/PluginTabContent';
 import type { MainContentProps } from '../types/types';
+import type { CodeEditorDiffInfo } from '../../code-editor/types/types';
 import { usePaletteOpsRegister } from '../../../contexts/PaletteOpsContext';
 import { useUiPreferences } from '../../../hooks/useUiPreferences';
 import { useEditorSidebar } from '../../code-editor/hooks/useEditorSidebar';
+import { isMarkdownFilePath, toMarkdownRelativePath } from '../../markdown-editor/hooks/markdownRouting';
 import EditorSidebar from '../../code-editor/view/EditorSidebar';
 
 import MainContentHeader from './subcomponents/MainContentHeader';
@@ -38,6 +40,7 @@ function MainContent({
   onSessionEstablished,
   onShowSettings,
   onOpenBackgroundTasks,
+  onOpenMarkdownTab,
   externalMessageUpdate,
   newSessionTrigger,
   allPickerSessions,
@@ -74,7 +77,7 @@ function MainContent({
     editorExpanded,
     hasManualWidth,
     resizeHandleRef,
-    handleFileOpen,
+    handleFileOpen: handleCodeFileOpen,
     handleCloseEditor,
     handleCloseFile,
     handleSwitchFile,
@@ -84,6 +87,28 @@ function MainContent({
     selectedProject,
     isMobile,
   });
+
+  // REQ-072 — 文件打开分流:.md/.markdown 走 REQ-047 Markdown 编辑器
+  // (页签链路定位该文件),其余文件保持 CodeEditor 路径不变。
+  // REQ-072 二复验(Archie 2026-12-06):纯预览浮层撤销——所有入口
+  // (对话内点击/扩展栏文件树/页签/命令面板)统一走带目录树的完整编辑器。
+  // diffInfo 与 CodeEditorDiffInfo 兼容(structural 子集);带 diff 的 Review
+  // 打开永远走 CodeEditor(diff 视图不属于 markdown 编辑器)。
+  const handleFileOpen = useCallback(
+    (filePath: string, diffInfo: CodeEditorDiffInfo | null = null, projectId?: string) => {
+      if (!diffInfo && isMarkdownFilePath(filePath)) {
+        const target =
+          (projectId ? projects?.find((p) => p.projectId === projectId) : undefined)
+          ?? selectedProject;
+        if (target?.projectId && target.fullPath) {
+          onOpenMarkdownTab?.(target.projectId, target.fullPath, toMarkdownRelativePath(filePath, target.fullPath));
+          return;
+        }
+      }
+      handleCodeFileOpen(filePath, diffInfo, projectId);
+    },
+    [handleCodeFileOpen, onOpenMarkdownTab, projects, selectedProject],
+  );
 
   useEffect(() => {
     if (activeTab === 'git' && selectedProject) {
@@ -107,6 +132,19 @@ function MainContent({
     },
   });
 
+  // REQ-072 — Markdown 页签的顶栏快捷按钮/页签点击:先确保编辑器随页签打开
+  // (显式命令),再走常规 toggle;其余页签保持原 toggle 行为。
+  // 编辑器已由页签链路打开时不重复 open(避免重置文件选择);
+  // 无选中项目时只切页签,tabSync effect 会收敛掉无项目死态。
+  const handleToggleExtensionTab = useCallback((id: ExtensionTabId) => {
+    if (id === 'markdown' && !(isExtensionOpen && extensionActiveTab === 'markdown')) {
+      if (selectedProject?.projectId && selectedProject?.fullPath) {
+        onOpenMarkdownTab?.(selectedProject.projectId, selectedProject.fullPath);
+      }
+    }
+    toggleExtensionTab(id);
+  }, [toggleExtensionTab, onOpenMarkdownTab, selectedProject?.projectId, selectedProject?.fullPath, isExtensionOpen, extensionActiveTab]);
+
   if (isLoading) {
     return <MainContentStateView mode="loading" isMobile={isMobile} onMenuClick={onMenuClick} />;
   }
@@ -123,7 +161,7 @@ function MainContent({
         onToggleExtension={toggleExtensionPanel}
         isExtensionOpen={isExtensionOpen}
         extensionActiveTab={isExtensionOpen ? extensionActiveTab : null}
-        onToggleExtensionTab={toggleExtensionTab}
+        onToggleExtensionTab={handleToggleExtensionTab}
         selectedProject={selectedProject}
         selectedSession={selectedSession}
         isMobile={isMobile}
@@ -197,6 +235,7 @@ function MainContent({
             }
             onShowSettings={onShowSettings}
             onOpenBackgroundTasks={onOpenBackgroundTasks}
+            onOpenMarkdownTab={onOpenMarkdownTab}
             openTabs={extensionTabs}
             activeTabId={extensionActiveTab}
             fileProjects={extensionFileProjects}

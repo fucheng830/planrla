@@ -4,6 +4,9 @@
 // 镜像 BackgroundTasksPanel 的 portal 模式:全屏遮罩 + 居中卡片。
 // 左侧 .md 文件树,右侧 CodeEditor(含 AI 选段改)。
 //
+// REQ-072 — 扩展栏页签嵌入态(variant='embedded'):同一面板铺满扩展栏内容区,
+// 无遮罩浮层;close() 后由 AppContent 的 markdownTabSync effect 收敛页签态。
+//
 // AI 选段改集成:
 //   - useAiSelectionEdit 提供 slot(选区/silent send/diff 构造/接受拒绝)
 //   - CodeEditor enableAiEdit + aiEditSlot + retainContentOnDiffClear
@@ -15,21 +18,26 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, X } from 'lucide-react';
 
-import { Button } from '@/shared/view/ui';
 import CodeEditor, { type CodeEditorHandle, type AiEditSlot } from '../../code-editor/view/CodeEditor';
 import type { CodeEditorDiffInfo, CodeEditorFile } from '../../code-editor/types/types';
+import type { MdFileNode } from '../types';
 import { useMarkdownEditor } from '../context/MarkdownEditorContext';
 import { useMarkdownFiles } from '../hooks/useMarkdownFiles';
 import { useAiSelectionEdit } from '../hooks/useAiSelectionEdit';
+
 import { MarkdownTree } from './MarkdownTree';
 import { AiEditControls } from './AiEditControls';
+
+import { Button } from '@/shared/view/ui';
 
 // 默认 provider(AI 选段改建 session 用)。与 sidebar 默认一致(claude)。
 const DEFAULT_PROVIDER = 'claude';
 
-export function MarkdownEditorPanel() {
+export type MarkdownEditorPanelVariant = 'portal' | 'embedded';
+
+export function MarkdownEditorPanel({ variant = 'portal' }: { variant?: MarkdownEditorPanelVariant }) {
   const { t } = useTranslation('markdownEditor');
-  const { isOpen, close, projectId, projectPath, selectedPath, selectFile } = useMarkdownEditor();
+  const { isOpen, surface, close, projectId, projectPath, selectedPath, selectFile } = useMarkdownEditor();
   const { tree, loading, error, refresh } = useMarkdownFiles(isOpen ? projectId : null);
 
   const editorRef = useRef<CodeEditorHandle>(null);
@@ -100,6 +108,33 @@ export function MarkdownEditorPanel() {
   }), [aiEdit]);
 
   if (!isOpen) return null;
+  // REQ-072 — surface 分流:页签链路只由扩展栏的 embedded 实例渲染,
+  // portal 链路只由 AppContent 的浮层实例渲染,避免双开遮罩/双副本。
+  if (surface === 'tab' && variant !== 'embedded') return null;
+  if (surface === 'portal' && variant === 'embedded') return null;
+
+  // REQ-072 — 扩展栏页签嵌入态:无遮罩、无浮层卡片,面板铺满扩展栏内容区。
+  if (variant === 'embedded') {
+    return (
+      <div className="flex h-full min-h-0 flex-col bg-card">
+        <PanelBody
+          t={t}
+          selectedPath={selectedPath}
+          selectFile={selectFile}
+          refresh={refresh}
+          close={close}
+          projectId={projectId}
+          loading={loading}
+          error={error}
+          tree={tree}
+          file={file}
+          editorKey={editorKey}
+          editorRef={editorRef}
+          aiSlot={aiSlot}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -110,6 +145,45 @@ export function MarkdownEditorPanel() {
         className="flex h-[88vh] w-full max-w-6xl flex-col rounded-xl border border-border bg-card shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
+        <PanelBody
+          t={t}
+          selectedPath={selectedPath}
+          selectFile={selectFile}
+          refresh={refresh}
+          close={close}
+          projectId={projectId}
+          loading={loading}
+          error={error}
+          tree={tree}
+          file={file}
+          editorKey={editorKey}
+          editorRef={editorRef}
+          aiSlot={aiSlot}
+        />
+      </div>
+    </div>
+  );
+}
+
+type PanelBodyProps = {
+  t: (key: string) => string;
+  selectedPath: string | null;
+  selectFile: (path: string | null) => void;
+  refresh: () => Promise<void>;
+  close: () => void;
+  projectId: string | null;
+  loading: boolean;
+  error: string | null;
+  tree: MdFileNode[];
+  file: CodeEditorFile | null;
+  editorKey: number;
+  editorRef: { current: CodeEditorHandle | null };
+  aiSlot: AiEditSlot;
+};
+
+function PanelBody({ t, selectedPath, selectFile, refresh, close, projectId, loading, error, tree, file, editorKey, editorRef, aiSlot }: PanelBodyProps) {
+  return (
+    <>
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
@@ -170,7 +244,6 @@ export function MarkdownEditorPanel() {
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </>
   );
 }
