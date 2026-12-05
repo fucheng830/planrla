@@ -114,8 +114,8 @@
    挂 PromptInput 根表单既有钩子「ds-command-surface」;border 强调色沿用
    既有 focus-within:border-workbench-accent(同一品牌蓝)。
    glow: 2s 呼吸(0-50-100% 亮、25-75% 灭),box-shadow 1px 实线环 + 16px
-   primary 45% 光晕;纯 CSS 类「ds-composer-glow」,数据源(needs-you)绑定
-   另行立项 —— 本期触发方式: DevTools 给 form.ds-command-surface 挂类。 */
+   primary 45% 光晕;ChatInterface 用已有 worker-summaries API 接线 needs-you 数量,
+   初始读取后自动挂/卸纯 CSS 类「ds-composer-glow」(15s 轮询,无新后端状态)。 */
 .ds-command-surface {
     transition-property: border-color, box-shadow;
     transition-duration: var(--ds-motion-fast);
@@ -123,6 +123,19 @@
 }
 
 .ds-command-surface:focus-within {
+    border-color: hsl(var(--ring));
+    box-shadow: 0 0 0 var(--ds-motion-focus-ring-width) hsl(var(--ring) / 0.15);
+}
+
+/* Approved ChatComposer surface: 16px card, standard Planrla border, no extra shadow. */
+.ds-command-surface.ds-composer-shell {
+    border-color: hsl(var(--border));
+    border-radius: 16px;
+    background: hsl(var(--card));
+    box-shadow: none;
+}
+
+.ds-command-surface.ds-composer-shell:focus-within {
     border-color: hsl(var(--ring));
     box-shadow: 0 0 0 var(--ds-motion-focus-ring-width) hsl(var(--ring) / 0.15);
 }

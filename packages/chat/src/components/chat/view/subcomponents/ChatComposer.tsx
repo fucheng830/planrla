@@ -63,6 +63,8 @@ export interface ChatComposerProps {
   ) => void;
   handleGrantToolPermission: (suggestion: { entry: string; toolName: string }) => { success: boolean };
   activity: SessionActivity | null;
+  /** Existing REQ-066 pending approvals; null until the initial summary is loaded. */
+  needsYouCount?: number | null;
   isLoading: boolean;
   onAbortSession: () => void;
   permissionMode: PermissionMode | string;
@@ -140,6 +142,7 @@ export default function ChatComposer({
   handlePermissionDecision,
   handleGrantToolPermission,
   activity,
+  needsYouCount,
   isLoading,
   onAbortSession,
   permissionMode,
@@ -302,7 +305,7 @@ export default function ChatComposer({
 
       {!hasQuestionPanel && <div
         ref={composerAreaRef}
-        className="relative mx-auto w-full max-w-3xl"
+        className="relative mx-auto w-full max-w-[46rem]"
         onDragOverCapture={handleSessionDragOverCapture}
         onDragLeaveCapture={handleSessionDragLeaveCapture}
         onDropCapture={handleSessionDropCapture}
@@ -368,7 +371,7 @@ export default function ChatComposer({
         <PromptInput
           onSubmit={onSubmit as (event: FormEvent<HTMLFormElement>) => void}
           status={isLoading ? 'streaming' : 'ready'}
-          className={isTextareaExpanded ? 'chat-input-expanded' : ''}
+          className={`ds-composer-shell ${typeof needsYouCount === 'number' && needsYouCount > 0 ? 'ds-composer-glow' : ''} ${isTextareaExpanded ? 'chat-input-expanded' : ''}`}
           {...getRootProps()}
         >
           {isDragActive && (
@@ -425,7 +428,7 @@ export default function ChatComposer({
 
           <PromptInputBody>
             <div ref={inputHighlightRef} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
-              <div className="chat-input-placeholder block w-full whitespace-pre-wrap break-words px-4 py-2 text-sm leading-6 text-transparent">
+              <div className="chat-input-placeholder block w-full whitespace-pre-wrap break-words px-[14px] pt-3 pb-1 text-sm leading-[1.55] text-transparent">
                 {renderInputWithMentions(input)}
               </div>
             </div>
@@ -443,11 +446,12 @@ export default function ChatComposer({
               onBlur={() => onInputFocusChange?.(false)}
               onInput={onTextareaInput}
               placeholder={placeholder}
+              className="px-[14px] pt-3 pb-1 leading-[1.55]"
             />
         </PromptInputBody>
 
-        <PromptInputFooter>
-          <PromptInputTools>
+        <PromptInputFooter className="gap-1.5 border-0 px-2 pt-1.5 pb-2">
+          <PromptInputTools className="gap-1.5">
             <PromptInputButton
               tooltip={{ content: t('references.openPicker', { defaultValue: '引用会话 (Ctrl+L)' }) }}
               onClick={onOpenReferencePicker}
@@ -546,7 +550,7 @@ export default function ChatComposer({
                     : undefined
               }
               disabled={isLoading ? false : isRecording ? false : isTranscribing ? true : !input.trim()}
-              className="h-9 w-9 rounded-full shadow-sm transition-transform hover:scale-105 active:scale-95 sm:h-9 sm:w-9"
+              className="h-7 w-7 rounded-full transition-transform hover:scale-105 active:scale-95 shadow-none"
             >
               {isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" /> : undefined}
             </PromptInputSubmit>
