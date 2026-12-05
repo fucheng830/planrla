@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { VList, type VListHandle } from 'virtua';
 
@@ -15,6 +15,14 @@ import { getIntrinsicMessageKey } from '../../utils/messageKeys';
 import MessageComponent from './MessageComponent';
 import ProviderSelectionEmptyState from './ProviderSelectionEmptyState';
 import { buildTurnEditSummaries } from '../../utils/turnEditSummary';
+import {
+  QUIET_LEAVE_CLASS,
+  QUIET_TURN_ATTR,
+  isMessageStill,
+  canPlayQuietLeave,
+  shouldDropStaleLeaveTarget,
+  type QuietTurnController,
+} from '../../utils/quietTurnLeave';
 
 /**
  * Providers whose transcript format supports message-level fork truncation
@@ -79,6 +87,12 @@ export interface ChatMessagesPaneProps {
   archivedCount?: number | null;
   /** REQ-052: opens the archive (history) panel. */
   onViewArchivedHistory?: () => void;
+  /**
+   * REQ-070 (orca item 17): quiet-turn 离场动画控制(可选;归档面板等纯历史
+   * 渲染不传 = 永不触发)。compact_boundary 时 arm 的目标 key 在此播放
+   * ds-quiet-leave,animationend 后卸类复位。
+   */
+  quietTurn?: QuietTurnController;
 }
 
 export default function ChatMessagesPane({
@@ -132,6 +146,7 @@ export default function ChatMessagesPane({
   onForkAtMessage,
   archivedCount,
   onViewArchivedHistory,
+  quietTurn,
 }: ChatMessagesPaneProps) {
   const { t } = useTranslation('chat');
   const messageKeyMapRef = useRef<WeakMap<ChatMessage, string>>(new WeakMap());
@@ -169,6 +184,24 @@ export default function ChatMessagesPane({
   }, [isProcessing, visibleMessages.length]);
   // turn 文件编辑汇总:历史消息的 toolInput 是 JSON 字符串,统计逻辑见 utils/turnEditSummary。
   const turnEditSummaries = useMemo(() => buildTurnEditSummaries(visibleMessages), [visibleMessages]);
+
+  // REQ-070: quiet-turn 离场目标 key(compact_boundary 时 arm)。未接线
+  // (quietTurn 缺省,如复用场景)时恒为 null → 全静,零回归。
+  const pendingLeaveKey = quietTurn?.pendingLeaveKey ?? null;
+  const handleLeaveEnd = quietTurn?.handleLeaveEnd;
+  // 时序防护: 目标行被 re-fetch 移除后 animationend 永远不来,过期目标
+  // 立即回收,防 forceStill 静默压制后续所有入场动画。
+  useEffect(() => {
+    if (!handleLeaveEnd || !pendingLeaveKey) return;
+    const visibleKeys: string[] = [];
+    for (const message of visibleMessages) {
+      const key = getIntrinsicMessageKey(message);
+      if (key) visibleKeys.push(key);
+    }
+    if (shouldDropStaleLeaveTarget(pendingLeaveKey, visibleKeys)) {
+      handleLeaveEnd(pendingLeaveKey);
+    }
+  }, [pendingLeaveKey, visibleMessages, handleLeaveEnd]);
   return (
     <div
       ref={scrollContainerRef}
@@ -273,8 +306,31 @@ export default function ChatMessagesPane({
             {(message: ChatMessage, index: number) => {
               const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
               const nextMessage = index < visibleMessages.length - 1 ? visibleMessages[index + 1] : null;
+              // REQ-070: quiet-turn 离场 —— 仅 arm 的目标 key 且消息时间戳
+              // 新鲜(canPlayQuietLeave 内含 isFreshMessage freshness 门,
+              // 切会话/首屏/刷新的历史即使 key 撞上也不播)才挂 ds-quiet-leave。
+              const messageKey = getMessageKey(message);
+              const leaveTargetKey = canPlayQuietLeave(messageKey, pendingLeaveKey, message.timestamp)
+                ? messageKey
+                : null;
               return (
-                <div key={getMessageKey(message)} className="mx-auto w-full max-w-3xl" style={{ paddingBottom: '0.75rem' }}>
+                <div
+                  key={messageKey}
+                  className={`mx-auto w-full max-w-3xl${leaveTargetKey ? ` ${QUIET_LEAVE_CLASS}` : ''}`}
+                  style={{ paddingBottom: '0.75rem' }}
+                  {...(leaveTargetKey ? { [QUIET_TURN_ATTR]: 'on' } : {})}
+                  onAnimationEnd={
+                    leaveTargetKey && handleLeaveEnd
+                      ? (e) => {
+                          // 仅认 quiet-leave 自身动画的 end;子层 ds-msg-in(入场
+                          // 150ms)等冒泡事件(如 virtua 重挂载重放)不误清。
+                          if (e.nativeEvent.animationName === QUIET_LEAVE_CLASS) {
+                            handleLeaveEnd(leaveTargetKey);
+                          }
+                        }
+                      : undefined
+                  }
+                >
                   <MessageComponent
                     message={message}
                     prevMessage={prevMessage}
@@ -293,6 +349,7 @@ export default function ChatMessagesPane({
                     onForkAtMessage={onForkAtMessage && currentSessionId ? () => onForkAtMessage(currentSessionId, message.timestamp instanceof Date ? message.timestamp.getTime() : message.timestamp) : undefined}
                     archivedCount={archivedCount}
                     onViewArchivedHistory={onViewArchivedHistory}
+                    forceStill={isMessageStill(messageKey, pendingLeaveKey)}
                     turnEditSummary={index === visibleMessages.length - 1 || (nextMessage && nextMessage.type !== 'assistant' && nextMessage.type !== 'tool') ? turnEditSummaries.get(index) : undefined}
                   />
                 </div>
