@@ -1,6 +1,13 @@
-// server/modules/cron-prompts/cron-history-tagging.ts
+// server/shared/cron-history-tagging.ts
 //
 // REQ-071 — REST history read-side tagging for cron-dispatched prompts.
+//
+// Lives in server/shared (NOT the cron-prompts module) because its only
+// consumer is the sessions read path, and a cross-module import of the
+// cron-prompts barrel would drag cron-prompts.driver's module scope —
+// `createCronPromptsDriver()` → `createTeamMessageStore()` → `getConnection()`
+// — into every sessions.service importer, opening the legacy database at
+// import time and breaking DATABASE_PATH-isolated tests.
 //
 // The cron driver persists each trigger as a row in `cron_prompt_runs`
 // (run_id, task_id, session_id, started_at, finished_at). The provider
@@ -15,7 +22,7 @@
 // untouched. Live frames are tagged by the chat run registry at dispatch time;
 // this module is the historical counterpart so reloads keep the card.
 
-import { getConnection, sessionsDb  } from '@/modules/database/index.js';
+import { getConnection, sessionsDb } from '@/modules/database/index.js';
 import type { NormalizedMessage } from '@/shared/types.js';
 
 /** Same shape as the registry's ChatRunMeta (structural, to avoid an import cycle). */

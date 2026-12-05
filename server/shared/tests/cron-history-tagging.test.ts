@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import { closeConnection, getConnection, initializeDatabase } from '@/modules/database/index.js';
 import { cronPromptsStore } from '@/modules/cron-prompts/cron-prompts.store.js';
-import { tagCronHistoryMessages } from '@/modules/cron-prompts/cron-history-tagging.js';
+import { tagCronHistoryMessages } from '@/shared/cron-history-tagging.js';
 import type { NormalizedMessage } from '@/shared/types.js';
 
 /**

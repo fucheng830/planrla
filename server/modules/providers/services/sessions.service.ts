@@ -5,7 +5,7 @@ import path from 'node:path';
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { chatRunRegistry } from '@/modules/websocket/index.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
-import { tagCronHistoryMessages } from '@/modules/cron-prompts/index.js';
+import { tagCronHistoryMessages } from '@/shared/cron-history-tagging.js';
 import { filterSilentRenameTurns } from '@/shared/rename-command-filter.js';
 import type {
   CompactionEpochInfo,
