@@ -250,6 +250,23 @@ function extractTaggedContent(content: string, tagName: string): string | null {
   return match ? match[1] : null;
 }
 
+/**
+ * REQ-072 复验修复②：识别「hook 执行回显型」local-command-stdout。
+ * Claude CLI 把 PostCompact/PreCompact 等 hook 的 stdout 原样写进 transcript
+ * （实测样本：<local-command-stdout>Compacted PostCompact [C:\WINDOWS\System32\cmd.exe
+ * /d /v:off /c 2>nul C:\Users\HONOR\.orca\agent-hooks\orca-agent-hook.exe claude ||
+ * (echo {}& exit 0)] completed successfully: {}</local-command-stdout>）。
+ * 这类行是机器回执不是对话内容。命中规则（任一）：
+ *  - hook 生命周期词（Compacted/PreCompact/PostToolUse 等）开头且带 "completed successfully" 回执
+ *  - 文本含 hook 可执行文件路径特征（agent-hooks 目录或 *-agent-hook.exe / agent-hook 命令）
+ */
+const HOOK_ECHO_COMPLETION_PATTERN = /^(?:Compacted|PreCompact(?:ed)?|PostCompact(?:ed)?|PostToolUse|PreToolUse|SessionStart|SessionEnd|Stop|SubagentStop|Notification|UserPromptSubmit)\b[\s\S]*\bcompleted successfully\b/;
+const HOOK_ECHO_PATH_PATTERN = /(?:[\\/]agent-hooks[\\/][^\s]*?\.exe|-agent-hook\.exe|agent-hooks?\\[^)\s]*\.(?:exe|cmd|bat|ps1))\s/i;
+
+function isHookExecutionEcho(stdoutText: string): boolean {
+  return HOOK_ECHO_COMPLETION_PATTERN.test(stdoutText) || HOOK_ECHO_PATH_PATTERN.test(stdoutText);
+}
+
 type ClaudeLocalCommandPayload = {
   commandName: string;
   commandMessage: string;
@@ -710,7 +727,11 @@ export class ClaudeSessionsProvider implements IProviderSessions {
         const localCommandStdout = extractTaggedContent(text, 'local-command-stdout');
         if (localCommandStdout !== null) {
           const stdoutText = stripAnsiFormatting(localCommandStdout).trim();
-          if (stdoutText) {
+          // REQ-072 复验修复②：hook 执行回显（PostCompact/PreCompact 等 hook 的 stdout 被
+          // CLI 以 local-command-stdout 包裹写盘，如 "Compacted PostCompact [...orca-agent-hook.exe
+          // claude ...] completed successfully: {}"）不是对话内容，过滤为 0 条消息；
+          // 普通命令 stdout（Set model to ... 等）保持 remap 展示不变。
+          if (stdoutText && !isHookExecutionEcho(stdoutText)) {
             messages.push(createNormalizedMessage({
               id: baseId,
               sessionId,

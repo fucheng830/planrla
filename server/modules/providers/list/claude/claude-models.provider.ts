@@ -48,12 +48,16 @@ export type ProxyModelEntry = {
   id: string;
   contextWindow?: number;
   reasoningEfforts: ProxyReasoningEffort[];
+  ownedBy?: string;
+  apiTypes?: string[];
 };
 
 const SETTINGS_ENV_CACHE_TTL_MS = 5 * 60 * 1000;
 
 type SettingsEnvCache = {
   env: Record<string, unknown>;
+  /** REQ-072 复验修复①：settings.json 顶层 modelPicker 段（Orca 同款数据源）。 */
+  modelPicker: Record<string, unknown> | null;
   mtimeMs: number;
   loadedAt: number;
 };
@@ -73,10 +77,30 @@ const getClaudeSettingsPath = (): string => path.join(os.homedir(), '.claude', '
 /**
  * 读取 ~/.claude/settings.json 的 env 段（REQ-072）。
  * 5 分钟 TTL + mtime 失效；只返回 env 段（AUTH_TOKEN 保留供内部使用，调用方绝不能写日志/返回体）。
+ * modelPicker 段经 readClaudeSettingsModelPicker 单独读取（同缓存）。
  */
 export const readClaudeSettingsEnv = async (
   options: { settingsPath?: string; now?: () => number } = {},
 ): Promise<Record<string, unknown>> => {
+  await readClaudeSettingsDocument(options);
+  return settingsEnvCache?.env ?? {};
+};
+
+/**
+ * 读取 settings.json 顶层 modelPicker 段（REQ-072 复验修复①）。
+ * 与 readClaudeSettingsEnv 共享同一文件缓存（mtime + TTL）。
+ */
+export const readClaudeSettingsModelPicker = async (
+  options: { settingsPath?: string; now?: () => number } = {},
+): Promise<Record<string, unknown> | null> => {
+  await readClaudeSettingsDocument(options);
+  return settingsEnvCache?.modelPicker ?? null;
+};
+
+/** 内部：读 settings.json 全文并刷新缓存（env 段 + modelPicker 段）。 */
+const readClaudeSettingsDocument = async (
+  options: { settingsPath?: string; now?: () => number } = {},
+): Promise<void> => {
   const settingsPath = options.settingsPath ?? getClaudeSettingsPath();
   const now = options.now ?? (() => Date.now());
 
@@ -88,16 +112,16 @@ export const readClaudeSettingsEnv = async (
       && settingsEnvCache.mtimeMs === mtimeMs
       && now() - settingsEnvCache.loadedAt < SETTINGS_ENV_CACHE_TTL_MS
     ) {
-      return settingsEnvCache.env;
+      return;
     }
 
     const content = await readFile(settingsPath, 'utf8');
     const parsed = isPlainRecord(JSON.parse(content)) ? JSON.parse(content) as Record<string, unknown> : {};
     const env = isPlainRecord(parsed.env) ? parsed.env as Record<string, unknown> : {};
-    settingsEnvCache = { env, mtimeMs, loadedAt: now() };
-    return env;
+    const modelPicker = isPlainRecord(parsed.modelPicker) ? parsed.modelPicker as Record<string, unknown> : null;
+    settingsEnvCache = { env, modelPicker, mtimeMs, loadedAt: now() };
   } catch {
-    return {};
+    settingsEnvCache = { env: {}, modelPicker: null, mtimeMs: 0, loadedAt: now() };
   }
 };
 
@@ -213,10 +237,18 @@ export const parseProxyModelsPayload = (payload: unknown): Map<string, ProxyMode
       : (isPlainRecord(item.capabilities) && typeof item.capabilities.context_length === 'number'
         ? item.capabilities.context_length
         : undefined);
+    const ownedBy = typeof item.owned_by === 'string' && item.owned_by.trim()
+      ? item.owned_by.trim()
+      : undefined;
+    const apiTypes = Array.isArray(item.api_types)
+      ? (item.api_types as unknown[]).filter((apiType): apiType is string => typeof apiType === 'string')
+      : undefined;
     result.set(item.id, {
       id: item.id,
       contextWindow,
       reasoningEfforts: efforts,
+      ownedBy,
+      apiTypes,
     });
   }
 
@@ -246,6 +278,252 @@ export const mergeSettingsOptionsWithProxyCatalog = (
   });
 
   return { OPTIONS: withProxy, DEFAULT: definition.DEFAULT };
+};
+
+// ---------------- REQ-072 复验修复①：目录全量化 ----------------
+
+/** settings.json modelPicker.options 单条目（Orca 同款标准键）。 */
+type ModelPickerOption = {
+  value: string;
+  label: string;
+  description: string;
+  reasoningEfforts: ProxyReasoningEffort[];
+};
+
+const MODEL_PICKER_DEFAULT_TAIL_PATTERN = /^(?:默认|default)/i;
+
+/**
+ * settings.json 顶层 modelPicker.options → 目录定义（REQ-072 复验修复①最高优先级）。
+ * label/description 原样使用（Orca 同款），value=model 字段；
+ * options 缺 label 时回退 model id；缺 description 时回退空串。
+ * 推断强度分段器数据：proxyCatalog 非空时按 id（剥 [size] 后缀）匹配附 reasoningEfforts。
+ * 无 modelPicker / options 为空 / 全部条目无效 → null（调用方走代理全量/内置表）。
+ */
+export const buildClaudeDefinitionFromModelPicker = (
+  settings: Record<string, unknown>,
+  proxyCatalog: Map<string, ProxyModelEntry> | null = null,
+): ProviderModelsDefinition | null => {
+  const modelPicker = isPlainRecord(settings.modelPicker) ? settings.modelPicker : null;
+  const rawOptions = modelPicker && Array.isArray(modelPicker.options) ? modelPicker.options : [];
+  if (rawOptions.length === 0) {
+    return null;
+  }
+
+  const pickOptions: ModelPickerOption[] = [];
+  for (const raw of rawOptions) {
+    if (!isPlainRecord(raw) || typeof raw.model !== 'string' || !raw.model.trim()) {
+      continue;
+    }
+    pickOptions.push({
+      value: raw.model.trim(),
+      label: typeof raw.label === 'string' && raw.label.trim() ? raw.label : raw.model.trim(),
+      description: typeof raw.description === 'string' ? raw.description : '',
+      reasoningEfforts: [],
+    });
+  }
+  if (pickOptions.length === 0) {
+    return null;
+  }
+
+  // 推断强度分段器：代理目录可匹配时附 efforts（id 直配失败剥 [size] 后缀再配）
+  if (proxyCatalog && proxyCatalog.size > 0) {
+    for (const option of pickOptions) {
+      const direct = proxyCatalog.get(option.value);
+      if (direct) {
+        option.reasoningEfforts = direct.reasoningEfforts;
+        continue;
+      }
+      const baseId = option.value.replace(/\[[^\]]+\]$/, '');
+      const base = baseId !== option.value ? proxyCatalog.get(baseId) : undefined;
+      if (base) {
+        option.reasoningEfforts = base.reasoningEfforts;
+      }
+    }
+  }
+
+  const defaultModel = readOptionalString(settings.ANTHROPIC_DEFAULT_MODEL);
+  const ordered = [...pickOptions].sort((a, b) => {
+    const aIsDefault = defaultModel ? a.value === defaultModel : MODEL_PICKER_DEFAULT_TAIL_PATTERN.test(a.description);
+    const bIsDefault = defaultModel ? b.value === defaultModel : MODEL_PICKER_DEFAULT_TAIL_PATTERN.test(b.description);
+    if (aIsDefault !== bIsDefault) {
+      return aIsDefault ? -1 : 1;
+    }
+    return 0;
+  });
+
+  return {
+    OPTIONS: ordered.map((option) => ({
+      value: option.value,
+      label: option.label,
+      description: option.description,
+      reasoningEfforts: option.reasoningEfforts,
+    })),
+    DEFAULT: defaultModel && ordered.some((option) => option.value === defaultModel)
+      ? defaultModel
+      : ordered[0]?.value ?? 'default',
+  };
+};
+
+/** ProxyModelEntry 上的可选来源字段（owned_by / 首段 namespace）。 */
+type ProxyModelEntryWithSource = ProxyModelEntry & { ownedBy?: string };
+
+/** 非 chat 模型的 id 特征（tts/图像/视频/embedding 等）。目录面向聊天模型选择，过滤掉。 */
+const NON_CHAT_MODEL_PATTERN = /(?:^|[\\/])(?:tts|whisper|voice(?:-clone|-design)?|music|speech|seedream|imagine|mj_imagine|face-repaint|viduq\w*|pixverse\w*|qwen3-embedding|qwen3-reranker|image|music-2|dance)/i;
+
+/** id 末段 → 展示名美化：`gpt-6.2-astra` → `Gpt 6.2 Astra`、`glm-5.3-flash` → `Glm 5.3 Flash`。 */
+const beautifyModelTail = (tail: string): string => {
+  const stripped = tail.replace(/\[[^\]]+\]$/, '');
+  const words = stripped
+    .split('-')
+    .flatMap((segment) => {
+      // 版本号内的点（6.2）与上下文后缀（5.3）保持一点式（v6.2 / 5.3），不拆成两位
+      if (/^\d+(?:\.\d+)*$/.test(segment)) {
+        return [segment];
+      }
+      return segment
+        .split('.')
+        .filter(Boolean)
+        .map((word) => (/^\d/.test(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)));
+    });
+  return words.filter(Boolean).join(' ');
+};
+
+/**
+ * 代理条目 → 目录行 label（REQ-072 复验修复①）。
+ * 规则：`来源前缀 + 末段美化`；来源 = owned_by 优先，缺省用 id 首段 namespace。
+ * owned_by 与首段同源（如 openai/gpt-* 且 owned_by=openai）时不重复前缀。
+ */
+export const buildProxyModelLabel = (
+  entry: ProxyModelEntry & { ownedBy?: string },
+): string => {
+  const separatorIndex = entry.id.indexOf('/');
+  const namespace = separatorIndex > 0 ? entry.id.slice(0, separatorIndex) : '';
+  const tail = separatorIndex > 0 ? entry.id.slice(separatorIndex + 1) : entry.id;
+  const beautified = beautifyModelTail(tail);
+
+  const ownedBy = entry.ownedBy?.trim();
+  let source: string;
+  if (ownedBy && ownedBy.toLowerCase() !== namespace.toLowerCase()) {
+    source = ownedBy;
+  } else if (!ownedBy && namespace) {
+    source = namespace;
+  } else {
+    source = '';
+  }
+
+  if (/--fast$/.test(tail) || /--fast/.test(entry.id)) {
+    return source ? `${source} · ${beautified} (Fast)` : `${beautified} (Fast)`;
+  }
+  return source ? `${source} · ${beautified}` : beautified;
+};
+
+/**
+ * 代理条目 → 目录行描述（REQ-072 复验修复①）。
+ * 上下文窗口（K 缩写）+ 推断强度能力；无数据时降级为来源/对话能力说明。
+ */
+export const buildProxyModelDescription = (
+  entry: ProxyModelEntry & { ownedBy?: string },
+): string => {
+  const parts: string[] = [];
+  const contextWindow = entry.contextWindow;
+  if (typeof contextWindow === 'number' && contextWindow > 0) {
+    parts.push(contextWindow >= 1_000_000
+      ? `${(contextWindow / 1_000_000).toFixed(contextWindow % 1_000_000 === 0 ? 0 : 1)}M context`
+      : `${Math.round(contextWindow / 1000)}K context`);
+  }
+  if (entry.reasoningEfforts.length > 0) {
+    parts.push(`Reasoning: ${entry.reasoningEfforts.length} levels`);
+  }
+  if (parts.length === 0) {
+    const ownedBy = entry.ownedBy?.trim();
+    parts.push(ownedBy ? `Chat model by ${ownedBy}` : 'Chat model');
+  }
+  return parts.join(' · ');
+};
+
+/**
+ * 代理全量目录 → claude 目录定义（REQ-072 复验修复①核心）。
+ * 列表 = 代理全部对话类模型（settings 四档不再决定列表内容）；settings env 仅用于：
+ *   a) ANTHROPIC_DEFAULT_MODEL（及四档）对应行置顶/DEFAULT 标记；
+ *   b) `*_MODEL_NAME` 替换对应 id 行显示名（仅当该 id 在代理目录中存在）。
+ * 代理目录为空时返回 null（调用方回落内置表）。
+ */
+export const buildClaudeDefinitionFromProxyCatalog = (
+  proxyCatalog: Map<string, ProxyModelEntry>,
+  settingsEnv: Record<string, unknown>,
+): ProviderModelsDefinition | null => {
+  if (proxyCatalog.size === 0) {
+    return null;
+  }
+
+  const entries = [...proxyCatalog.values()] as ProxyModelEntryWithSource[];
+  for (const entry of entries) {
+    entry.ownedBy = (entry as { ownedBy?: unknown }).ownedBy as string | undefined;
+  }
+
+  const chatEntries = entries.filter((entry) => {
+    if (NON_CHAT_MODEL_PATTERN.test(entry.id)) {
+      return false;
+    }
+    return isChatCapableProxyEntry(entry as ProxyModelEntry & { apiTypes?: string[] });
+  });
+  if (chatEntries.length === 0) {
+    return null;
+  }
+
+  // settings 注解表：id → 友好名（`*_MODEL_NAME` / ANTHROPIC_MODEL_NAME）
+  const friendlyNames = new Map<string, string>();
+  const collectFriendlyName = (modelId: unknown, nameKey: string): void => {
+    const id = readOptionalString(modelId);
+    const name = readOptionalString(settingsEnv[nameKey]);
+    if (id && name) {
+      friendlyNames.set(id, name);
+    }
+  };
+  collectFriendlyName(settingsEnv.ANTHROPIC_MODEL, 'ANTHROPIC_MODEL_NAME');
+  collectFriendlyName(settingsEnv.ANTHROPIC_DEFAULT_MODEL, 'ANTHROPIC_MODEL_NAME');
+  for (const tier of TIER_KEYS) {
+    collectFriendlyName(
+      settingsEnv[`ANTHROPIC_DEFAULT_${tier.toUpperCase()}_MODEL`],
+      `ANTHROPIC_DEFAULT_${tier.toUpperCase()}_MODEL_NAME`,
+    );
+  }
+
+  // 置顶集合：default + 四档命中的 id（保持代理原顺序，仅提升命中行到头部）
+  const pinnedIds: string[] = [];
+  const collectPinned = (modelId: unknown): void => {
+    const id = readOptionalString(modelId);
+    if (id && chatEntries.some((entry) => entry.id === id) && !pinnedIds.includes(id)) {
+      pinnedIds.push(id);
+    }
+  };
+  collectPinned(settingsEnv.ANTHROPIC_DEFAULT_MODEL);
+  for (const tier of TIER_KEYS) {
+    collectPinned(settingsEnv[`ANTHROPIC_DEFAULT_${tier.toUpperCase()}_MODEL`]);
+  }
+
+  const orderedEntries = [
+    // default 恒置顶，其余 pin 行（四档）按 pin 集合顺序（collectPinned 已按 default→四档追加）
+    ...pinnedIds
+      .map((pinnedId) => chatEntries.find((entry) => entry.id === pinnedId))
+      .filter((entry): entry is ProxyModelEntryWithSource => Boolean(entry)),
+    ...chatEntries.filter((entry) => !pinnedIds.includes(entry.id)),
+  ];
+
+  const options = orderedEntries.map((entry) => ({
+    value: entry.id,
+    label: friendlyNames.get(entry.id) ?? buildProxyModelLabel(entry),
+    description: buildProxyModelDescription(entry),
+    reasoningEfforts: entry.reasoningEfforts,
+  }));
+
+  const defaultModel = readOptionalString(settingsEnv.ANTHROPIC_DEFAULT_MODEL);
+  return {
+    OPTIONS: options,
+    DEFAULT: defaultModel && options.some((option) => option.value === defaultModel)
+      ? defaultModel
+      : options[0]?.value ?? 'default',
+  };
 };
 
 export const CLAUDE_FALLBACK_MODELS: ProviderModelsDefinition = {
@@ -394,44 +672,38 @@ const readClaudeSessionModelFromJsonl = async (
 
 export class ClaudeProviderModels implements IProviderModels {
   /**
-   * REQ-072 目录 fallback 链：真机 settings.json env 四档 → 本地代理 /v1/models 补全 → 内置表。
-   * 任一级产出目录即返回；代理标签只用于补缺（settings 友好名不被覆盖）。
+   * REQ-072 复验修复①目录 fallback 链（Archie 更正版）：
+   * 1) settings.json modelPicker.options（Orca 标准键，replaceBuiltInOptions 时唯一来源）
+   * 2) 代理 /v1/models 全量 + env 友好名/置顶注解
+   * 3) settings env 四档映射（代理不可达时的降级列表）
+   * 4) 内置表兜底
    */
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
-    // 第一级：~/.claude/settings.json env 段（AUTH_TOKEN 只在内部使用，绝不进返回体）
+    // AUTH_TOKEN 只在内部使用（作为代理 Authorization 头），绝不进返回体
     const settingsEnv = await readClaudeSettingsEnv();
+    const modelPicker = await readClaudeSettingsModelPicker();
+    const settingsDocument = modelPicker ? { ...settingsEnv, modelPicker } : settingsEnv;
+
+    // 第一级：modelPicker.options 直接用（分段器数据从代理目录补）
+    const proxyCatalog = await this.fetchProxyModelCatalog(settingsEnv);
+    const pickerDefinition = buildClaudeDefinitionFromModelPicker(settingsDocument, proxyCatalog);
+    if (pickerDefinition) {
+      return pickerDefinition;
+    }
+
+    // 第二级：代理全量目录（env 仅注解）
+    const proxyDefinition = buildClaudeDefinitionFromProxyCatalog(proxyCatalog ?? new Map(), settingsEnv);
+    if (proxyDefinition) {
+      return proxyDefinition;
+    }
+
+    // 第三级：settings env 四档映射降级列表
     const settingsDefinition = buildClaudeDefinitionFromSettingsEnv(settingsEnv);
     if (settingsDefinition) {
-      // 第二级：代理目录补全（推断强度/缺失标签）；代理不可达时静默用 settings 目录
-      const proxyCatalog = await this.fetchProxyModelCatalog(settingsEnv);
-      return proxyCatalog
-        ? mergeSettingsOptionsWithProxyCatalog(settingsDefinition, proxyCatalog)
-        : settingsDefinition;
+      return settingsDefinition;
     }
 
-    // 第二级（settings 无任何档位模型时代理独立成目录）
-    const proxyCatalog = await this.fetchProxyModelCatalog(settingsEnv);
-    if (proxyCatalog && proxyCatalog.size > 0) {
-      const options = [...proxyCatalog.values()]
-        .filter((entry) => isChatCapableProxyEntry(entry))
-        .map((entry) => ({
-          value: entry.id,
-          label: entry.id,
-          description: '',
-          reasoningEfforts: entry.reasoningEfforts,
-        }));
-      if (options.length > 0) {
-        const defaultModel = readOptionalString(settingsEnv.ANTHROPIC_DEFAULT_MODEL);
-        return {
-          OPTIONS: options,
-          DEFAULT: defaultModel && options.some((option) => option.value === defaultModel)
-            ? defaultModel
-            : options[0]?.value ?? 'default',
-        };
-      }
-    }
-
-    // 第三级：内置兜底表
+    // 第四级：内置兜底表
     return CLAUDE_FALLBACK_MODELS;
   }
 
