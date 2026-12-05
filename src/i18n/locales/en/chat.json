@@ -214,7 +214,9 @@
     "clickToChangeMode": "Click to change permission mode (or press Tab in input)",
     "showAllCommands": "Show all commands",
     "clearInput": "Clear input",
-    "scrollToBottom": "Scroll to bottom"
+    "scrollToBottom": "Scroll to bottom",
+    "modelSearchPlaceholder": "Search models...",
+    "modelReasoningLabel": "Reasoning effort"
   },
   "providerSelection": {
     "title": "Choose Your AI Assistant",
