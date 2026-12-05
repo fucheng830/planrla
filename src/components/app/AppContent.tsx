@@ -232,10 +232,14 @@ function AppContentInner() {
   }, [openMarkdownEditor, selectedProject?.projectId, selectedProject?.fullPath]);
 
   // REQ-072 — 扩展栏「Markdown」页签入口:页签链路打开编辑器(embedded 渲染)。
+  // REQ-072 二复验:带 initialPath(项目相对路径)——对话内点 .md 也走此链路,
+  // 打开即定位该文件(此前 initialPath 被丢弃导致面板空态)。
   const markdownEditor = useMarkdownEditor();
-  const handleOpenMarkdownTab = useCallback(() => {
-    if (!selectedProject?.projectId || !selectedProject?.fullPath) return;
-    markdownEditor.openTab(selectedProject.projectId, selectedProject.fullPath);
+  const handleOpenMarkdownTab = useCallback((projectId?: string, projectPath?: string, initialPath?: string | null) => {
+    const pid = projectId || selectedProject?.projectId;
+    const ppath = projectPath || selectedProject?.fullPath;
+    if (!pid || !ppath) return;
+    markdownEditor.openTab(pid, ppath, initialPath ?? null);
     // 保持扩展栏本身开启并激活 markdown 页签(closeTab 后重开等场景)。
     extensionPanel.openTab('markdown');
   }, [markdownEditor, extensionPanel, selectedProject?.projectId, selectedProject?.fullPath]);
