@@ -50,6 +50,11 @@ export type MessageComponentProps = {
   turnEditSummary?: { count: number; added: number; removed: number; files: string[] };
   /** REQ-052: opens the archive (history) panel from the compact-summary card. */
   onViewArchivedHistory?: () => void;
+  /**
+   * REQ-070 (orca item 17): externally force the ds-msg-still suppression
+   * (quiet-turn arm window). Undefined → keep the isFreshMessage self-check.
+   */
+  forceStill?: boolean;
 };
 
 type InteractiveOption = {
@@ -60,7 +65,7 @@ type InteractiveOption = {
 
 const COPY_HIDDEN_TOOL_NAMES = new Set(['Bash', 'Edit', 'Write', 'ApplyPatch']);
 
-const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, onFileOpen, onOpenSession, autoExpandTools, showRawParameters, showThinking, selectedProject, provider, canForkAtMessage, onForkAtMessage, archivedCount, onViewArchivedHistory, turnEditSummary }: MessageComponentProps) => {
+const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, onFileOpen, onOpenSession, autoExpandTools, showRawParameters, showThinking, selectedProject, provider, canForkAtMessage, onForkAtMessage, archivedCount, onViewArchivedHistory, forceStill, turnEditSummary }: MessageComponentProps) => {
   const { t } = useTranslation('chat');
   const isGrouped = prevMessage && prevMessage.type === message.type &&
     ((prevMessage.type === 'assistant') ||
@@ -128,8 +133,10 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
   // REQ-069: 入场动画只给"新鲜"消息(流式/实时新增);历史消息自挂
 
   // ds-msg-still 抑制整屏重放(详见 utils/messageMotion.ts)。
+  // REQ-070: quiet-turn arm 窗口内由包装层 forceStill 全量抑制,undefined 时
+  // 沿用时间戳自判定(历史消息仍静,零回归)。
 
-  const msgStillClass = isFreshMessage(message.timestamp) ? '' : 'ds-msg-still';
+  const msgStillClass = forceStill || !isFreshMessage(message.timestamp) ? 'ds-msg-still' : '';
 
 
   if (shouldHideThinkingMessage) {
@@ -144,7 +151,7 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
         message={message}
         archivedCount={archivedCount}
         onViewArchivedHistory={onViewArchivedHistory}
-        still={!isFreshMessage(message.timestamp)}
+        still={forceStill ?? !isFreshMessage(message.timestamp)}
       />
     );
   }

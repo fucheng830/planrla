@@ -13,6 +13,8 @@ import { getNeedsYouSessionIds } from '../utils/needsYouCount';
 import { useChatRealtimeHandlers } from '../hooks/useChatRealtimeHandlers';
 import { useChatComposerState } from '../hooks/useChatComposerState';
 import { useAutoRename } from '../hooks/useAutoRename';
+import { useQuietTurn } from '../utils/quietTurnLeave';
+import { getIntrinsicMessageKey } from '../utils/messageKeys';
 import { useSessionStore } from '../../../stores/useSessionStore';
 import { isPermissionAcked, setPermissionAcked } from '../../../shared/defaults/permissionDefaults';
 import {
@@ -30,6 +32,14 @@ import ChatComposer from './subcomponents/ChatComposer';
 import CommandResultModal from './subcomponents/CommandResultModal';
 import ArchiveMessagesPanel from './subcomponents/ArchiveMessagesPanel';
 import { toCandidateSession } from '../utils/candidateSession';
+
+/**
+ * REQ-070: stable identity for the quiet-turn leave target — the same key
+ * ChatMessagesPane uses for its React list (messageKeys intrinsic key), so
+ * the pane can match "which wrapper should play ds-quiet-leave" without a
+ * parallel id scheme.
+ */
+const getMessageKeyForMessage = getIntrinsicMessageKey;
 
 
 function ChatInterface({
@@ -278,6 +288,23 @@ function ChatInterface({
   const [archivePanelOpen, setArchivePanelOpen] = useState(false);
   const [compactNoticeSessionId, setCompactNoticeSessionId] = useState<string | null>(null);
 
+  // REQ-070 (orca item 17): quiet-turn 离场动画接线。compact_boundary 到达时
+  // (re-fetch 清掉边界前行之前),把当前可见列表的最后一条消息记为离场目标,
+  // 由 ChatMessagesPane 包装层挂 ds-quiet-leave;动画播完由 pane 卸类复位。
+  // 防误触发三道门:①仅 viewed session(切会话收到的事件不算);②freshness
+  // (isFreshMessage,REQ-069 still 思路)在 pane 侧把关首屏/刷新;③归档面板
+  // 不接线(设计决定:翻页直接渲染防闪动,容器 ds-motion-still 已抑制)。
+  const { pendingLeaveKey, armLeave, handleLeaveEnd } = useQuietTurn();
+
+  const handleQuietLeave = useCallback((sessionId: string) => {
+    const viewedSessionId = selectedSession?.id || currentSessionId;
+    if (sessionId !== viewedSessionId) return;
+    if (visibleMessages.length === 0) return;
+    const last = visibleMessages[visibleMessages.length - 1];
+    const lastKey = getMessageKeyForMessage(last);
+    if (lastKey) armLeave(lastKey);
+  }, [selectedSession?.id, currentSessionId, visibleMessages, armLeave]);
+
   const handleCompactBoundary = useCallback((sessionId: string) => {
     const viewedSessionId = selectedSession?.id || currentSessionId;
     if (sessionId !== viewedSessionId) return;
@@ -371,6 +398,7 @@ function ChatInterface({
     compactingSessionRef,
     onCompactRunFinished: finishCompactSession,
     onCompactCancelled: cancelCompactSession,
+    onQuietLeave: handleQuietLeave,
   });
 
   useEffect(() => {
@@ -574,6 +602,7 @@ function ChatInterface({
           onForkAtMessage={onForkAtMessage}
           archivedCount={hasArchivedMessages ? compactionInfo?.archivedMessages ?? null : null}
           onViewArchivedHistory={hasArchivedMessages ? () => setArchivePanelOpen(true) : undefined}
+          quietTurn={{ pendingLeaveKey, armLeave, handleLeaveEnd }}
         />
 
         <ChatComposer

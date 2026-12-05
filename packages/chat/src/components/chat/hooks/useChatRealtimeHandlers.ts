@@ -76,6 +76,15 @@ interface UseChatRealtimeHandlersArgs {
   onCompactRunFinished?: (sessionId: string, result: { success: boolean; aborted: boolean }) => void;
   /** REQ-052: a compact request was rejected pre-run (protocol_error). */
   onCompactCancelled?: (sessionId: string) => void;
+  /**
+   * REQ-070 (orca item 17): quiet-turn 离场动画接线。Fires synchronously in
+   * the compact_boundary branch BEFORE the debounced re-fetch clears the
+   * pre-boundary rows, so the view can note "the last visible message" and
+   * play ds-quiet-leave on its wrapper while the list swaps. View-side
+   * freshness gating (isFreshMessage, REQ-069 still 思路) keeps history
+   * loads / session switches / refreshes from replaying the animation.
+   */
+  onQuietLeave?: (sessionId: string) => void;
 }
 
 /* ------------------------------------------------------------------ */
@@ -114,6 +123,7 @@ export function useChatRealtimeHandlers({
   compactingSessionRef,
   onCompactRunFinished,
   onCompactCancelled,
+  onQuietLeave,
 }: UseChatRealtimeHandlersArgs) {
   // Session switches can send `chat.subscribe` before this effect has a chance
   // to rebind the websocket listener. Read the visible session id from a ref
@@ -356,6 +366,10 @@ export function useChatRealtimeHandlers({
           batchQueueRef.current = batchQueueRef.current.filter((entry) => entry.sessionId !== sid);
 
           if (sid) {
+            // REQ-070: arm the quiet-turn leave animation BEFORE clearRealtime
+            // drops the pre-boundary rows — the view reads the current tail to
+            // pick the animation target from this callback's render snapshot.
+            onQuietLeave?.(sid);
             sessionStore.clearRealtime(sid);
             onCompactBoundary?.(sid);
 
@@ -608,6 +622,7 @@ export function useChatRealtimeHandlers({
     compactingSessionRef,
     onCompactRunFinished,
     onCompactCancelled,
+    onQuietLeave,
     flushBatch,
     scheduleFlush,
   ]);
