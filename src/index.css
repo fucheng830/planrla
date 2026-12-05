@@ -54,11 +54,6 @@
     --traj-user: 221 83% 53%;      /* blue #2563eb — 用户消息 */
     --traj-assistant: 173 80% 31%; /* teal #0f766e — 助手消息 */
 
-    /* 用户气泡表面(REQ-070,Orca 中性灰候选): color-mix 在组件外预留,
-       浅色 fg 7% 混 canvas;组件仅引用,不写死色值。 */
-    --chat-user-bubble: color-mix(in srgb, hsl(var(--foreground)) 7%, hsl(var(--background)));
-    --chat-user-bubble-border: color-mix(in srgb, hsl(var(--foreground)) 6%, transparent);
-
     /* Nav design tokens */
     --nav-glass-bg: 0 0% 100% / 0.7;
     --nav-glass-blur: 20px;
@@ -129,10 +124,6 @@
     --traj-agent: 271 60% 65%;
     --traj-user: 214 90% 62%;
     --traj-assistant: 173 70% 42%;
-
-    /* 用户气泡表面(REQ-070): 暗色按原型体感调低到 fg 4%,细边维持 6% */
-    --chat-user-bubble: color-mix(in srgb, hsl(var(--foreground)) 4%, hsl(var(--background)));
-    --chat-user-bubble-border: color-mix(in srgb, hsl(var(--foreground)) 6%, transparent);
 
     /* Nav design tokens — dark overrides */
     --nav-glass-bg: 217.2 91.2% 8% / 0.55;
