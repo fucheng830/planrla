@@ -37,7 +37,7 @@ export type MarkdownEditorPanelVariant = 'portal' | 'embedded';
 
 export function MarkdownEditorPanel({ variant = 'portal' }: { variant?: MarkdownEditorPanelVariant }) {
   const { t } = useTranslation('markdownEditor');
-  const { isOpen, close, projectId, projectPath, selectedPath, selectFile } = useMarkdownEditor();
+  const { isOpen, surface, close, projectId, projectPath, selectedPath, selectFile } = useMarkdownEditor();
   const { tree, loading, error, refresh } = useMarkdownFiles(isOpen ? projectId : null);
 
   const editorRef = useRef<CodeEditorHandle>(null);
@@ -108,6 +108,10 @@ export function MarkdownEditorPanel({ variant = 'portal' }: { variant?: Markdown
   }), [aiEdit]);
 
   if (!isOpen) return null;
+  // REQ-072 — surface 分流:页签链路只由扩展栏的 embedded 实例渲染,
+  // portal 链路只由 AppContent 的浮层实例渲染,避免双开遮罩/双副本。
+  if (surface === 'tab' && variant !== 'embedded') return null;
+  if (surface === 'portal' && variant === 'embedded') return null;
 
   // REQ-072 — 扩展栏页签嵌入态:无遮罩、无浮层卡片,面板铺满扩展栏内容区。
   if (variant === 'embedded') {
