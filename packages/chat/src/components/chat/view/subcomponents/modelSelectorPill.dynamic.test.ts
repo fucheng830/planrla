@@ -37,6 +37,19 @@ test('REQ-072 reasoning effort segmented control renders only when current optio
   assert.ok(listboxPos > 0 && effortsPos > listboxPos, 'effort bar rendered after the listbox (panel bottom)');
 });
 
+test('REQ-072 effort bar pinned: panel flex column with max height, listbox flex-1 scrollable, bar shrink-0 footer', () => {
+  // 复验③：滚动列表时段位条钉在弹层底部不随滚动移走
+  // 面板容器：flex-col + 限高（内容过长时列表区滚动而非撑高面板）
+  assert.match(pillSource, /flex max-h-\[min\(480px,calc\(100vh-120px\)\)\] w-96[^"]*flex-col/);
+  // 列表区：flex-1 min-h-0 滚动（不再是独立 max-h 限高）
+  assert.match(pillSource, /min-h-0 flex-1 overflow-y-auto p-1" role="listbox"/);
+  assert.doesNotMatch(pillSource, /max-h-72 overflow-y-auto/);
+  // 档位条：shrink-0 footer（不被压缩、不参与滚动）
+  const effortsClass = /data-model-selector-efforts\s*\n?\s*className="([^"]*)"/.exec(pillSource)?.[1] ?? '';
+  assert.match(effortsClass, /shrink-0/);
+  assert.match(effortsClass, /bg-popover/);
+});
+
 test('REQ-072 effort selection writes back via onSelect with <model>|reasoning=<value> convention', () => {
   // 组件内拼后缀调用 onSelect
   assert.match(pillSource, /reasoning=/);

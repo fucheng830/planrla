@@ -202,7 +202,7 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
           ref={panelRef}
           data-model-selector-panel
           onKeyDown={handlePanelKeyDown}
-          className="fixed z-[60] flex w-96 max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-border bg-popover shadow-[0_8px_32px_hsl(0_0%_0%/0.14)]"
+          className="fixed z-[60] flex max-h-[min(480px,calc(100vh-120px))] w-96 max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-border bg-popover shadow-[0_8px_32px_hsl(0_0%_0%/0.14)]"
           style={panelStyle ? { bottom: panelStyle.bottom, left: Math.max(8, panelStyle.left) } : undefined}
         >
           <div className="p-1 pb-0">
@@ -218,7 +218,7 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
               className="w-full rounded-md bg-transparent px-2 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
-          <div className="max-h-72 overflow-y-auto p-1" role="listbox" aria-label={t('input.modelSearchPlaceholder')}>
+          <div className="min-h-0 flex-1 overflow-y-auto p-1" role="listbox" aria-label={t('input.modelSearchPlaceholder')}>
             {filteredOptions.length === 0 ? (
               <div className="px-2.5 py-1.5 text-xs text-muted-foreground" role="presentation">
                 {t('providerSelection.noModels', { defaultValue: '暂无可用模型' })}
@@ -257,7 +257,7 @@ export default function ModelSelectorPill({ provider, currentModel, catalog, onS
           {currentReasoningEfforts.length > 0 && (
             <div
               data-model-selector-efforts
-              className="border-t border-border p-1"
+              className="shrink-0 border-t border-border bg-popover p-1"
             >
               <div className="px-2.5 pb-1 text-[11px] text-muted-foreground">
                 {t('input.modelReasoningLabel')}
