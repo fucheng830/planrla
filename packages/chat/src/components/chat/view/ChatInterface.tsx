@@ -8,6 +8,8 @@ import { ComposerProvider } from '../../../contexts/ComposerContext';
 import type { ChatInterfaceProps, Provider  } from '../types/types';
 import { useChatProviderState } from '../hooks/useChatProviderState';
 import { useChatSessionState } from '../hooks/useChatSessionState';
+import { useNeedsYouCount } from '../hooks/useNeedsYouCount';
+import { getNeedsYouSessionIds } from '../utils/needsYouCount';
 import { useChatRealtimeHandlers } from '../hooks/useChatRealtimeHandlers';
 import { useChatComposerState } from '../hooks/useChatComposerState';
 import { useAutoRename } from '../hooks/useAutoRename';
@@ -173,6 +175,12 @@ function ChatInterface({
     lastSeqRef,
     sessionStore,
   });
+
+  const needsYouSessionIds = useMemo(
+    () => getNeedsYouSessionIds(selectedSession?.id ?? currentSessionId, selectedProject?.sessions ?? []),
+    [currentSessionId, selectedProject?.sessions, selectedSession?.id],
+  );
+  const needsYouCount = useNeedsYouCount(needsYouSessionIds);
 
   // Brand-new conversation: the composer allocated a stable session id via
   // the session gateway before the first send. Record it locally and put it
@@ -573,6 +581,7 @@ function ChatInterface({
           handlePermissionDecision={handlePermissionDecision}
           handleGrantToolPermission={handleGrantToolPermission}
           activity={sessionActivity}
+          needsYouCount={needsYouCount}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           permissionMode={permissionMode}

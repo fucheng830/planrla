@@ -47,6 +47,8 @@ export interface ProjectSession {
   // the sidebar can sort pinned sessions first and offer "copy log path".
   isPinned?: boolean;
   jsonlPath?: string | null;
+  parentSessionId?: string | null;
+  deriveKind?: 'a2a' | 'kanban' | 'manual' | null;
   [key: string]: unknown;
 }
 
