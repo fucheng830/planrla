@@ -79,8 +79,14 @@ function loadRunWindows(sessionId: string): Array<{
   meta: CronHistoryMeta;
 }> {
   const db = getConnection();
-  const mapped = sessionsDb.getAppSessionIdByProviderSessionId('claude', sessionId)
-    ?? sessionsDb.getSessionById(sessionId)?.provider_session_id ?? null;
+  // Resolve across providers: the session row's own provider field tells us
+  // which provider id space `sessionId` belongs to (claude hardcode here would
+  // silently miss codex/kimi/zcode cron sessions).
+  const sessionRow = sessionsDb.getSessionById(sessionId);
+  const mapped = sessionRow
+    ? sessionsDb.getAppSessionIdByProviderSessionId(sessionRow.provider, sessionId)
+      ?? sessionRow.provider_session_id
+    : null;
   const rows = db.prepare(
     `SELECT r.run_id, r.task_id, r.trigger, r.started_at, r.finished_at,
             p.name AS task_name, p.cron_expression AS cron_expression
