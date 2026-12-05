@@ -15,7 +15,7 @@
 // untouched. Live frames are tagged by the chat run registry at dispatch time;
 // this module is the historical counterpart so reloads keep the card.
 
-import { getConnection } from '@/modules/database/index.js';
+import { getConnection, sessionsDb  } from '@/modules/database/index.js';
 import type { NormalizedMessage } from '@/shared/types.js';
 
 /** Same shape as the registry's ChatRunMeta (structural, to avoid an import cycle). */
@@ -64,22 +64,32 @@ function parseSqliteDatetime(value: string | null): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** Runs whose windows overlap the given message time range, for one session. */
+/**
+ * Runs whose windows overlap the given message time range, for one session.
+ *
+ * The cron driver records `cron_prompt_runs.session_id` as the app session id
+ * it minted (or the resume binding). `fetchHistory` resolves transcripts via
+ * the provider session id, so the caller's session id may be the provider
+ * row instead of the app row — map it back through the sessions table and
+ * accept runs recorded under either id.
+ */
 function loadRunWindows(sessionId: string): Array<{
   startMs: number;
   endMs: number;
   meta: CronHistoryMeta;
 }> {
   const db = getConnection();
+  const mapped = sessionsDb.getAppSessionIdByProviderSessionId('claude', sessionId)
+    ?? sessionsDb.getSessionById(sessionId)?.provider_session_id ?? null;
   const rows = db.prepare(
     `SELECT r.run_id, r.task_id, r.trigger, r.started_at, r.finished_at,
             p.name AS task_name, p.cron_expression AS cron_expression
      FROM cron_prompt_runs r
      LEFT JOIN cron_prompts p ON p.id = r.task_id
-     WHERE r.session_id = ? AND r.status IN ('completed', 'dispatched')
+     WHERE r.session_id IN (?, ?) AND r.status IN ('completed', 'dispatched')
      ORDER BY r.started_at ASC
      LIMIT 500`,
-  ).all(sessionId) as unknown as CronRunWindowRow[];
+  ).all(sessionId, mapped ?? sessionId) as unknown as CronRunWindowRow[];
 
   const windows: Array<{ startMs: number; endMs: number; meta: CronHistoryMeta }> = [];
   for (const row of rows) {
