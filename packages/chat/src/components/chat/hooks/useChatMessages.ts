@@ -46,6 +46,9 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       isLocalCommand: msg.isLocalCommand,
       isLocalCommandStdout: msg.isLocalCommandStdout,
       isCompactSummary: msg.isCompactSummary,
+      // REQ-071: cron dispatch origin — rows carrying it render as a standalone
+      // trigger card instead of a fake human bubble.
+      cronMeta: msg.cronMeta,
     };
 
     switch (msg.kind) {
@@ -54,6 +57,16 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
         if (!content.trim()) continue;
 
         if (msg.role === 'user') {
+          // REQ-071: cron-dispatched prompt row — never a human-typed message.
+          if (msg.cronMeta) {
+            converted.push({
+              type: 'cron-trigger',
+              content,
+              timestamp: msg.timestamp,
+              ...sharedMetadata,
+            });
+            break;
+          }
           // Parse task notifications
           const taskNotifRegex = /<task-notification>\s*<task-id>[^<]*<\/task-id>\s*<output-file>[^<]*<\/output-file>\s*<status>([^<]*)<\/status>\s*<summary>([^<]*)<\/summary>\s*<\/task-notification>/g;
           const taskNotifMatch = taskNotifRegex.exec(content);

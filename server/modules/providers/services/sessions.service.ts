@@ -5,6 +5,7 @@ import path from 'node:path';
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { chatRunRegistry } from '@/modules/websocket/index.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
+import { tagCronHistoryMessages } from '@/shared/cron-history-tagging.js';
 import { filterSilentRenameTurns } from '@/shared/rename-command-filter.js';
 import type {
   CompactionEpochInfo,
@@ -131,10 +132,13 @@ async function readForkHistory(
     });
     return {
       ...result,
-      messages: filterSilentRenameTurns(result.messages).map((message) => ({
-        ...message,
-        sessionId: session.session_id,
-      })),
+      messages: tagCronHistoryMessages(
+        filterSilentRenameTurns(result.messages).map((message) => ({
+          ...message,
+          sessionId: session.session_id,
+        })),
+        session.session_id,
+      ),
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -408,10 +412,16 @@ export const sessionsService = {
       // neither REST nor MCP history consumers ever surface them on reload.
       // The provider runtime persists the synthetic turn to the transcript on
       // disk; this read-side filter makes it invisible without touching writes.
-      messages: filterSilentRenameTurns(result.messages).map((message) => ({
-        ...message,
+      // REQ-071: cron-dispatched prompt rows get their run origin metadata
+      // re-attached so reloads keep rendering them as standalone trigger cards
+      // (the live channel tags via chatRunRegistry runMeta).
+      messages: tagCronHistoryMessages(
+        filterSilentRenameTurns(result.messages).map((message) => ({
+          ...message,
+          sessionId,
+        })),
         sessionId,
-      })),
+      ),
     };
   },
 

@@ -441,5 +441,11 @@
     "dropSessionReference": "松手引用该会话",
     "cancel": "取消",
     "confirm": "引用"
+  },
+  "cronTrigger": {
+    "taskFallback": "定时任务",
+    "scheduledRun": "定时触发",
+    "manualRun": "手动触发",
+    "catchUpRun": "补跑"
   }
 }

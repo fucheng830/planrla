@@ -44,6 +44,8 @@ class CronRunWriter {
   private resolveDone?: () => void;
   private timer?: NodeJS.Timeout;
   lastError: string | null = null;
+  /** REQ-071: provider-native id announced by the runtime mid-run. */
+  providerSessionId: string | null = null;
 
   send(data: unknown): void {
     if (this.done) return;
@@ -60,7 +62,13 @@ class CronRunWriter {
     }
   }
 
-  setSessionId(_sid: string): void { /* persistence owned by sessionsDb */ }
+  setSessionId(sid: string): void {
+    // REQ-071: record the provider-native id so executeTask can attach it to
+    // the app session row. Without this the transcript the synchronizer
+    // indexes is keyed under the provider id while cron_prompt_runs rows
+    // reference the app id — history tagging and the sidebar would never meet.
+    if (sid) this.providerSessionId = sid;
+  }
   updateWebSocket(): void { /* no-op */ }
 
   /** Resolves on complete/error or timeout (whichever first). */
@@ -205,12 +213,22 @@ export function createCronPromptsDriver(deps: {
     if (!appSessionId) {
       appSessionId = sessionsService.createAppSession(task.provider as LLMProvider, cwd).sessionId;
     }
+    // REQ-071: run 元数据随 startRun 传入,registry 给本 run 的 user text 帧
+    // 打 cronMeta 标(live WS),fetchHistory 读侧按 cron_prompt_runs 补标(REST)。
+    // 前端据此把定时 prompt 渲染为气泡外独立卡,而非伪装成手打用户消息。
     const run = chatRunRegistry.startRun({
       appSessionId,
       provider: task.provider as LLMProvider,
       providerSessionId: providerSessionId ?? null,
       connection: STUB_CONNECTION,
       userId: null,
+      runMeta: {
+        source: 'cron',
+        taskId: task.id,
+        taskName: task.name,
+        trigger,
+        cronExpression: task.cronExpression,
+      },
     });
     if (!run) {
       log(`[cron-prompts] session busy, skip run (task=${task.id})`);
@@ -246,6 +264,18 @@ export function createCronPromptsDriver(deps: {
         writer.send({ kind: 'error', content: String(e instanceof Error ? e.message : e) });
       });
       await writer.waitComplete(RUN_TIMEOUT_MS);
+      // REQ-071: the runtime announces its provider-native id mid-run
+      // (setSessionId). Attach it to the app session row so the transcript the
+      // synchronizer indexes merges into THIS row instead of forking a second
+      // session (the provider id is what fetchHistory resolves transcripts
+      // through — history cron tagging depends on the mapping existing).
+      if (!providerSessionId && writer.providerSessionId) {
+        try {
+          sessionsDb.assignProviderSessionId(appSessionId, writer.providerSessionId);
+        } catch (mapErr) {
+          log(`[cron-prompts] provider id mapping failed (task=${task.name}): ${mapErr instanceof Error ? mapErr.message : String(mapErr)}`);
+        }
+      }
     } finally {
       writer.dispose();
       chatRunRegistry.completeRun(appSessionId, { exitCode: 0 });
@@ -297,6 +327,13 @@ export function createCronPromptsDriver(deps: {
           providerSessionId: null,
           connection: STUB_CONNECTION,
           userId: null,
+          runMeta: {
+            source: 'cron',
+            taskId: task.id,
+            taskName: task.name,
+            trigger,
+            cronExpression: task.cronExpression,
+          },
         });
         if (newRun) {
           const rotateRunId = `${task.id}:rotate:${Date.now()}`;

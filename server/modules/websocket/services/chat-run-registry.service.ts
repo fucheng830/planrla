@@ -15,6 +15,22 @@ import type {
 type ChatRunStatus = 'running' | 'completed';
 
 /**
+ * REQ-071: origin metadata attached to a run by non-chat dispatchers.
+ *
+ * The cron driver passes this at `startRun` so every user-role text frame the
+ * run streams can be tagged with `cronMeta` — the frontend renders those rows
+ * as a standalone trigger card outside the user bubble instead of pretending
+ * the scheduled prompt was typed by a human.
+ */
+export type ChatRunMeta = {
+  source: 'cron';
+  taskId: string;
+  taskName: string;
+  trigger: 'schedule' | 'manual' | 'catch-up';
+  cronExpression?: string;
+};
+
+/**
  * One live (or recently finished) provider run for a single app session.
  *
  * State notes — why each mutable field is essential:
@@ -47,6 +63,8 @@ type ChatRun = {
    * applies within each dimension.
    */
   silent: boolean;
+  /** REQ-071: dispatch origin metadata; absent for normal chat sends. */
+  meta?: ChatRunMeta;
 };
 
 /**
@@ -239,6 +257,15 @@ function decorateAndRecordEvent(run: ChatRun, message: NormalizedMessage): Norma
     outbound.silent = true;
   }
 
+  // REQ-071: cron-dispatched runs tag the user-role prompt row with the run's
+  // origin metadata. The frontend renders tagged rows as a standalone trigger
+  // card outside the user bubble (the scheduled prompt was never typed by a
+  // human). Only the user prompt row is tagged — assistant replies and stream
+  // deltas stay untagged so the reply renders as a normal assistant turn.
+  if (run.meta && message.kind === 'text' && message.role === 'user') {
+    outbound.cronMeta = { ...run.meta };
+  }
+
   if (message.kind === 'complete') {
     // The provider may report its own id here; the frontend only ever knows
     // the app id, so the "actual" id is by definition the app id as well.
@@ -337,6 +364,8 @@ export const chatRunRegistry = {
     connection: RealtimeClientConnection;
     userId: string | number | null;
     silent?: boolean;
+    /** REQ-071: dispatch origin metadata (cron driver); absent for chat sends. */
+    runMeta?: ChatRunMeta;
   }): ChatRun | null {
     const silent = Boolean(input.silent);
     const key = runKey(input.appSessionId, silent);
@@ -356,6 +385,7 @@ export const chatRunRegistry = {
       startedAt: Date.now(),
       completedAt: null,
       silent,
+      ...(input.runMeta ? { meta: input.runMeta } : {}),
     };
 
     run.writer = new ChatSessionWriter({

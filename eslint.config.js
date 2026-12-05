@@ -162,6 +162,7 @@ export default tseslint.config(
             "server/shared/frontmatter.ts",
             "server/shared/claude-cli-path.ts",
             "server/shared/rename-command-filter.ts",
+            "server/shared/cron-history-tagging.ts",
           ], // classify shared utility files so modules can depend on them explicitly
           mode: "file",
         },

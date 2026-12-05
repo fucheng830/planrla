@@ -449,3 +449,105 @@ test('REQ-065 onComplete: 首次终态触发订阅者,off 退订,订阅者异常
     void offErr;
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* REQ-071 cron run metadata (悬浮卡移出气泡)                          */
+/*                                                                    */
+/* A cron-dispatched run passes `runMeta` at startRun. User-role text  */
+/* frames streamed by that run must carry `cronMeta` so the frontend   */
+/* can render them as a standalone card outside the user bubble.      */
+/* Non-cron runs never get the tag.                                   */
+/* ------------------------------------------------------------------ */
+
+test('REQ-071 cron runMeta tags user text frames with cronMeta', async () => {
+  await withIsolatedDatabase(() => {
+    sessionsDb.createAppSession('app-cron-1', 'claude', '/workspace/demo');
+    const connection = new FakeConnection();
+    const run = chatRunRegistry.startRun({
+      appSessionId: 'app-cron-1',
+      provider: 'claude',
+      providerSessionId: null,
+      connection,
+      userId: null,
+      runMeta: {
+        source: 'cron',
+        taskId: 'task-1',
+        taskName: '每日总结',
+        trigger: 'schedule',
+        cronExpression: '0 9 * * *',
+      },
+    });
+    assert.ok(run);
+
+    run.writer.send({ kind: 'text', role: 'user', provider: 'claude', sessionId: 'native', content: 'cron prompt 全文' });
+    run.writer.send({ kind: 'stream_delta', provider: 'claude', sessionId: 'native', content: '回复' });
+    run.writer.send({ kind: 'text', role: 'assistant', provider: 'claude', sessionId: 'native', content: '回复全文' });
+
+    const userText = connection.frames.find((f) => f.kind === 'text' && f.role === 'user');
+    assert.ok(userText, 'user text frame forwarded');
+    assert.deepEqual(userText?.cronMeta, {
+      source: 'cron',
+      taskId: 'task-1',
+      taskName: '每日总结',
+      trigger: 'schedule',
+      cronExpression: '0 9 * * *',
+    }, 'user text carries the run cronMeta');
+
+    // assistant/stream frames must NOT carry the tag — only the user prompt row.
+    const assistantText = connection.frames.find((f) => f.kind === 'text' && f.role === 'assistant');
+    assert.ok(assistantText);
+    assert.equal(assistantText?.cronMeta, undefined, 'assistant text is not tagged');
+    const delta = connection.frames.find((f) => f.kind === 'stream_delta');
+    assert.ok(delta);
+    assert.equal(delta?.cronMeta, undefined, 'stream deltas are not tagged');
+  });
+});
+
+test('REQ-071 normal run never tags cronMeta', async () => {
+  await withIsolatedDatabase(() => {
+    sessionsDb.createAppSession('app-cron-2', 'claude', '/workspace/demo');
+    const connection = new FakeConnection();
+    const run = chatRunRegistry.startRun({
+      appSessionId: 'app-cron-2',
+      provider: 'claude',
+      providerSessionId: null,
+      connection,
+      userId: null,
+    });
+    assert.ok(run);
+
+    run.writer.send({ kind: 'text', role: 'user', provider: 'claude', sessionId: 'native', content: '手发消息' });
+
+    const userText = connection.frames.find((f) => f.kind === 'text' && f.role === 'user');
+    assert.ok(userText);
+    assert.equal(userText?.cronMeta, undefined, 'normal user rows must stay untagged');
+  });
+});
+
+test('REQ-071 replayEvents preserves cronMeta for reconnecting clients', async () => {
+  await withIsolatedDatabase(() => {
+    sessionsDb.createAppSession('app-cron-3', 'claude', '/workspace/demo');
+    const connection = new FakeConnection();
+    const run = chatRunRegistry.startRun({
+      appSessionId: 'app-cron-3',
+      provider: 'claude',
+      providerSessionId: null,
+      connection,
+      userId: null,
+      runMeta: {
+        source: 'cron',
+        taskId: 'task-3',
+        taskName: '轮值任务',
+        trigger: 'manual',
+        cronExpression: '*/30 * * * *',
+      },
+    });
+    assert.ok(run);
+
+    run.writer.send({ kind: 'text', role: 'user', provider: 'claude', sessionId: 'native', content: 'prompt' });
+
+    const replayed = chatRunRegistry.replayEvents('app-cron-3', 0);
+    assert.equal(replayed.length, 1);
+    assert.equal(replayed[0]?.cronMeta?.taskName, '轮值任务', 'buffered replay keeps cronMeta');
+  });
+});
