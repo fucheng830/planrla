@@ -1,8 +1,10 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+
 import App from './App.tsx'
 import './index.css'
 import './design-system/workbench.css'
+import './design-system/motion.css'
 import 'katex/dist/katex.min.css'
 
 import { measure } from './shared/perf/timing'

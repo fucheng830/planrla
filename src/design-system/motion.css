@@ -1,0 +1,199 @@
+/* Planrla motion tokens — Orca 动效语汇(REQ-069)。
+ *
+ * 原型页唯一视觉基准: planrla-chat-orca-v2-planrla-theme.html (orca item 11)。
+ * 硬性约束: 颜色/字号零改动 —— 本文件不定义任何色值,一律引用 src/index.css
+ * 与 workbench.css 的现行 token;时长与缓动为 Orca 逆向值,明暗主题共用一套。
+ *
+ * 五类动效对照(原型区块 01-05):
+ *   ① 消息入场  fade + translateY(6px) 150ms
+ *   ② 工具卡/思考块展开  slide 200ms + chevron rotate
+ *   ③ 思考态 pulse 三点 1.2s
+ *   ④ composer focus 环 3px + glow 态 2s 呼吸
+ *   ⑤ quiet-turn 离场  grid-rows 0.58s 折叠
+ */
+
+:root {
+    /* 时长(Orca 逆向): hover/入场 150ms · 展开 200ms · glow 呼吸 2s */
+    --ds-motion-fast: 150ms;
+    --ds-motion-expand: 200ms;
+    --ds-motion-glow: 2s;
+    /* quiet-turn 离场(原型 0.58s linear) */
+    --ds-motion-leave: 0.58s;
+    /* Orca ease-out: 先快后缓 */
+    --ds-motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    /* 入场位移幅度 */
+    --ds-motion-enter-shift: 6px;
+    /* composer focus 环宽 */
+    --ds-motion-focus-ring-width: 3px;
+}
+
+/* ─── ① 消息入场: fade + translateY(6px) 150ms ───────────────────
+   挂钩: MessageComponent/CompactSummaryCard 根节点既有「chat-message」类。
+   只放行"新鲜"消息(时间戳贴近当前时钟 = 流式/实时新增);历史消息(首屏/
+   翻页/切会话/归档面板)挂 ds-msg-still(自标记)或容器 ds-motion-still
+   抑制,防整屏重放。 */
+@keyframes ds-msg-in {
+    from {
+        opacity: 0;
+        transform: translateY(var(--ds-motion-enter-shift));
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.chat-message {
+    animation: ds-msg-in var(--ds-motion-fast) var(--ds-motion-ease) both;
+}
+
+/* 单条抑制: MessageComponent 对时间戳超窗的消息自挂 */
+.chat-message.ds-msg-still {
+    animation: none;
+}
+
+/* 容器抑制: ArchiveMessagesPanel 等纯历史渲染的包装层 */
+.ds-motion-still .chat-message {
+    animation: none;
+}
+
+/* ─── ② 工具卡/思考块展开: slide 200ms + chevron rotate ───────────
+   高度折叠/展开动画由 CollapsibleContent 的 grid-rows 0fr→1fr 过渡承担
+   (既有 200ms ease-out,与 token 同值);此处补展开后内容体的 fade+slide。
+   data-slot="collapsible-content" 由 Collapsible.tsx 挂(两份拷贝同步)。 */
+@keyframes ds-slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+[data-slot='collapsible-content'][data-state='open'] > div {
+    animation: ds-slide-in var(--ds-motion-expand) var(--ds-motion-ease);
+}
+
+/* chevron 展开 90°: 既有 rotate 类已带 transition;此处统一时长与缓动到
+   token(CollapsibleSection/ReasoningTrigger 的 svg 都在 trigger/content
+   作用域内)。 */
+[data-slot='collapsible-trigger'] svg,
+[data-slot='collapsible-content'] svg {
+    transition: transform var(--ds-motion-expand) var(--ds-motion-ease);
+}
+
+/* ─── ③ 思考态 pulse ─────────────────────────────────────────────
+   原型: 圆点 ×3,1.2s ease-in-out 错相 0.2s。容器挂「ds-thinking-pulse」,
+   子元素继承错相动画。 */
+@keyframes ds-pulse {
+    0%,
+    100% {
+        opacity: 0.35;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+
+.ds-thinking-pulse > * {
+    animation: ds-pulse 1.2s ease-in-out infinite;
+}
+
+.ds-thinking-pulse > *:nth-child(2) {
+    animation-delay: 0.2s;
+}
+
+.ds-thinking-pulse > *:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+/* ─── ④ composer focus 环 + glow 态 ───────────────────────────────
+   focus: focus-within 时 3px 品牌蓝软环(色引 --ring,REQ-056 品牌蓝),
+   挂 PromptInput 根表单既有钩子「ds-command-surface」;border 强调色沿用
+   既有 focus-within:border-workbench-accent(同一品牌蓝)。
+   glow: 2s 呼吸(0-50-100% 亮、25-75% 灭),box-shadow 1px 实线环 + 16px
+   primary 45% 光晕;纯 CSS 类「ds-composer-glow」,数据源(needs-you)绑定
+   另行立项 —— 本期触发方式: DevTools 给 form.ds-command-surface 挂类。 */
+.ds-command-surface {
+    transition-property: border-color, box-shadow;
+    transition-duration: var(--ds-motion-fast);
+    transition-timing-function: var(--ds-motion-ease);
+}
+
+.ds-command-surface:focus-within {
+    border-color: hsl(var(--ring));
+    box-shadow: 0 0 0 var(--ds-motion-focus-ring-width) hsl(var(--ring) / 0.15);
+}
+
+@keyframes ds-composer-glow {
+    0%,
+    50%,
+    100% {
+        box-shadow:
+            0 0 0 1px hsl(var(--ring)),
+            0 0 16px hsl(var(--primary) / 0.45);
+    }
+    25%,
+    75% {
+        box-shadow:
+            0 0 0 1px transparent,
+            0 0 0 transparent;
+    }
+}
+
+.ds-composer-glow {
+    animation: ds-composer-glow var(--ds-motion-glow) ease-out infinite;
+}
+
+/* ─── ⑤ quiet-turn 离场: grid-rows 0.58s 折叠 ─────────────────────
+   压缩/归档边界处的被折叠 turn:高度收拢为 0、负 margin 收拢占位间隙、
+   内容淡出,后续内容零跳动。0.58s linear 对齐原型 quiet-turn-leave。
+   纯 CSS 类;live 接线(压缩事件触发时给离场 turn 包装挂类)与 glow 数据源
+   同批另行立项 —— 本期触发方式: DevTools 给目标包装挂类演示。 */
+@keyframes ds-quiet-leave {
+    0% {
+        opacity: 1;
+        grid-template-rows: 1fr;
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+    60% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 0;
+        grid-template-rows: 0fr;
+        margin-top: -0.75rem;
+        margin-bottom: -0.75rem;
+    }
+}
+
+.ds-quiet-leave {
+    display: grid;
+    grid-template-rows: 1fr;
+    overflow: hidden;
+    animation: ds-quiet-leave var(--ds-motion-leave) linear forwards;
+}
+
+.ds-quiet-leave > * {
+    overflow: hidden;
+    min-height: 0;
+}
+
+/* ─── textarea 自动伸缩: field-sizing:content ──────────────────────
+   原型: min 44px / max 192px。Chrome/Edge 123+ 支持(本仓 Electron 38 =
+   Chromium 140,可用);不支持时整个 @supports 块被忽略,
+   useChatComposerState 的 scrollHeight 手动 resize 兜底(既有行为零回归)。
+   height:auto !important 中和手动 resize 写入的行内 height,让
+   field-sizing 接管;挂钩: PromptInputTextarea 既有钩子「chat-input-placeholder」
+   (叠加 textarea 元素选择器,避开同名的 mention 高亮 overlay div)。 */
+@supports (field-sizing: content) {
+    textarea.chat-input-placeholder {
+        field-sizing: content;
+        min-height: 44px;
+        max-height: 192px;
+        height: auto !important;
+    }
+}

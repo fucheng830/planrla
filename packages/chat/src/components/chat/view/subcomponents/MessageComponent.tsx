@@ -10,6 +10,7 @@ import type {
   Provider,
 } from '../../types/types';
 import { formatUsageLimitText } from '../../utils/chatFormatting';
+import { isFreshMessage } from '../../utils/messageMotion';
 import type { Project } from '../../../../types/app';
 import { ToolRenderer, shouldHideToolResult } from '../../tools';
 import { Reasoning, ReasoningTrigger, ReasoningContent } from '../../../../shared/view/ui';
@@ -124,6 +125,13 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
   );
   const shouldHideThinkingMessage = Boolean(message.isThinking && !showThinking);
 
+  // REQ-069: 入场动画只给"新鲜"消息(流式/实时新增);历史消息自挂
+
+  // ds-msg-still 抑制整屏重放(详见 utils/messageMotion.ts)。
+
+  const msgStillClass = isFreshMessage(message.timestamp) ? '' : 'ds-msg-still';
+
+
   if (shouldHideThinkingMessage) {
     return null;
   }
@@ -136,6 +144,7 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
         message={message}
         archivedCount={archivedCount}
         onViewArchivedHistory={onViewArchivedHistory}
+        still={!isFreshMessage(message.timestamp)}
       />
     );
   }
@@ -144,7 +153,7 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
     <div
       ref={messageRef}
       data-message-timestamp={message.timestamp || undefined}
-      className={`group/msg chat-message mx-auto w-full max-w-3xl ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end px-3 sm:px-0' : 'px-3 sm:px-0'}`}
+      className={`group/msg chat-message ${msgStillClass} mx-auto w-full max-w-3xl ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end px-3 sm:px-0' : 'px-3 sm:px-0'}`}
     >
       {message.type === 'user' ? (
         /* User message bubble on the right */

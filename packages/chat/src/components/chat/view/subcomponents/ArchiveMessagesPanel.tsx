@@ -271,7 +271,7 @@ export default function ArchiveMessagesPanel({
             <VList
               data={chatMessages}
               style={{ height: '100%' }}
-              className="scrollbar-thin"
+              className="scrollbar-thin ds-motion-still"
             >
               {(message, index) => (
                 <div className="mx-auto w-full max-w-3xl" style={{ paddingBottom: '0.75rem' }}>
