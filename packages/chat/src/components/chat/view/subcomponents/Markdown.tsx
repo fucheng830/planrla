@@ -8,6 +8,7 @@ import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { useTranslation } from 'react-i18next';
 import { normalizeInlineCodeFences } from '../../utils/chatFormatting';
 import { copyTextToClipboard } from '../../../../utils/clipboard';
+import { transformLocalImageUrl } from '../../utils/localImageUrl';
 
 type MarkdownProps = {
   children: React.ReactNode;
@@ -142,21 +143,6 @@ const markdownComponents = {
     <td className="break-words border border-gray-200 px-3 py-2 align-top text-sm dark:border-gray-700">{children}</td>
   ),
 };
-
-// Codex/Claude 的 markdown 会以本地磁盘路径(Windows 盘符/file://)引用生成图。
-// 浏览器无法直接读本地文件——映射到后端受控代理(/api/providers/local-image)。
-function transformLocalImageUrl(url: string): string {
-  // markdown 管线会先把反斜杠等字符百分号编码(%5C),解码后再判定
-  let decoded = url;
-  try {
-    decoded = decodeURIComponent(url);
-  } catch {
-    /* 非法编码时保留原样 */
-  }
-  const isLocalPath = /^[a-zA-Z]:[\\/]/.test(decoded) || decoded.startsWith('file://');
-  if (!isLocalPath) return url;
-  return `/api/providers/local-image?path=${encodeURIComponent(decoded)}`;
-}
 
 function MarkdownInner({ children, className }: MarkdownProps) {
   const content = normalizeInlineCodeFences(String(children ?? ''));
