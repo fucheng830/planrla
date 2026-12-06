@@ -251,13 +251,13 @@
 
 > 背景:2026-12-06 出海市场分析结论——功能不缺,分发是零(GitHub 0 star / 0 fork,官网全中文无语言切换无社交证明,仅 Windows 包);同类 Orca 158k★(MIT)、Paseo 27k★,官方(Claude Code 云端定时+手机 Remote Control、Codex automations、Antigravity Orchestrator)在收这块。九条按「先门面 → 再定位 → 再收费」排序,来源均为 `self`(Archie 指令入池,非用户反馈),优先级是建议值、待 Archie 调整。每条四要素见下方「出海需求组 四要素」。
 > **编号说明**:本组首次入池时用过 REQ-075~083,但那次工作区改动在别的会话切换主 worktree 分支时丢失(未提交),且 REQ-075 此后已被 item35 的提交占用(`0dc4e5f7`)。为避免撞号,本组改用 REQ-090~098,076~089 留给在途需求。
-> **已裁决(2026-12-06,Orca item 37)**:产品埋点=**首次启动询问,用户同意后才开**(写入 REQ-095)。
+> **已裁决(2026-12-06,Orca item 37)**:①产品埋点=**首次启动询问,用户同意后才开**(写入 REQ-095);②优先级**按建议**(用户「都按你建议的来」):先做门面 REQ-090/091/092,其余按表里顺序;③**出海第一刀范围 = 官网英文化(090)+ README 门面(091)+ macOS 包(092)三件**,REQ-090/091/092 据此置 `ready`,可进规格化;093–098 维持 `backlog` 排队。
 
 | ID | 标题 | P | 类型 | 状态 | 来源 | 备注 |
 |----|------|----|----|------|------|------|
-| REQ-090 | 官网英文化 + 语言切换(英文为默认 /en 或独立域,中文留 /zh) | P0 | feat | backlog | self | 现状 planrla.com 全中文、`<title>`/`<h1>` 中文、无 lang 切换、无 meta description/html lang。海外用户第一跳即流失;是 HN/Product Hunt/X 发帖的前置 |
-| REQ-091 | README 英文置顶 + 首屏截图/对比表(GitHub 仓库门面) | P0 | feat | backlog | self | README.md 首屏已是英文,但 screenshots 目录在 public/ 需核对齐全;补与 Orca/Paseo/opcode/claudecodeui 的对比表(多 CLI 含 Kimi/GLM、Android 原生、本地优先、GPL-3.0);补 Topics/About/英文 release notes |
-| REQ-092 | macOS 包(dmg,universal 或 arm64 先行;签名公证待定) | P0 | feat | backlog | self | 官网 macOS/Linux 均「即将上线」;package.json 已有 `mac`(dmg/zip,developer-tools)与 `desktop:dist:mac` 脚本、`linux`(AppImage/deb)块。海外开发者 mac 占比高,只有 Windows 包等于放弃大半客群。node-pty 等原生依赖 ABI 与 `sync:native-abi` 需在 mac 验证;未签名 dmg 的 Gatekeeper 拦截提示需在官网说明,签名公证($99/yr)另议 |
+| REQ-090 | 官网英文化 + 语言切换(英文为默认 /en 或独立域,中文留 /zh) | P0 | feat | ready | self | 现状 planrla.com 全中文、`<title>`/`<h1>` 中文、无 lang 切换、无 meta description/html lang。海外用户第一跳即流失;是 HN/Product Hunt/X 发帖的前置 |
+| REQ-091 | README 英文置顶 + 首屏截图/对比表(GitHub 仓库门面) | P0 | feat | ready | self | README.md 首屏已是英文,但 screenshots 目录在 public/ 需核对齐全;补与 Orca/Paseo/opcode/claudecodeui 的对比表(多 CLI 含 Kimi/GLM、Android 原生、本地优先、GPL-3.0);补 Topics/About/英文 release notes |
+| REQ-092 | macOS 包(dmg,universal 或 arm64 先行;签名公证待定) | P0 | feat | ready | self | 官网 macOS/Linux 均「即将上线」;package.json 已有 `mac`(dmg/zip,developer-tools)与 `desktop:dist:mac` 脚本、`linux`(AppImage/deb)块。海外开发者 mac 占比高,只有 Windows 包等于放弃大半客群。node-pty 等原生依赖 ABI 与 `sync:native-abi` 需在 mac 验证;未签名 dmg 的 Gatekeeper 拦截提示需在官网说明,签名公证($99/yr)另议 |
 | REQ-093 | 官网社交证明 + 外链区(GitHub star 徽章、Discord、对比表、隐私政策) | P1 | feat | backlog | self | 落地页无 GitHub star 数、无用户数、无证言、无 Discord/Docs 入口(README.zh-CN 有 Discord 链接,英文 README 无 Docs/Discord);无隐私政策页。Remote Access 把流量经 api.planrla.com 中继,海外用户会问「我的代码经过你的服务器吗」——需一页写清(本地优先、中继只转发、遥测需同意) |
 | REQ-094 | 定位收窄:多 CLI + 手机审批 + 本地优先(替换「让 AI 编码智能体定时干活」主叙事) | P0 | feat | backlog | self | 「定时任务」已是 Claude Code(`/schedule`)/Codex/Antigravity 标配,不再是差异点。差异化押在已交付的:①手机上批/拒 worker 的 needs-you 请求(REQ-060/066,竞品里仅 Codeon/Paseo 有类似);②多 CLI 通吃含 Kimi/GLM;③Session-as-Worker 主 Agent 编排(REQ-065)。落地页 hero、README 首段、`<title>`/description 同步改写(英文) |
 | REQ-095 | Remote Access 免费放开 + 激活漏斗埋点点亮(首次启动询问制) | P0 | feat | backlog | self | relay 客户端/中继/用量计量(GTM T1/T2/T7)已随 v0.15.0 上线,Pro $9「即将上线」但未收费;PostHog 埋点(GTM T8)代码在、`VITE_POSTHOG_KEY` 未配=全程静默。**埋点默认关,首次启动弹询问,用户同意后才开**(2026-12-06 用户裁决,Orca item 37);拒绝或关闭时零外发请求,设置页可随时改。建议 Beta 期 Remote Access 不设墙,先量激活漏斗(signup/cli_connected/mobile_viewed/approved_from_mobile);收费等有留存数据再定 |
