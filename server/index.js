@@ -72,8 +72,7 @@ import projectModuleRoutes from './modules/projects/projects.routes.js';
 import userRoutes from './routes/user.js';
 import geminiRoutes from './routes/gemini.js';
 import pluginsRoutes from './routes/plugins.js';
-import providerRoutes from './modules/providers/provider.routes.js';
-import { setWorkerNeedsYouSource } from './modules/providers/provider.routes.js';
+import providerRoutes, { setWorkerNeedsYouSource } from './modules/providers/provider.routes.js';
 import searchRoutes from './modules/search/search.routes.js';
 import syncRoutes from './modules/sync/sync.routes.js';
 import { createTeamMessageRouter, createGatewayIngestRouter, createTeamMessageStore } from './modules/team-messages/index.js';
@@ -645,7 +644,7 @@ app.get('/api/browse-filesystem', authenticateToken, async (req, res) => {
         // Resolve and normalize the path
         targetPath = path.resolve(targetPath);
 
-        // Security check - ensure path is within allowed workspace root
+        // Allow any browsable path except system-critical directories
         const validation = await validateWorkspacePath(targetPath);
         if (!validation.valid) {
             return res.status(403).json({ error: validation.error });
