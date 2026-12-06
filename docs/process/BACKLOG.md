@@ -139,6 +139,19 @@
 - **来源**:user:archie（orca item 18 第二刀,2026-12-05 验收反馈）。
 
 
+### 出海需求组 四要素(REQ-090 ~ REQ-098,2026-12-06)
+> 来源统一为 `self`(用户指令「两个都拆成 backlog 条目」入池,建议出自参谋的出海市场分析);进 `ready` 前由 Archie 调优先级与范围。竞品数据时点 2026-12-06:Orca 158,437★ MIT / Paseo 27,205★ / opcode 22,486★ AGPL / claudecodeui 14,922★ AGPL / planrla 0★(GitHub API 实查)。
+
+- **REQ-090 背景**:planrla.com 全中文(`title="Planrla — 让 AI 编码智能体定时干活"`,`<h1>` 同),无语言切换、无 meta description、无 html lang;英文 README 却把 planrla.com 当官网链接。**目标**:英文为默认受众,英文站与中文站各自完整可达。**范围**:`landing/` 加 i18n(Astro 路由 `/`(英文)与 `/zh`,或 `planrla.com` 英文 + `zh.planrla.com`),hero/pricing/FAQ/下载区全量英文文案,`<title>`/description/og:image/html lang 随语言;语言切换器。**验收草稿**:①默认 URL 对英文浏览器呈现英文;②中英两版所有区块无漏译;③Lighthouse SEO ≥ 95;④`landing` `npm run build && npm test` 过。**不做**:多语言 beyond 中英。
+- **REQ-091 背景**:GitHub 是开源工具的第一落地页;现 README.md 首屏为英文但截图/对比信息不足以让访客在 30 秒内判断「与 Orca/Paseo 的区别」。**目标**:仓库首屏自解释。**范围**:README.md 重排首屏(一句话定位 + 30 秒 GIF + 截图 + 四列对比表:planrla / Orca / Paseo / claudecodeui,维度=多 CLI、手机审批、本地优先、调度、许可);补 repo About/Topics/英文 release notes 模板。**验收草稿**:①首屏含 GIF 与对比表;②对比表每格有出处(竞品 README/官网);③中文等其它 README 顶部加一行「English first」链接;④数据与竞品官网一致(审稿日标注)。
+- **REQ-092 背景**:`package.json` 已有 `mac`(dmg/zip)与 `linux`(AppImage/deb)块和 `desktop:dist:mac`,但从未出包;官网两平台写「即将上线」。**目标**:海外开发者主流平台可装。**范围**:macOS arm64 先行(dmg),验证 `sync:native-abi --target=electron` 对 node-pty 等 ABI;CI(GitHub Actions mac runner)出未签名包挂到官网下载区;Gatekeeper「未知开发者」绕过说明页。**验收草稿**:①arm64 dmg 在干净 mac 上可装可启动可登录;②`npm run typecheck && npm run build` 在 mac 过;③官网 macOS 下载按钮从「即将上线」变可用;④已知限制(签名前每次首开需右键打开)写明。**不做**:Apple 签名公证(另立,需 $99/yr 与用户决定)、Linux(排 mac 之后)。
+- **REQ-093 背景**:落地页无 star 徽章/用户数/证言/Discord/Docs 入口/隐私政策;Remote Access 流量经 api.planrla.com 中继。**目标**:建立最低限度信任与 transparency。**范围**:页脚加 GitHub(star 徽章)/Discord/Issues;新增 `/privacy`(本地优先、中继只转发不留存正文、遥测需同意/如何关闭);无真实证言前不放证言区(不造假)。**验收草稿**:①隐私页公网可达且从页脚可点;②页面所述与代码行为一致(逐条对照 relay-client 与 analytics.ts);③Discord 链接可用。**不做**:虚构用户数/证言。
+- **REQ-094 背景**:hero 主叙事「让 AI 编码智能体定时干活」——定时任务已是 Claude Code `/schedule`、Codex automations、Antigravity 的标配;差异化没被讲出来。**目标**:一句话讲清「为什么用 planrla 而不是 Orca」。**范围**:新主叙事=「多 CLI 工作台 + 手机上批准 worker 请求 + 本地优先」;落地页 hero/FAQ、README 首段、`<title>`/description、CHANGELOG 之外的英文物料同步;对比表突出手机审批 + Kimi/GLM。**验收草稿**:①英文首页 5 秒内能读到定位句;②每条差异点指向一个已交付功能(REQ-060/065/066);③Archie 拍板文案。
+- **REQ-095 背景**:relay(GTM T1/T2/T7)已上线,Pro $9「即将上线」未收费;PostHog(GTM T8)代码在但 `VITE_POSTHOG_KEY` 未配,且现无告知无开关。**已裁决(2026-12-06,Orca item 37)**:埋点**默认关,首次启动弹询问,用户同意后才开**;拒绝或关闭时零外发请求,设置页可随时改。**目标**:Beta 期免费换激活数据,为定价提供依据。**范围**:Remote Access Beta 不设墙并在官网写明「free during beta」;首启询问弹窗 + 设置页开关 + 同意状态持久化(本地,不随会话同步);配 key(CI/Pages env);指标看板(activation:signup→cli_connected→mobile_viewed→approved_from_mobile)。**验收草稿**:①新用户不付费即可用满 Remote Access;②未同意/已关闭时抓包零 PostHog 请求;③同意后事件与 GTM T8 定义一致;④有 dashboard 可看漏斗;⑤询问弹窗有 i18n(zh-CN/en)。**不做**:收费、Pro 功能 gating。
+- **REQ-096 背景**:0 star/0 fork 的仓库直接发 PH/HN 会沉,且首发只有一次。**目标**:门面齐后一次有效首发。**范围**:素材=手机批准 worker 的 30 秒录屏 GIF、对比表、英文 launch post(PH tagline/first comment、HN "Show HN" 标题与正文、X 帖);节奏=Discord/X 种子用户 → Product Hunt → HN;Issues 模板与 CONTRIBUTING 英文就位。**验收草稿**:①素材齐并经 Archie 审;②首发 7 日内记录 star/issue/Discord 增量 baseline;③所有反馈进 FEEDBACK_TRIAGE 归档 `feedback/YYYY-MM.md`。**不做**:付费投放、刷榜。**依赖**:REQ-090/091/092。
+- **REQ-097 背景**:planrla 是 siteboon/claudecodeui(AGPL-3.0)的衍生作品,以 GPL-3.0 发布(README 已声明);未来若做闭源商业版或托管版,义务边界未梳理。**目标**:一页纸写清许可义务与商业版边界。**范围**:`docs/commercial/LICENSE_NOTES.md`——①GPL-3.0「Program」范围与独立进程(relay worker、云账号 API)的关系;②与上游的署名/关系表述;③商业闭源模块的可选分发方式(独立进程/插件/双许可的可行性,不构成法律意见);④第三方依赖许可清单风险(`scripts/assert-oss-build.mjs` 已有,核对覆盖)。**验收草稿**:①文档覆盖四项;②Archie 确认后续商业模式不踩红线,或记录需外部律师复核的点。**不做**:改 LICENSE、改代码。
+- **REQ-098 背景**:FEEDBACK_TRIAGE 已点名 BACKLOG 长期 `self` 单一来源;出海后英文用户反馈目前无结构化入口(英文 README 无 Discord/Docs,Issues 无英文模板)。**目标**:英文反馈能变成 REQ。**范围**:英文 issue 模板(bug report/feature request,含日志导出指引)、GitHub Discussions 或 Discord 链接进英文 README 与官网;每 release 周期跑一次 Triage Step 1-4 并归档。**验收草稿**:①模板生效、英文 README 有入口;②首个周期产出 `feedback/2026-12.md`;③新 REQ 的 `来源` 字段出现 `user:issue#N`。**不做**:自建工单系统。
+
 ### REQ-054 四要素
 - **背景**:LoopX Wish Console 当前是独立的 React/Vite 视觉原型,使用本地 mock 数据;Planrla 已具备 Express REST、WebSocket、Agent、任务编排和插件 server 能力,需要让愿望控制面进入真实执行链路。
 - **目标**:以 Planrla 为执行与实时通信底座,让 LoopX 首阶段可以读取/创建愿望,启动/暂停执行并接收实时事件,同时保持插件边界,不破坏 Planrla 现有 chat/kanban 功能。
@@ -233,6 +246,24 @@
 |----|------|----|------|------|------|------|
 | REQ-021 | UX 对齐 Codex 母项(动效 + 网页/图片预览 + 交互优化) | P1 | feat | backlog | align:codex | 独立 UX 专项,可先行;REQ-027 是其首切片(在 review);母项 REQ-022 parked |
 | REQ-028 | Grok Build CLI provider(SuperGrok 订阅 OAuth) | P2 | feat | backlog | self | **第 7 个 provider**(Kimi 已第 6,随 v0.8.6);[spike](../design-drafts/req028-supergrok-xai-oauth-spike.md) 方向 v2:走 CLI agent provider(仿 opencode spawn,非 http 异类);官方 OAuth 干净;⚠️ tier 403 + streaming-json schema 待实测 |
+
+### 出海(GTM)需求组(2026-12-06 入池;参谋建议 → 用户指令「两个都拆成 backlog 条目」)
+
+> 背景:2026-12-06 出海市场分析结论——功能不缺,分发是零(GitHub 0 star / 0 fork,官网全中文无语言切换无社交证明,仅 Windows 包);同类 Orca 158k★(MIT)、Paseo 27k★,官方(Claude Code 云端定时+手机 Remote Control、Codex automations、Antigravity Orchestrator)在收这块。九条按「先门面 → 再定位 → 再收费」排序,来源均为 `self`(Archie 指令入池,非用户反馈),优先级是建议值、待 Archie 调整。每条四要素见下方「出海需求组 四要素」。
+> **编号说明**:本组首次入池时用过 REQ-075~083,但那次工作区改动在别的会话切换主 worktree 分支时丢失(未提交),且 REQ-075 此后已被 item35 的提交占用(`0dc4e5f7`)。为避免撞号,本组改用 REQ-090~098,076~089 留给在途需求。
+> **已裁决(2026-12-06,Orca item 37)**:产品埋点=**首次启动询问,用户同意后才开**(写入 REQ-095)。
+
+| ID | 标题 | P | 类型 | 状态 | 来源 | 备注 |
+|----|------|----|----|------|------|------|
+| REQ-090 | 官网英文化 + 语言切换(英文为默认 /en 或独立域,中文留 /zh) | P0 | feat | backlog | self | 现状 planrla.com 全中文、`<title>`/`<h1>` 中文、无 lang 切换、无 meta description/html lang。海外用户第一跳即流失;是 HN/Product Hunt/X 发帖的前置 |
+| REQ-091 | README 英文置顶 + 首屏截图/对比表(GitHub 仓库门面) | P0 | feat | backlog | self | README.md 首屏已是英文,但 screenshots 目录在 public/ 需核对齐全;补与 Orca/Paseo/opcode/claudecodeui 的对比表(多 CLI 含 Kimi/GLM、Android 原生、本地优先、GPL-3.0);补 Topics/About/英文 release notes |
+| REQ-092 | macOS 包(dmg,universal 或 arm64 先行;签名公证待定) | P0 | feat | backlog | self | 官网 macOS/Linux 均「即将上线」;package.json 已有 `mac`(dmg/zip,developer-tools)与 `desktop:dist:mac` 脚本、`linux`(AppImage/deb)块。海外开发者 mac 占比高,只有 Windows 包等于放弃大半客群。node-pty 等原生依赖 ABI 与 `sync:native-abi` 需在 mac 验证;未签名 dmg 的 Gatekeeper 拦截提示需在官网说明,签名公证($99/yr)另议 |
+| REQ-093 | 官网社交证明 + 外链区(GitHub star 徽章、Discord、对比表、隐私政策) | P1 | feat | backlog | self | 落地页无 GitHub star 数、无用户数、无证言、无 Discord/Docs 入口(README.zh-CN 有 Discord 链接,英文 README 无 Docs/Discord);无隐私政策页。Remote Access 把流量经 api.planrla.com 中继,海外用户会问「我的代码经过你的服务器吗」——需一页写清(本地优先、中继只转发、遥测需同意) |
+| REQ-094 | 定位收窄:多 CLI + 手机审批 + 本地优先(替换「让 AI 编码智能体定时干活」主叙事) | P0 | feat | backlog | self | 「定时任务」已是 Claude Code(`/schedule`)/Codex/Antigravity 标配,不再是差异点。差异化押在已交付的:①手机上批/拒 worker 的 needs-you 请求(REQ-060/066,竞品里仅 Codeon/Paseo 有类似);②多 CLI 通吃含 Kimi/GLM;③Session-as-Worker 主 Agent 编排(REQ-065)。落地页 hero、README 首段、`<title>`/description 同步改写(英文) |
+| REQ-095 | Remote Access 免费放开 + 激活漏斗埋点点亮(首次启动询问制) | P0 | feat | backlog | self | relay 客户端/中继/用量计量(GTM T1/T2/T7)已随 v0.15.0 上线,Pro $9「即将上线」但未收费;PostHog 埋点(GTM T8)代码在、`VITE_POSTHOG_KEY` 未配=全程静默。**埋点默认关,首次启动弹询问,用户同意后才开**(2026-12-06 用户裁决,Orca item 37);拒绝或关闭时零外发请求,设置页可随时改。建议 Beta 期 Remote Access 不设墙,先量激活漏斗(signup/cli_connected/mobile_viewed/approved_from_mobile);收费等有留存数据再定 |
+| REQ-096 | 首发获客:Product Hunt / Hacker News / X Show HN 三连(素材与节奏) | P1 | feat | backlog | self | 依赖 REQ-090/091/092(门面不齐发了也沉)。素材=30 秒内「手机批准 worker 请求 → 任务继续」的录屏(GIF 放 README 首屏)、对比表、英文 launch post;节奏=先 X/ Discord 种子用户攒 24h 反馈 → 再 PH/HN;发帖前 GitHub star 徽章与 Issues 模板就位。**不做**:付费投放 |
+| REQ-097 | 许可证与商业模式澄清(GPL-3.0 / AGPL 上游 / 未来商业版的义务边界) | P1 | chore | backlog | self | planrla 是 siteboon/claudecodeui(AGPL-3.0)的衍生作品,以 GPL-3.0 发布;README 已如实声明。做闭源商业功能或托管版前需确认:①GPL-3.0 对「Program」与独立进程(中继 worker、云账号 API)的边界;②商标/名称(与上游的 CloudCLI 关系表述);③商业版若含闭源模块的分发方式。产出=一页 `docs/commercial/LICENSE_NOTES.md`,不写代码 |
+| REQ-098 | 英文 Issues/Discussion 接入 + 反馈回流(FEEDBACK_TRIAGE 的 user:issue#N 通道打通) | P2 | chore | backlog | self | BACKLOG 长期 `self` 单一来源(FEEDBACK_TRIAGE 已点名);英文 README 里引导英文 issue 模板(bug/feature)、GitHub Discussions 开启后 Discord 链接进英文 README;每 release 周期跑一次 Triage Step 1-4。是出海后「用户反馈 → REQ」的唯一入口,否则前八条做完也收不到信号 |
 
 ## Parked(暂搁,不进近期队列)
 | ID | 标题 | 来源 | 搁置原因 |
