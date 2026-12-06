@@ -2,11 +2,9 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import {
   access,
-  lstat,
   mkdir,
   readFile,
   readdir,
-  readlink,
   realpath,
   stat,
   writeFile,
@@ -105,7 +103,7 @@ export class AppError extends Error {
 // ---------------------------
 //----------------- WORKSPACE PATH VALIDATION UTILITIES ------------
 /**
- * Root directory that all workspace/project paths must stay under.
+ * Default root for workspace browsing and `~` expansion.
  *
  * This is resolved from `WORKSPACES_ROOT` when configured; otherwise it falls
  * back to the current user's home directory.
@@ -220,12 +218,23 @@ export function attributeSessionProjectPath(projectPath: string): string {
   return projectPath.slice(0, match.index);
 }
 
+function findForbiddenWorkspacePath(candidatePath: string): string | undefined {
+  const normalizedCandidate = normalizeProjectPath(candidatePath);
+  return FORBIDDEN_WORKSPACE_PATHS.find((forbiddenPath) => {
+    const normalizedForbiddenPath = normalizeProjectPath(forbiddenPath);
+    const isForbiddenPath = normalizedCandidate === normalizedForbiddenPath
+      || normalizedCandidate.startsWith(`${normalizedForbiddenPath}${path.sep}`);
+    const isAllowedVarPath = normalizedForbiddenPath === '/var'
+      && (normalizedCandidate.startsWith('/var/tmp') || normalizedCandidate.startsWith('/var/folders'));
+    return isForbiddenPath && !isAllowedVarPath;
+  });
+}
+
 /**
  * Validates that a user-supplied workspace path is safe to use.
  *
  * Call this before any filesystem mutation that creates or registers projects.
- * The function resolves symlinks, enforces `WORKSPACES_ROOT` containment, and
- * blocks known system directories.
+ * The function resolves symlinks and blocks known system directories.
  */
 export async function validateWorkspacePath(requestedPath: string): Promise<WorkspacePathValidationResult> {
   try {
@@ -247,25 +256,12 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Work
       };
     }
 
-    for (const forbiddenPath of FORBIDDEN_WORKSPACE_PATHS) {
-      const normalizedForbiddenPath = normalizeProjectPath(forbiddenPath);
-      if (
-        normalizedPath === normalizedForbiddenPath
-        || normalizedPath.startsWith(`${normalizedForbiddenPath}${path.sep}`)
-      ) {
-        // Allow specific user-writable folders under /var.
-        if (
-          normalizedForbiddenPath === '/var'
-          && (normalizedPath.startsWith('/var/tmp') || normalizedPath.startsWith('/var/folders'))
-        ) {
-          continue;
-        }
-
-        return {
-          valid: false,
-          error: `Cannot create workspace in system directory: ${forbiddenPath}`,
-        };
-      }
+    const forbiddenPath = findForbiddenWorkspacePath(normalizedPath);
+    if (forbiddenPath) {
+      return {
+        valid: false,
+        error: `Cannot create workspace in system directory: ${forbiddenPath}`,
+      };
     }
 
     let resolvedPath = normalizeProjectPath(absolutePath);
@@ -290,39 +286,12 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Work
       }
     }
 
-    const resolvedWorkspaceRoot = normalizeProjectPath(await realpath(WORKSPACES_ROOT));
-    if (
-      !resolvedPath.startsWith(`${resolvedWorkspaceRoot}${path.sep}`)
-      && resolvedPath !== resolvedWorkspaceRoot
-    ) {
+    const resolvedForbiddenPath = findForbiddenWorkspacePath(resolvedPath);
+    if (resolvedForbiddenPath) {
       return {
         valid: false,
-        error: `Workspace path must be within the allowed workspace root: ${WORKSPACES_ROOT}`,
+        error: `Cannot create workspace in system directory: ${resolvedForbiddenPath}`,
       };
-    }
-
-    try {
-      await access(absolutePath);
-      const pathStats = await lstat(absolutePath);
-      if (pathStats.isSymbolicLink()) {
-        const symlinkTarget = await readlink(absolutePath);
-        const resolvedSymlinkPath = path.resolve(path.dirname(absolutePath), symlinkTarget);
-        const realSymlinkPath = await realpath(resolvedSymlinkPath);
-        if (
-          !realSymlinkPath.startsWith(`${resolvedWorkspaceRoot}${path.sep}`)
-          && realSymlinkPath !== resolvedWorkspaceRoot
-        ) {
-          return {
-            valid: false,
-            error: 'Symlink target is outside the allowed workspace root',
-          };
-        }
-      }
-    } catch (error) {
-      const fileError = error as NodeJS.ErrnoException;
-      if (fileError.code !== 'ENOENT') {
-        throw fileError;
-      }
     }
 
     return {
