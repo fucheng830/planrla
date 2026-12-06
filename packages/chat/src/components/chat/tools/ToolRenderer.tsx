@@ -4,10 +4,13 @@ import type { Project } from '../../../types/app';
 import type { SubagentChildTool } from '../types/types';
 
 import { getToolConfig } from './configs/toolConfigs';
+import { getToolCategory } from './toolCategory';
 import { OneLineDisplay, CollapsibleDisplay, ToolDiffViewer, MarkdownContent, FileListContent, TodoListContent, TaskListContent, TextContent, QuestionAnswerContent, SearchResultCards, SubagentContainer } from './components';
 import { PlanDisplay } from './components/PlanDisplay';
 import { ToolStatusBadge } from './components/ToolStatusBadge';
 import type { ToolStatus } from './components/ToolStatusBadge';
+
+export { getToolCategory };
 
 type DiffLine = {
   type: string;
@@ -34,19 +37,6 @@ interface ToolRendererProps {
     currentToolIndex: number;
     isComplete: boolean;
   };
-}
-
-function getToolCategory(toolName: string): string {
-  if (['Edit', 'Write', 'ApplyPatch'].includes(toolName)) return 'edit';
-  if (['Grep', 'Glob'].includes(toolName)) return 'search';
-  // Codex 的 shell 工具叫 exec,与 Claude 的 Bash 同属终端执行类。
-  if (['Bash', 'exec', 'shell'].includes(toolName)) return 'bash';
-  if (['TodoWrite', 'TodoRead'].includes(toolName)) return 'todo';
-  if (['TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet'].includes(toolName)) return 'task';
-  if (toolName === 'Task') return 'agent';
-  if (toolName === 'exit_plan_mode' || toolName === 'ExitPlanMode') return 'plan';
-  if (toolName === 'AskUserQuestion') return 'question';
-  return 'default';
 }
 
 // Exact denial messages from server/claude-sdk.js — other providers can't reliably signal denial
