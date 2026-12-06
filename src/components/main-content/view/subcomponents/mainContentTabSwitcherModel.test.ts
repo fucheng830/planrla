@@ -6,7 +6,6 @@ import { getWorkbenchPageTarget, isWorkbenchPageTab } from './mainContentTabSwit
 test('active workbench page remains selected when clicked again', () => {
   assert.equal(getWorkbenchPageTarget('overview'), 'overview');
   assert.equal(getWorkbenchPageTarget('inbox'), 'inbox');
-  assert.equal(getWorkbenchPageTarget('workflow'), 'workflow');
   assert.equal(getWorkbenchPageTarget('schedule'), 'schedule');
 });
 

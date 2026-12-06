@@ -78,7 +78,7 @@ export type SidebarProps = {
   // REQ-046 — 侧边栏"打开后台任务面板"入口回调。可选,不传则不渲染入口按钮。
   onOpenBackgroundTasks?: () => void;
   activeTab?: AppTab;
-  onOpenWorkbenchTab?: (tab: 'overview' | 'inbox' | 'workflow' | 'schedule' | 'chat') => void;
+  onOpenWorkbenchTab?: (tab: 'overview' | 'inbox' | 'schedule' | 'chat') => void;
   // REQ-058 — open the project's file tree as a tab in the right extension panel.
   onOpenProjectFiles?: (project: Project) => void;
 };

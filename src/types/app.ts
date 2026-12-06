@@ -24,7 +24,6 @@ export type AppTab =
   | 'git'
   | 'overview'
   | 'inbox'
-  | 'workflow'
   | 'schedule'
   | `plugin:${string}`;
 

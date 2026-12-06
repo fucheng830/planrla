@@ -2,7 +2,7 @@ import type { AppTab } from '../../../../types/app';
 import type { SidebarSearchMode } from '../../types/types';
 
 /** rail 的四个工作台页入口。 */
-const WORKBENCH_RAIL_TABS = ['overview', 'inbox', 'workflow', 'schedule'] as const;
+const WORKBENCH_RAIL_TABS = ['overview', 'inbox', 'schedule'] as const;
 
 type RailInput = {
   activeTab: AppTab | undefined;

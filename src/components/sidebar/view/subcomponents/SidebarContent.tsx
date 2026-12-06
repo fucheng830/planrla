@@ -1,24 +1,17 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Archive, ChevronLeft, Copy, Edit2, Folder, FolderOpen, FolderTree, MessageSquare, Network, Pin, PinOff, RefreshCw, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { FixedSizeList as List, type ListChildComponentProps } from 'react-window';
+import { Archive, ChevronLeft, Folder, FolderTree, MessageSquare, RefreshCw, RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { Button, Dialog, DialogContent, DialogTitle, ScrollArea } from '../../../../shared/view/ui';
-import ContextMenu, { type ContextMenuAction } from '../../../../shared/view/ContextMenu';
-import { startSessionDrag } from '../../../../shared/view/sessionDrag';
-import { api } from '../../../../utils/api';
-import { copyTextToClipboard } from '../../../../utils/clipboard';
-import { useA2aDelegate } from '../../contexts/A2aDelegateContext';
-import { usePaletteOps } from '../../../../contexts/PaletteOpsContext';
-import type { AppTab, LLMProvider, Project } from '../../../../types/app';
+import { ScrollArea } from '../../../../shared/view/ui';
+import ContextMenu from '../../../../shared/view/ContextMenu';
+import type { AppTab, Project } from '../../../../types/app';
 import type { CompletedSessionNotificationMap } from '../../../../hooks/useSessionProtection';
-import type { SessionTaskStatus } from '../../../../shared/taskStatus';
 import SessionTaskStatusBadge from '../../../../shared/SessionTaskStatusBadge';
 import type { ReleaseInfo } from '../../../../types/sharedTypes';
 import type { ConversationSearchResults, SearchProgress } from '../../hooks/useSidebarController';
 import type { ArchivedProjectListItem, ArchivedSessionListItem, SidebarSearchMode  } from '../../types/types';
 import SessionProviderLogo from '../../../llm-logo-provider/SessionProviderLogo';
-import { getAllSessions, getSessionDate } from '../../utils/utils';
+import { getAllSessions } from '../../utils/utils';
 import FileTree from '../../../file-tree/view/FileTree';
 import { WorkbenchRail } from '../../../workbench';
 
@@ -169,7 +162,7 @@ type SidebarContentProps = {
   // REQ-046 — 打开后台任务面板入口(可选,无则不渲染按钮)。
   onOpenBackgroundTasks?: () => void;
   activeTab?: AppTab;
-  onOpenWorkbenchTab?: (tab: 'overview' | 'inbox' | 'workflow' | 'schedule' | 'chat') => void;
+  onOpenWorkbenchTab?: (tab: 'overview' | 'inbox' | 'schedule' | 'chat') => void;
   projectListProps: SidebarProjectListProps;
   completedSessions: CompletedSessionNotificationMap;
   t: TFunction;

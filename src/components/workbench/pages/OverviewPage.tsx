@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRight, Bot, CheckCircle2, Clock, MessageSquare, Plus, Users } from 'lucide-react';
+import { useKanban, kanbanApi } from '@planrla/kanban';
+import type { Task } from '@planrla/kanban';
 
 import type { Project } from '../../../types/app';
 import { api } from '../../../utils/api';
 import { useWebSocket } from '../../../contexts/WebSocketContext';
-import { useKanban, kanbanApi } from '@planrla/kanban';
 import { WorkbenchStatus } from '../WorkbenchStatus';
-import type { Task, TaskTemplate } from '@planrla/kanban';
+
 
 import { FilterChip, MetricCard, PageShell, PageToolbar } from './PageShell';
 import type { ChatApprovalInfo } from './InboxPage';
@@ -63,12 +64,12 @@ function useOverviewSources(): { runningSessions: RunningSessionInfo[]; chatAppr
 export function OverviewPage({
   project,
   projects = [],
-  onOpenWorkflow,
+  onOpenBoard,
   onOpenInbox,
 }: {
   project: Project;
   projects?: Project[];
-  onOpenWorkflow: () => void;
+  onOpenBoard: () => void;
   onOpenInbox: () => void;
 }) {
   const { templates } = useKanban();
@@ -172,10 +173,7 @@ export function OverviewPage({
         title="项目总览"
         description="全部项目的目标、AI 推进状态与交付风险的总览"
         actions={
-          <>
-            <FilterChip label="进入研发流程" onClick={onOpenWorkflow} />
-            <FilterChip label="查看待处理消息" onClick={onOpenInbox} />
-          </>
+          <FilterChip label="查看待处理消息" onClick={onOpenInbox} />
         }
       />
 
@@ -191,9 +189,9 @@ export function OverviewPage({
           <span className="flex size-10 items-center justify-center rounded-full bg-workbench-accent/10 text-workbench-accent"><Plus className="size-5" aria-hidden="true" /></span>
           <div>
             <h2 className="text-sm font-semibold text-workbench-ink">还没有研发任务</h2>
-            <p className="mt-1 text-sm text-workbench-subtle">在研发流程页创建第一个任务,AI 会按 需求设计 → 交付 五个阶段推进,所有动态实时回流到这里。</p>
+            <p className="mt-1 text-sm text-workbench-subtle">在看板·任务真相源创建第一个任务,开始记录并推进需求。</p>
           </div>
-          <FilterChip label="创建第一个任务" onClick={onOpenWorkflow} />
+          <FilterChip label="创建第一个任务" onClick={onOpenBoard} />
         </section>
       )}
 
@@ -201,7 +199,7 @@ export function OverviewPage({
         <section className="ds-panel p-4" aria-label="研发流程">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-workbench-ink">研发流程推进(全部项目)</h2>
-            <button type="button" onClick={onOpenWorkflow} className="ds-focus-ring inline-flex items-center gap-1 text-xs font-medium text-workbench-accent hover:underline">
+            <button type="button" onClick={onOpenBoard} className="ds-focus-ring inline-flex items-center gap-1 text-xs font-medium text-workbench-accent hover:underline">
               查看看板 <ArrowRight className="size-3" aria-hidden="true" />
             </button>
           </div>
@@ -244,7 +242,7 @@ export function OverviewPage({
                 <li key={`${risk.kind}-${risk.id}`}>
                   <button
                     type="button"
-                    onClick={risk.kind === 'waiting' ? onOpenInbox : onOpenWorkflow}
+                    onClick={risk.kind === 'waiting' ? onOpenInbox : onOpenBoard}
                     className="ds-focus-ring flex w-full items-start gap-2 rounded-md border border-workbench-border bg-workbench-surface p-3 text-left transition-colors hover:bg-workbench-muted"
                   >
                     {risk.kind === 'waiting' ? (
