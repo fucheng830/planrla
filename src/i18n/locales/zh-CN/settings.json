@@ -348,7 +348,7 @@
       "title": "代码编辑器",
       "theme": {
         "label": "编辑器主题",
-        "description": "代码编辑器的默认主题"
+        "description": "编辑器亮暗默认跟随应用主题；可在设置里单独固定为浅色或深色"
       },
       "wordWrap": {
         "label": "自动换行",

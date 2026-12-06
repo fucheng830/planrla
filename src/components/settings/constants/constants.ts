@@ -49,7 +49,8 @@ export const AGENT_CATEGORIES: AgentCategory[] = ['account', 'permissions', 'mcp
 export const DEFAULT_PROJECT_SORT_ORDER: ProjectSortOrder = 'name';
 export const DEFAULT_SAVE_STATUS = null;
 export const DEFAULT_CODE_EDITOR_SETTINGS: CodeEditorSettingsState = {
-  theme: 'dark',
+  // REQ-074(orca item 27)② — 默认「跟随应用」,不再硬编码暗色。
+  theme: null,
   wordWrap: false,
   showMinimap: true,
   lineNumbers: true,
