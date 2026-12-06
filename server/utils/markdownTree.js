@@ -64,19 +64,19 @@ export async function scanMarkdownTree(realRoot, currentDir, depth) {
     const entries = await safeReaddir(currentDir);
     const result = [];
 
-    for (const entry of entries) {
+    await Promise.all(entries.map(async (entry) => {
         const fullPath = join(currentDir, entry.name);
 
         if (entry.isDirectory()) {
             // 排除噪音目录(node_modules / .git / dist / build ...)。
-            if (MD_EXCLUDED_DIRS.has(entry.name)) continue;
+            if (MD_EXCLUDED_DIRS.has(entry.name)) return;
             // .claude 目录:若含 worktrees 子目录则整个跳过(防 worktree 污染主仓)。
             if (entry.name === '.claude') {
                 const sub = await safeReaddir(fullPath);
                 const dirents = await Promise.all(
                     sub.filter((d) => d.isDirectory()).map((d) => d.name),
                 );
-                if (dirents.includes('worktrees')) continue;
+                if (dirents.includes('worktrees')) return;
             }
             const children = await scanMarkdownTree(realRoot, fullPath, depth + 1);
             // 空目录(无 md 子孙)不返回,减少噪音。
@@ -88,21 +88,21 @@ export async function scanMarkdownTree(realRoot, currentDir, depth) {
                     children,
                 });
             }
-            continue;
+            return;
         }
 
         if (entry.isFile()) {
             const ext = extname(entry.name).toLowerCase();
-            if (!MD_ALLOWED_EXTENSIONS.has(ext)) continue;
+            if (!MD_ALLOWED_EXTENSIONS.has(ext)) return;
             const s = await safeStat(fullPath);
-            if (!s || s.size > MD_MAX_FILE_SIZE) continue;
+            if (!s || s.size > MD_MAX_FILE_SIZE) return;
             result.push({
                 name: entry.name,
                 path: toPosixRel(realRoot, fullPath),
                 type: 'file',
             });
         }
-    }
+    }));
 
     // 目录置顶,同类按名排序。
     result.sort((a, b) => {

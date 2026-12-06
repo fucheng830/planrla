@@ -38,7 +38,7 @@ interface TreeItemProps {
 }
 
 function TreeItem({ node, selectedPath, onSelect, depth }: TreeItemProps) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const pad = { paddingLeft: `${depth * 12 + 8}px` };
 
   if (node.type === 'dir') {
