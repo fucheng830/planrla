@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { VList, type VListHandle } from 'virtua';
 
@@ -11,8 +11,12 @@ import type {
   ProviderModelsDefinition,
 } from '../../../../types/app';
 import { getIntrinsicMessageKey } from '../../utils/messageKeys';
+import { buildPaneRows, buildTurns, getTurnEndTimestamp, type PaneRow, type Turn } from '../turnGrouping';
+import { TurnAvatarContext } from '../turnAvatarContext';
+import SessionProviderLogo from '../../../llm-logo-provider/SessionProviderLogo';
 
 import MessageComponent from './MessageComponent';
+import TurnContainer from './TurnContainer';
 import ProviderSelectionEmptyState from './ProviderSelectionEmptyState';
 import { buildTurnEditSummaries } from '../../utils/turnEditSummary';
 import {
@@ -33,6 +37,9 @@ const MESSAGE_FORKABLE_PROVIDERS: ReadonlySet<LLMProvider> = new Set([
   'claude', 'codex', 'gemini', 'kimi', 'zcode',
 ]);
 
+/** Rollout switch; false restores one raw virtua item per visible message. */
+const TURN_FOLD_ENABLED = true;
+
 export interface ChatMessagesPaneProps {
   scrollContainerRef: RefObject<HTMLDivElement>;
   virtuaRef: RefObject<VListHandle>;
@@ -41,6 +48,10 @@ export interface ChatMessagesPaneProps {
   isLoadingSessionMessages: boolean;
   /** True while the viewed session has an active provider run in flight. */
   isProcessing?: boolean;
+  processingStartedAtMs?: number;
+  lastRunAborted?: boolean;
+  hasPendingPermissions?: boolean;
+  onAbortSession?: () => void;
   chatMessages: ChatMessage[];
   selectedSession: ProjectSession | null;
   currentSessionId: string | null;
@@ -102,6 +113,10 @@ export default function ChatMessagesPane({
   onTouchMove,
   isLoadingSessionMessages,
   isProcessing = false,
+  processingStartedAtMs,
+  lastRunAborted = false,
+  hasPendingPermissions = false,
+  onAbortSession,
   chatMessages,
   selectedSession,
   currentSessionId,
@@ -177,11 +192,47 @@ export default function ChatMessagesPane({
     return candidateKey;
   }, []);
 
-  // REQ-041: 流式生成中的最后一条 keepMounted,防虚拟列表回收导致 markdown 动画重放
-  const streamingIndices = useMemo(() => {
-    if (!isProcessing || visibleMessages.length === 0) return [];
-    return [visibleMessages.length - 1];
-  }, [isProcessing, visibleMessages.length]);
+  // REQ-041 keepMounted follows the new virtual-row granularity (message or whole turn).
+  const visibleTurns = useMemo(() => TURN_FOLD_ENABLED
+    ? buildTurns(visibleMessages, { isProcessing, processingStartedAtMs, lastRunAborted })
+    : [], [visibleMessages, isProcessing, processingStartedAtMs, lastRunAborted]);
+  const paneRows = useMemo(
+    () => buildPaneRows(visibleMessages, visibleTurns, TURN_FOLD_ENABLED),
+    [visibleMessages, visibleTurns],
+  );
+  const keepMountedRows = useMemo(() => (
+    isProcessing && paneRows.length > 0 ? [paneRows.length - 1] : []
+  ), [isProcessing, paneRows.length]);
+
+  const [expandedTurnIds, setExpandedTurnIds] = useState<ReadonlySet<string>>(new Set());
+  const [collapsedTurnIds, setCollapsedTurnIds] = useState<ReadonlySet<string>>(new Set());
+  const [expandedGroupKeys, setExpandedGroupKeys] = useState<ReadonlySet<string>>(new Set());
+  const handleToggleFold = useCallback((turnId: string, archived: boolean) => {
+    if (archived) {
+      setExpandedTurnIds((previous) => {
+        const next = new Set(previous);
+        if (next.has(turnId)) next.delete(turnId);
+        else next.add(turnId);
+        return next;
+      });
+      return;
+    }
+    setCollapsedTurnIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(turnId)) next.delete(turnId);
+      else next.add(turnId);
+      return next;
+    });
+  }, []);
+  const handleToggleGroup = useCallback((key: string) => {
+    setExpandedGroupKeys((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
   // turn 文件编辑汇总:历史消息的 toolInput 是 JSON 字符串,统计逻辑见 utils/turnEditSummary。
   const turnEditSummaries = useMemo(() => buildTurnEditSummaries(visibleMessages), [visibleMessages]);
 
