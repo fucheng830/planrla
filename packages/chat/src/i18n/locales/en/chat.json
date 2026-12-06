@@ -57,7 +57,8 @@
     "updateTodo": "Update todo list",
     "readTodo": "Read todo list",
     "searchResults": "results",
-    "rawParams": "raw params"
+    "rawParams": "raw params",
+    "callSkill": "Call Skill"
   },
   "commandMenu": {
     "noCommands": "No commands available",

@@ -26,6 +26,7 @@ const dotColorMap: Record<string, string> = {
   task: 'bg-[hsl(var(--traj-reasoning))]',
   agent: 'bg-[hsl(var(--traj-agent))]',
   plan: 'bg-[hsl(var(--traj-reasoning))]',
+  skill: 'bg-[hsl(var(--traj-reasoning))]',
   question: 'bg-primary',
   default: 'bg-border',
 };

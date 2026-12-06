@@ -131,6 +131,9 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
     [message.timestamp]
   );
   const shouldHideThinkingMessage = Boolean(message.isThinking && !showThinking);
+  const isSkillLaunchEcho = message.isLocalCommandStdout === true
+    && typeof message.content === 'string'
+    && message.content.startsWith('Launching skill:');
 
   // REQ-069: 入场动画只给"新鲜"消息(流式/实时新增);历史消息自挂
 
@@ -142,6 +145,12 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
 
 
   if (shouldHideThinkingMessage) {
+    return null;
+  }
+
+  // The superpowers plugin echoes successful Skill launches as local-command stdout.
+  // Hide only this tagged prefix here; ordinary local-command stdout remains visible.
+  if (isSkillLaunchEcho) {
     return null;
   }
 
