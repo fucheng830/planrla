@@ -1,7 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { unifiedMergeView } from '@codemirror/merge';
 import type { Extension } from '@codemirror/state';
-import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePaletteOps } from '../../../contexts/PaletteOpsContext';
 import { useCodeEditorDocument } from '../hooks/useCodeEditorDocument';
@@ -10,6 +10,7 @@ import { useEditorKeyboardShortcuts } from '../hooks/useEditorKeyboardShortcuts'
 import type { CodeEditorFile } from '../types/types';
 import { createMinimapExtension, createScrollToFirstChunkExtension, getLanguageExtensions } from '../utils/editorExtensions';
 import { getEditorStyles } from '../utils/editorStyles';
+import { isMarkdownFileName } from '../utils/markdownFileName';
 import { createEditorToolbarPanelExtension } from '../utils/editorToolbarPanel';
 import CodeEditorFooter from './subcomponents/CodeEditorFooter';
 import CodeEditorHeader from './subcomponents/CodeEditorHeader';
@@ -81,7 +82,10 @@ const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEd
   const paletteOps = usePaletteOps();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showDiff, setShowDiff] = useState(Boolean(file.diffInfo));
-  const [markdownPreview, setMarkdownPreview] = useState(false);
+  // REQ-074(orca item 27)① — 打开 .md 文件默认预览态;非 md 文件默认源码态不变。
+  // EditorSidebar 切 tab 不 remount(同实例换 file),故还需 file 变化时重置(下方 effect)。
+  const isMarkdownFile = isMarkdownFileName(file.name);
+  const [markdownPreview, setMarkdownPreview] = useState(() => isMarkdownFile);
 
   const {
     isDarkMode,
@@ -116,10 +120,11 @@ const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEd
     setContent: (next: string) => setContent(next),
   }), [setContent]);
 
-  const isMarkdownFile = useMemo(() => {
-    const extension = file.name.split('.').pop()?.toLowerCase();
-    return extension === 'md' || extension === 'markdown';
-  }, [file.name]);
+  // REQ-074① — 切换文件时预览态随新文件类型重置(md→预览,非 md→源码),
+  // 避免预览态粘在编辑器实例上(EditorSidebar 同实例切 tab 不 remount)。
+  useEffect(() => {
+    setMarkdownPreview(isMarkdownFile);
+  }, [isMarkdownFile]);
 
   const minimapExtension = useMemo(
     () => (

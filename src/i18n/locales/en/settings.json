@@ -368,7 +368,7 @@
       "title": "Code Editor",
       "theme": {
         "label": "Editor Theme",
-        "description": "Default theme for the code editor"
+        "description": "Follows the app theme by default; optionally pin light or dark"
       },
       "wordWrap": {
         "label": "Word Wrap",

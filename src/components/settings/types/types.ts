@@ -46,7 +46,9 @@ export type CursorPermissionsState = {
 };
 
 export type CodeEditorSettingsState = {
-  theme: 'dark' | 'light';
+  // REQ-074(orca item 27)② — null=「跟随应用」:编辑器主题随 app 亮暗,
+  // 不再默认暗色(浅色 app 下编辑态黑底的根因)。
+  theme: 'dark' | 'light' | null;
   wordWrap: boolean;
   showMinimap: boolean;
   lineNumbers: boolean;

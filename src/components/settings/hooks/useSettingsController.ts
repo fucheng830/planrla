@@ -90,7 +90,14 @@ const toCodexPermissionMode = (value: unknown): CodexPermissionMode => {
 };
 
 const readCodeEditorSettings = (): CodeEditorSettingsState => ({
-  theme: localStorage.getItem('codeEditorTheme') === 'light' ? 'light' : 'dark',
+  // REQ-074(orca item 27)② — null=「跟随应用」(编辑器主题与 app 主题不再脱钩);
+  // 显式 'dark'/'light' 表示用户在设置里选过。
+  theme:
+    localStorage.getItem('codeEditorTheme') === 'light'
+      ? 'light'
+      : localStorage.getItem('codeEditorTheme') === 'dark'
+        ? 'dark'
+        : null,
   wordWrap: localStorage.getItem('codeEditorWordWrap') === 'true',
   showMinimap: localStorage.getItem('codeEditorShowMinimap') !== 'false',
   lineNumbers: localStorage.getItem('codeEditorLineNumbers') !== 'false',
@@ -342,7 +349,12 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
   }, [notificationPreferences.channels.sound]);
 
   useEffect(() => {
-    localStorage.setItem('codeEditorTheme', codeEditorSettings.theme);
+    // REQ-074② — null(跟随应用)不落盘,清显式值;仅用户显式选择才写键。
+    if (codeEditorSettings.theme === null) {
+      localStorage.removeItem('codeEditorTheme');
+    } else {
+      localStorage.setItem('codeEditorTheme', codeEditorSettings.theme);
+    }
     localStorage.setItem('codeEditorWordWrap', String(codeEditorSettings.wordWrap));
     localStorage.setItem('codeEditorShowMinimap', String(codeEditorSettings.showMinimap));
     localStorage.setItem('codeEditorLineNumbers', String(codeEditorSettings.lineNumbers));

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { DarkModeToggle, ThemeModeSelector } from '../../../../shared/view/ui';
+import { useTheme } from '../../../../contexts/ThemeContext';
 import type { CodeEditorSettingsState, ProjectSortOrder } from '../../types/types';
 import LanguageSelector from '../../../../shared/view/ui/LanguageSelector';
 import SettingsCard from '../SettingsCard';
@@ -29,6 +30,13 @@ export default function AppearanceSettingsTab({
   onCodeEditorFontSizeChange,
 }: AppearanceSettingsTabProps) {
   const { t } = useTranslation('settings');
+  const { isDarkMode: appIsDark } = useTheme();
+
+  // REQ-074(orca item 27)② — 跟随态(theme=null)下 toggle 显示编辑器当前
+  // 实际生效的主题(=app 主题),而非恒关;显式值直接映射。
+  const editorThemeChecked = codeEditorSettings.theme
+    ? codeEditorSettings.theme === 'dark'
+    : appIsDark;
 
   return (
     <div className="space-y-8">
@@ -74,7 +82,7 @@ export default function AppearanceSettingsTab({
             description={t('appearanceSettings.codeEditor.theme.description')}
           >
             <DarkModeToggle
-              checked={codeEditorSettings.theme === 'dark'}
+              checked={editorThemeChecked}
               onToggle={(enabled) => onCodeEditorThemeChange(enabled ? 'dark' : 'light')}
               ariaLabel={t('appearanceSettings.codeEditor.theme.label')}
             />
