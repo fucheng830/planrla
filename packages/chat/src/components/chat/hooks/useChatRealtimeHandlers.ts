@@ -42,6 +42,8 @@ interface UseChatRealtimeHandlersArgs {
   onSessionProcessing?: MarkSessionProcessing;
   onSessionIdle?: MarkSessionIdle;
   onSessionCompleted?: MarkSessionCompleted;
+  /** Ephemeral chat turn-fold state: terminal aborts must not absorb the next user as an interjection. */
+  onRunAborted?: (sessionId: string) => void;
   /**
    * REQ-030: invoked when a NORMAL (user-visible) run completes successfully.
    * Wire `useAutoRename`'s turn trigger here — it fires the silent rename
@@ -115,6 +117,7 @@ export function useChatRealtimeHandlers({
   onSessionProcessing,
   onSessionIdle,
   onSessionCompleted,
+  onRunAborted,
   onNormalRunCompleted,
   onSilentRunCompleted,
   onWebSocketReconnect,
@@ -442,6 +445,7 @@ export function useChatRealtimeHandlers({
           }
 
           if (msg.aborted) {
+            if (sid) onRunAborted?.(sid);
             // Abort was requested — the complete event confirms it. No
             // further UI action is needed beyond clearing the entry above.
             break;

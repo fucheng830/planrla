@@ -14,6 +14,23 @@
   "messageActions": {
     "forkFromHere": "从此处分支新对话"
   },
+  "turn": {
+    "header": {
+      "workingNow": "工作中",
+      "worked": "工作了",
+      "awaitingAnswer": "待你回答",
+      "archived": "已归档"
+    },
+    "group": {
+      "ranCommands": "运行了 {{count}} 条命令",
+      "searched": "搜索了 {{count}} 处",
+      "readFiles": "读取了 {{count}} 个文件",
+      "editedFiles": "编辑了 {{count}} 个文件",
+      "calledTools": "调用了 {{count}} 次工具",
+      "failed": "{{count}} 失败",
+      "interjection": "追问"
+    }
+  },
   "messageTypes": {
     "user": "U",
     "error": "错误",

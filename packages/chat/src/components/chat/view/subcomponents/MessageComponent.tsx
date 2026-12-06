@@ -48,6 +48,8 @@ export type MessageComponentProps = {
   archivedCount?: number | null;
   /** Codex turn 聚合:本轮 reply 的文件编辑统计(turn 末尾消息才有值) */
   turnEditSummary?: { count: number; added: number; removed: number; files: string[] };
+  /** TurnContainer owns the final action bar when rendering a grouped turn. */
+  suppressTurnEndBar?: boolean;
   /** REQ-052: opens the archive (history) panel from the compact-summary card. */
   onViewArchivedHistory?: () => void;
   /**
@@ -65,7 +67,7 @@ type InteractiveOption = {
 
 const COPY_HIDDEN_TOOL_NAMES = new Set(['Bash', 'Edit', 'Write', 'ApplyPatch']);
 
-const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, onFileOpen, onOpenSession, autoExpandTools, showRawParameters, showThinking, selectedProject, provider, canForkAtMessage, onForkAtMessage, archivedCount, onViewArchivedHistory, forceStill, turnEditSummary }: MessageComponentProps) => {
+const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, onFileOpen, onOpenSession, autoExpandTools, showRawParameters, showThinking, selectedProject, provider, canForkAtMessage, onForkAtMessage, archivedCount, onViewArchivedHistory, forceStill, turnEditSummary, suppressTurnEndBar = false }: MessageComponentProps) => {
   const { t } = useTranslation('chat');
   const isGrouped = prevMessage && prevMessage.type === message.type &&
     ((prevMessage.type === 'assistant') ||
@@ -513,27 +515,29 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
                   </div>
                 </div>
               )}
-              <div className="mt-1 flex w-full items-center gap-2 text-[11px] text-workbench-subtle">
-                <span className="flex items-center gap-2 opacity-0 transition-opacity group-hover/msg:opacity-100">
-                  {shouldShowAssistantCopyControl && (
-                    <MessageCopyControl content={assistantCopyContent} messageType="assistant" />
-                  )}
-                  {shouldShowAssistantCopyControl && (
-                    <MessageSpeakControl content={assistantCopyContent} />
-                  )}
-                  {canForkAtMessage && onForkAtMessage && (
-                    <button
-                      type="button"
-                      onClick={onForkAtMessage}
-                      title={t('messageActions.forkFromHere', { defaultValue: 'Fork from here' })}
-                      className="flex items-center gap-1 rounded px-1 py-0.5 hover:text-gray-600 dark:hover:text-gray-300"
-                    >
-                      <GitBranch className="h-3 w-3" />
-                    </button>
-                  )}
-                  <span>{formattedTime}</span>
-                </span>
-              </div>
+              {!suppressTurnEndBar && (
+                <div className="mt-1 flex w-full items-center gap-2 text-[11px] text-workbench-subtle">
+                  <span className="flex items-center gap-2 opacity-0 transition-opacity group-hover/msg:opacity-100">
+                    {shouldShowAssistantCopyControl && (
+                      <MessageCopyControl content={assistantCopyContent} messageType="assistant" />
+                    )}
+                    {shouldShowAssistantCopyControl && (
+                      <MessageSpeakControl content={assistantCopyContent} />
+                    )}
+                    {canForkAtMessage && onForkAtMessage && (
+                      <button
+                        type="button"
+                        onClick={onForkAtMessage}
+                        title={t('messageActions.forkFromHere', { defaultValue: 'Fork from here' })}
+                        className="flex items-center gap-1 rounded px-1 py-0.5 hover:text-gray-600 dark:hover:text-gray-300"
+                      >
+                        <GitBranch className="h-3 w-3" />
+                      </button>
+                    )}
+                    <span>{formattedTime}</span>
+                  </span>
+                </div>
+              )}
               </>
             )}
           </div>

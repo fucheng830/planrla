@@ -287,6 +287,7 @@ function ChatInterface({
   // active view; here we only surface the banner for the viewed session.
   const [archivePanelOpen, setArchivePanelOpen] = useState(false);
   const [compactNoticeSessionId, setCompactNoticeSessionId] = useState<string | null>(null);
+  const [abortedRunSessionId, setAbortedRunSessionId] = useState<string | null>(null);
 
   // REQ-070 (orca item 17): quiet-turn 离场动画接线。compact_boundary 到达时
   // (re-fetch 清掉边界前行之前),把当前可见列表的最后一条消息记为离场目标,
@@ -311,6 +312,14 @@ function ChatInterface({
     setCompactNoticeSessionId(sessionId);
   }, [selectedSession?.id, currentSessionId]);
 
+  const handleRunAborted = useCallback((sessionId: string) => {
+    setAbortedRunSessionId(sessionId);
+  }, []);
+
+  useEffect(() => {
+    if (isProcessing) setAbortedRunSessionId(null);
+  }, [isProcessing]);
+
   useEffect(() => {
     if (!compactNoticeSessionId) return;
     const timer = window.setTimeout(() => setCompactNoticeSessionId(null), 6000);
@@ -321,6 +330,7 @@ function ChatInterface({
     // Session switch dismisses a stale banner / closes the archive panel.
     setCompactNoticeSessionId(null);
     setArchivePanelOpen(false);
+    setAbortedRunSessionId(null);
   }, [selectedSession?.id]);
 
   // REQ-027 ④: composer 注入路径 —— 供 diff 行级评论「复制为消息」等使用
@@ -390,6 +400,7 @@ function ChatInterface({
     onSessionProcessing,
     onSessionIdle,
     onSessionCompleted,
+    onRunAborted: handleRunAborted,
     onNormalRunCompleted,
     onSilentRunCompleted,
     onWebSocketReconnect: handleWebSocketReconnect,
@@ -558,6 +569,10 @@ function ChatInterface({
           onTouchMove={handleScroll}
           isLoadingSessionMessages={isLoadingSessionMessages}
           isProcessing={isProcessing}
+          processingStartedAtMs={sessionActivity?.startedAt}
+          lastRunAborted={abortedRunSessionId === currentSessionId}
+          hasPendingPermissions={pendingPermissionRequests.length > 0}
+          onAbortSession={handleAbortSession}
           chatMessages={chatMessages}
           selectedSession={selectedSession}
           currentSessionId={currentSessionId}

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { VList, type VListHandle } from 'virtua';
 
@@ -11,8 +11,12 @@ import type {
   ProviderModelsDefinition,
 } from '../../../../types/app';
 import { getIntrinsicMessageKey } from '../../utils/messageKeys';
+import { buildPaneRows, buildTurns, getPaneRowKey, getTurnEndTimestamp, type PaneRow, type Turn } from '../turnGrouping';
+import { TurnAvatarContext } from '../turnAvatarContext';
+import SessionProviderLogo from '../../../llm-logo-provider/SessionProviderLogo';
 
 import MessageComponent from './MessageComponent';
+import { TurnContainer } from './TurnContainer';
 import ProviderSelectionEmptyState from './ProviderSelectionEmptyState';
 import { buildTurnEditSummaries } from '../../utils/turnEditSummary';
 import {
@@ -33,6 +37,9 @@ const MESSAGE_FORKABLE_PROVIDERS: ReadonlySet<LLMProvider> = new Set([
   'claude', 'codex', 'gemini', 'kimi', 'zcode',
 ]);
 
+/** Rollout switch; false restores one raw virtua item per visible message. */
+const TURN_FOLD_ENABLED = true;
+
 export interface ChatMessagesPaneProps {
   scrollContainerRef: RefObject<HTMLDivElement>;
   virtuaRef: RefObject<VListHandle>;
@@ -41,6 +48,10 @@ export interface ChatMessagesPaneProps {
   isLoadingSessionMessages: boolean;
   /** True while the viewed session has an active provider run in flight. */
   isProcessing?: boolean;
+  processingStartedAtMs?: number;
+  lastRunAborted?: boolean;
+  hasPendingPermissions?: boolean;
+  onAbortSession?: () => void;
   chatMessages: ChatMessage[];
   selectedSession: ProjectSession | null;
   currentSessionId: string | null;
@@ -102,6 +113,10 @@ export default function ChatMessagesPane({
   onTouchMove,
   isLoadingSessionMessages,
   isProcessing = false,
+  processingStartedAtMs,
+  lastRunAborted = false,
+  hasPendingPermissions = false,
+  onAbortSession,
   chatMessages,
   selectedSession,
   currentSessionId,
@@ -177,11 +192,47 @@ export default function ChatMessagesPane({
     return candidateKey;
   }, []);
 
-  // REQ-041: 流式生成中的最后一条 keepMounted,防虚拟列表回收导致 markdown 动画重放
-  const streamingIndices = useMemo(() => {
-    if (!isProcessing || visibleMessages.length === 0) return [];
-    return [visibleMessages.length - 1];
-  }, [isProcessing, visibleMessages.length]);
+  // REQ-041 keepMounted follows the new virtual-row granularity (message or whole turn).
+  const visibleTurns = useMemo(() => TURN_FOLD_ENABLED
+    ? buildTurns(visibleMessages, { isProcessing, processingStartedAtMs, lastRunAborted })
+    : [], [visibleMessages, isProcessing, processingStartedAtMs, lastRunAborted]);
+  const paneRows = useMemo(
+    () => buildPaneRows(visibleMessages, visibleTurns, TURN_FOLD_ENABLED),
+    [visibleMessages, visibleTurns],
+  );
+  const keepMountedRows = useMemo(() => (
+    isProcessing && paneRows.length > 0 ? [paneRows.length - 1] : []
+  ), [isProcessing, paneRows.length]);
+
+  const [expandedTurnIds, setExpandedTurnIds] = useState<ReadonlySet<string>>(new Set());
+  const [collapsedTurnIds, setCollapsedTurnIds] = useState<ReadonlySet<string>>(new Set());
+  const [expandedGroupKeys, setExpandedGroupKeys] = useState<ReadonlySet<string>>(new Set());
+  const handleToggleFold = useCallback((turnId: string, archived: boolean) => {
+    if (archived) {
+      setExpandedTurnIds((previous) => {
+        const next = new Set(previous);
+        if (next.has(turnId)) next.delete(turnId);
+        else next.add(turnId);
+        return next;
+      });
+      return;
+    }
+    setCollapsedTurnIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(turnId)) next.delete(turnId);
+      else next.add(turnId);
+      return next;
+    });
+  }, []);
+  const handleToggleGroup = useCallback((key: string) => {
+    setExpandedGroupKeys((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
   // turn 文件编辑汇总:历史消息的 toolInput 是 JSON 字符串,统计逻辑见 utils/turnEditSummary。
   const turnEditSummaries = useMemo(() => buildTurnEditSummaries(visibleMessages), [visibleMessages]);
 
@@ -302,29 +353,81 @@ export default function ChatMessagesPane({
           {/* REQ-041: virtua VList(flow 布局 + delta 同帧补偿)替代 @tanstack/react-virtual。
               virtua 在 item 高度从 estimate 收敛到真实时把 delta 同帧应用到 scroll offset,
               消除"涌入虚高 + measure 回落"两次 commit 的中间态抖动。 */}
-          <VList ref={virtuaRef} data={visibleMessages} keepMounted={streamingIndices} onScroll={onWheel} style={{ flex: 1, overflowAnchor: 'none' }}>
-            {(message: ChatMessage, index: number) => {
-              const prevMessage = index > 0 ? visibleMessages[index - 1] : null;
-              const nextMessage = index < visibleMessages.length - 1 ? visibleMessages[index + 1] : null;
-              // REQ-070: quiet-turn 离场 —— 仅 arm 的目标 key 且消息时间戳
-              // 新鲜(canPlayQuietLeave 内含 isFreshMessage freshness 门,
-              // 切会话/首屏/刷新的历史即使 key 撞上也不播)才挂 ds-quiet-leave。
+          <VList ref={virtuaRef} data={paneRows} keepMounted={keepMountedRows} onScroll={onWheel} style={{ flex: 1, overflowAnchor: 'none' }}>
+            {(row: PaneRow) => {
+              if (row.kind === 'turn') {
+                const { turn } = row;
+                const lastBlock = turn.blocks.at(-1) ?? turn.userMessage;
+                const lastBlockKey = getMessageKey(lastBlock);
+                const leaveTargetKey = canPlayQuietLeave(lastBlockKey, pendingLeaveKey, lastBlock.timestamp)
+                  ? lastBlockKey
+                  : null;
+                const turnEndTimestamp = getTurnEndTimestamp(turn);
+                return (
+                  <div
+                    key={getPaneRowKey(row, getMessageKey)}
+                    className={`group/msg mx-auto w-full max-w-3xl${leaveTargetKey ? ` ${QUIET_LEAVE_CLASS}` : ''}`}
+                    style={{ paddingBottom: '0.75rem' }}
+                    {...(leaveTargetKey ? { [QUIET_TURN_ATTR]: 'on' } : {})}
+                    onAnimationEnd={
+                      leaveTargetKey && handleLeaveEnd
+                        ? (event) => {
+                            if (event.nativeEvent.animationName === QUIET_LEAVE_CLASS) {
+                              handleLeaveEnd(leaveTargetKey);
+                            }
+                          }
+                        : undefined
+                    }
+                  >
+                    <TurnAvatarContext.Provider value={<SessionProviderLogo provider={provider} className="h-4 w-4" />}>
+                      <TurnContainer
+                        turn={turn}
+                        isFolded={turn.isArchived ? !expandedTurnIds.has(turn.id) : collapsedTurnIds.has(turn.id)}
+                        foldEnabled={TURN_FOLD_ENABLED}
+                        onToggleFold={(turnId) => handleToggleFold(turnId, turn.isArchived)}
+                        onStop={onAbortSession}
+                        processingStartedAtMs={processingStartedAtMs}
+                        expandedGroupKeys={expandedGroupKeys}
+                        onToggleGroup={handleToggleGroup}
+                        createDiff={createDiff}
+                        onFileOpen={onFileOpen}
+                        onOpenSession={onOpenSession}
+                        onShowSettings={onShowSettings}
+                        onGrantToolPermission={onGrantToolPermission}
+                        autoExpandTools={autoExpandTools}
+                        showRawParameters={showRawParameters}
+                        showThinking={showThinking}
+                        selectedProject={selectedProject}
+                        provider={provider}
+                        turnEditSummary={turnEditSummaries.get(turn.lastAssistantIndex)}
+                        canForkAtMessage={Boolean(onForkAtMessage && currentSessionId && MESSAGE_FORKABLE_PROVIDERS.has(provider))}
+                        onForkAtMessage={onForkAtMessage && currentSessionId ? () => onForkAtMessage(currentSessionId, turnEndTimestamp instanceof Date ? turnEndTimestamp.getTime() : turnEndTimestamp) : undefined}
+                        getMessageKey={getMessageKey}
+                        hasPendingPermission={hasPendingPermissions}
+                        MessageRenderer={MessageComponent}
+                      />
+                    </TurnAvatarContext.Provider>
+                  </div>
+                );
+              }
+
+              const { message, messageIndex } = row;
+              const prevMessage = messageIndex > 0 ? visibleMessages[messageIndex - 1] : null;
+              const nextMessage = messageIndex < visibleMessages.length - 1 ? visibleMessages[messageIndex + 1] : null;
               const messageKey = getMessageKey(message);
               const leaveTargetKey = canPlayQuietLeave(messageKey, pendingLeaveKey, message.timestamp)
                 ? messageKey
                 : null;
               return (
                 <div
-                  key={messageKey}
+                  key={getPaneRowKey(row, getMessageKey)}
                   className={`mx-auto w-full max-w-3xl${leaveTargetKey ? ` ${QUIET_LEAVE_CLASS}` : ''}`}
                   style={{ paddingBottom: '0.75rem' }}
                   {...(leaveTargetKey ? { [QUIET_TURN_ATTR]: 'on' } : {})}
                   onAnimationEnd={
                     leaveTargetKey && handleLeaveEnd
-                      ? (e) => {
-                          // 仅认 quiet-leave 自身动画的 end;子层 ds-msg-in(入场
-                          // 150ms)等冒泡事件(如 virtua 重挂载重放)不误清。
-                          if (e.nativeEvent.animationName === QUIET_LEAVE_CLASS) {
+                      ? (event) => {
+                          if (event.nativeEvent.animationName === QUIET_LEAVE_CLASS) {
                             handleLeaveEnd(leaveTargetKey);
                           }
                         }
@@ -350,7 +453,7 @@ export default function ChatMessagesPane({
                     archivedCount={archivedCount}
                     onViewArchivedHistory={onViewArchivedHistory}
                     forceStill={isMessageStill(messageKey, pendingLeaveKey)}
-                    turnEditSummary={index === visibleMessages.length - 1 || (nextMessage && nextMessage.type !== 'assistant' && nextMessage.type !== 'tool') ? turnEditSummaries.get(index) : undefined}
+                    turnEditSummary={messageIndex === visibleMessages.length - 1 || (nextMessage && nextMessage.type !== 'assistant' && nextMessage.type !== 'tool') ? turnEditSummaries.get(messageIndex) : undefined}
                   />
                 </div>
               );
