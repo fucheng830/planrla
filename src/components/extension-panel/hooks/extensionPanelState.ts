@@ -8,11 +8,9 @@ export type StaticExtensionTabId =
   | 'browser'
   | 'kanban'
   | 'cron'
-  // REQ-060：工作台页面（原 rail 的 overview/inbox/workflow）移入扩展栏。
-  // 这些 tab 的内容是全功能工作台页面（非面板小件），渲染在 ExtensionPanel。
+  // REQ-060：工作台页面从 rail 移入扩展栏。
   | 'overview'
   | 'inbox'
-  | 'workflow'
   // REQ-060 续：后台任务入口从侧栏搜索旁移入扩展栏（定时后面）。
   // 该 tab 点击时由 ExtensionPanel 打开原 modal，面板本体不变。
   | 'backgroundTasks';
@@ -33,13 +31,6 @@ export type ExtensionPanelAction =
 export const initialExtensionPanelState: ExtensionPanelState = { isOpen: false, openTabs: [], activeTabId: null, fileProjects: {} };
 export const isProjectFileTab = (id: ExtensionTabId): id is ProjectFileTabId => id.startsWith('files:');
 
-// REQ-074（Archie 2026-12-06「研发流程看板去掉」）：入口已移除的静态 tab id。
-// ExtensionPanel TAB_META 已无 workflow 条目——若放行 open-tab，OverviewPage 的
-// 「进入研发流程」chip 会把无 meta 的 id 塞进 openTabs，页签条 t(meta!.labelKey) 崩溃，
-// 故 reducer 层对 hidden id 一律 no-op。状态机纯内存无持久化，刷新即收敛，无残留路径。
-// 恢复入口时把 workflow 加回 ExtensionPanel TAB_META 并从此处移除即可。
-const HIDDEN_TAB_IDS: ReadonlySet<StaticExtensionTabId> = new Set(['workflow']);
-
 function openTab(state: ExtensionPanelState, id: ExtensionTabId): ExtensionPanelState {
   return { ...state, isOpen: true, activeTabId: id, openTabs: state.openTabs.includes(id) ? state.openTabs : [...state.openTabs, id] };
 }
@@ -52,17 +43,6 @@ function closeTab(state: ExtensionPanelState, id: ExtensionTabId): ExtensionPane
 }
 
 export function extensionPanelReducer(state: ExtensionPanelState, action: ExtensionPanelAction): ExtensionPanelState {
-  // REQ-074：隐藏入口的 id 不参与打开/切换/激活（close-tab 不拦——残留态可清理）。
-  // close-panel/toggle-panel 无 id 字段，先确认再查集合。
-  const actionId = 'id' in action ? action.id : null;
-  if (
-    actionId !== null &&
-    !isProjectFileTab(actionId) &&
-    HIDDEN_TAB_IDS.has(actionId) &&
-    (action.type === 'open-tab' || action.type === 'toggle-tab' || action.type === 'activate-tab')
-  ) {
-    return state;
-  }
   switch (action.type) {
     case 'open-project': {
       const id: ProjectFileTabId = `files:${action.project.projectId}`;

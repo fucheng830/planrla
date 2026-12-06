@@ -124,7 +124,7 @@ function AppContentInner() {
     onCompletedSessionSeen: clearSessionCompleted,
   });
 
-  const handleOpenWorkbenchTab = useCallback((tab: 'overview' | 'inbox' | 'workflow' | 'schedule' | 'chat') => {
+  const handleOpenWorkbenchTab = useCallback((tab: 'overview' | 'inbox' | 'schedule' | 'chat') => {
     setActiveTab(tab);
     setSidebarOpen(false);
   }, [setActiveTab, setSidebarOpen]);

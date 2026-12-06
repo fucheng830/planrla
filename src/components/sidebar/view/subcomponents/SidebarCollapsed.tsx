@@ -4,13 +4,14 @@ import type { TFunction } from 'i18next';
 import type { AppTab } from '../../../../types/app';
 import type { SidebarSearchMode } from '../../types/types';
 import { WorkbenchRail } from '../../../workbench';
+
 import { getSidebarRailFooterItems, getSidebarRailItems } from './sidebarRailItems';
 import { resolveActiveRailId, resolveRailSelect } from './sidebarRailSelection';
 
 type SidebarCollapsedProps = {
   onExpand: () => void;
   onShowSettings: () => void;
-  onOpenWorkbenchTab?: (tab: 'overview' | 'inbox' | 'workflow' | 'schedule' | 'chat') => void;
+  onOpenWorkbenchTab?: (tab: 'overview' | 'inbox' | 'schedule' | 'chat') => void;
   activeTab: AppTab | undefined;
   searchMode: SidebarSearchMode;
   completedSessionsCount: number;

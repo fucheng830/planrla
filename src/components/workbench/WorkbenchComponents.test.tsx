@@ -9,7 +9,6 @@ import { getSidebarRailItems } from '../sidebar/view/subcomponents/sidebarRailIt
 import { isWorkbenchTab } from '../sidebar/view/subcomponents/sidebarRailLayout';
 
 import { SchedulePage } from './pages/SchedulePage';
-import { WORKFLOW_AGENT_ROWS, WORKFLOW_STAGES } from './pages/workflowModel';
 
 import {
   WorkbenchEmptyState,
@@ -38,22 +37,16 @@ test('sidebar rail includes workbench inbox and calendar entries', () => {
 
   assert.deepEqual(
     items.map((item) => item.id),
-    ['sessions', 'overview', 'inbox', 'workflow', 'kanban', 'schedule'],
+    ['sessions'],
   );
 });
 
 test('standalone workbench pages hide the project workspace panel', () => {
   assert.equal(isWorkbenchTab('overview'), true);
   assert.equal(isWorkbenchTab('inbox'), true);
-  assert.equal(isWorkbenchTab('workflow'), true);
   assert.equal(isWorkbenchTab('schedule'), true);
   assert.equal(isWorkbenchTab('chat'), false);
   assert.equal(isWorkbenchTab(undefined), false);
-});
-
-test('workflow model includes the five delivery stages and agent status rail', () => {
-  assert.deepEqual(WORKFLOW_STAGES, ['需求设计', '技术方案', '开工', '测试验证', '交付']);
-  assert.deepEqual(WORKFLOW_AGENT_ROWS.map((agent) => agent.name), ['Codex', 'Claude', 'Gemini', 'Cursor']);
 });
 
 test('SchedulePage keeps calendar landmarks and both task forms in the workbench shell', () => {

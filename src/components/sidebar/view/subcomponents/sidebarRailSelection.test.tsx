@@ -25,7 +25,6 @@ test('高亮不随侧栏模式变化:搜索框输入会话内容时仍是「会�
 test('工作台页高亮对应入口,「会话」不高亮', () => {
   assert.equal(resolveActiveRailId({ activeTab: 'overview', searchMode: 'projects' }), 'overview');
   assert.equal(resolveActiveRailId({ activeTab: 'inbox', searchMode: 'projects' }), 'inbox');
-  assert.equal(resolveActiveRailId({ activeTab: 'workflow', searchMode: 'projects' }), 'workflow');
   assert.equal(resolveActiveRailId({ activeTab: 'schedule', searchMode: 'projects' }), 'schedule');
 });
 
@@ -44,7 +43,6 @@ test('点「会话」只切回聊天页,不改侧栏模式', () => {
 test('点工作台入口打开对应页,不改侧栏模式', () => {
   assert.deepEqual(resolveRailSelect('overview'), { openTab: 'overview', searchMode: null });
   assert.deepEqual(resolveRailSelect('inbox'), { openTab: 'inbox', searchMode: null });
-  assert.deepEqual(resolveRailSelect('workflow'), { openTab: 'workflow', searchMode: null });
   assert.deepEqual(resolveRailSelect('schedule'), { openTab: 'schedule', searchMode: null });
 });
 
@@ -64,7 +62,7 @@ test('展开态与折叠态都不再直接调用 onSearchModeChange 切会话列
   }
 });
 
-test('折叠态侧栏:聊天页下「会话」高亮,工作台页下对应入口高亮', () => {
+test('折叠态侧栏仅聊天页高亮「会话」', () => {
   const t = ((key: string) => key) as never;
   const render = (activeTab: AppTab | undefined) => renderToStaticMarkup(
     <SidebarCollapsed
@@ -85,8 +83,8 @@ test('折叠态侧栏:聊天页下「会话」高亮,工作台页下对应入口
   };
   // rail 项的 label 是 i18n key;「会话」= search.modeSessions
   assert.equal(activeLabel(render('chat')), 'search.modeSessions');
-  assert.equal(activeLabel(render('overview')), 'common:tabs.overview');
-  assert.equal(activeLabel(render('schedule')), 'common:tabs.schedule');
+  assert.equal(activeLabel(render('overview')), null);
+  assert.equal(activeLabel(render('schedule')), null);
   assert.equal(activeLabel(render('git')), null);
 });
 

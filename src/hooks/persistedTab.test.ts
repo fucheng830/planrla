@@ -6,7 +6,6 @@ import { getWorkbenchPageStorageValue, isValidPersistedTab, parsePersistedTab } 
 test('workbench pages can be restored after reload', () => {
   assert.equal(isValidPersistedTab('overview'), true);
   assert.equal(isValidPersistedTab('inbox'), true);
-  assert.equal(isValidPersistedTab('workflow'), true);
   assert.equal(isValidPersistedTab('schedule'), true);
 });
 

@@ -1,4 +1,4 @@
-import { CalendarClock, Inbox, LayoutDashboard, Route, type LucideIcon } from 'lucide-react';
+import { CalendarClock, Inbox, LayoutDashboard, type LucideIcon } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -22,7 +22,7 @@ type MainContentTabSwitcherProps = {
 type BuiltInTab = {
   kind: 'builtin';
   /** Workbench pages replace the main area; the rest are extension-panel tabs. */
-  id: 'overview' | 'inbox' | 'workflow' | 'schedule' | ExtensionTabId;
+  id: 'overview' | 'inbox' | 'schedule' | ExtensionTabId;
   labelKey: string;
   icon: LucideIcon;
 };
@@ -56,15 +56,6 @@ const INBOX_TAB: BuiltInTab = {
   icon: Inbox,
 };
 
-// REQ-074（Archie 2026-12-06「研发流程看板去掉」）：顶栏快捷按钮入口移除，代码保留。
-// 需要恢复时把 WORKFLOW_TAB 加回下方 builtInTabs 数组即可。
-const WORKFLOW_TAB: BuiltInTab = {
-  kind: 'builtin',
-  id: 'workflow',
-  labelKey: 'common:tabs.workflow',
-  icon: Route,
-};
-
 const CRON_TAB: BuiltInTab = {
   kind: 'builtin',
   id: 'cron',
@@ -81,7 +72,7 @@ export default function MainContentTabSwitcher({
   const { t } = useTranslation();
   const { plugins } = usePlugins();
 
-  // REQ-074：WORKFLOW_TAB（研发流程）入口移除，仅保留 总览/消息盒子/定时。
+  // 工作台快捷入口保留总览、消息盒子与定时任务。
   const builtInTabs: BuiltInTab[] = [OVERVIEW_TAB, INBOX_TAB, CRON_TAB];
 
   const pluginTabs: PluginTab[] = plugins

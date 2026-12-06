@@ -28,7 +28,6 @@
     "backgroundTasks": "Background Tasks",
     "overview": "Overview",
     "inbox": "Inbox",
-    "workflow": "Delivery",
     "schedule": "Calendar"
   },
   "compaction": {

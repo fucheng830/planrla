@@ -11,7 +11,6 @@ import { BackgroundTasksContent } from '../../background-tasks/view/BackgroundTa
 import ErrorBoundary from '../../main-content/view/ErrorBoundary';
 import { OverviewPage } from '../../workbench/pages/OverviewPage';
 import { InboxPage } from '../../workbench/pages/InboxPage';
-import { WorkflowPage } from '../../workbench/pages/WorkflowPage';
 import type { Project } from '../../../types/app';
 import type { SettingsMainTab } from '../../settings/types/types';
 import type { ExtensionTabId, StaticExtensionTabId } from '../hooks/useExtensionPanel';
@@ -22,7 +21,7 @@ import { createReviewFileOpenHandler, type ExtensionFileOpenOptions } from './su
 
 type ExtensionPanelProps = {
   selectedProject: Project;
-  /** All projects (OverviewPage/WorkflowPage project pickers). */
+  /** All projects used by the overview page. */
   projects: Project[];
   onFileOpen?: (filePath: string, options?: ExtensionFileOpenOptions) => void;
   onShowSettings?: (tab?: SettingsMainTab) => void;
@@ -42,9 +41,7 @@ type ExtensionPanelProps = {
   onClose: () => void;
 };
 
-// REQ-074：workflow 入口隐藏但仍留在 StaticExtensionTabId 联合（渲染分支/WorkflowPage
-// 保留防恢复）——TAB_META 用 Exclude 缺省该键,其余键保持全键约束。
-const TAB_META: Record<Exclude<StaticExtensionTabId, 'workflow'>, { labelKey: string; icon: typeof FileText }> = {
+const TAB_META: Record<StaticExtensionTabId, { labelKey: string; icon: typeof FileText }> = {
   markdown: { labelKey: 'extensionPanel.tabs.markdown', icon: FileText },
   review: { labelKey: 'extensionPanel.tabs.review', icon: GitBranch },
   browser: { labelKey: 'extensionPanel.tabs.browser', icon: Globe },
@@ -56,11 +53,6 @@ const TAB_META: Record<Exclude<StaticExtensionTabId, 'workflow'>, { labelKey: st
   backgroundTasks: { labelKey: 'tabs.backgroundTasks', icon: Activity },
   // REQ-059 验收后隐藏 browserUse（智能体浏览器会话）入口——功能代码保留，
   // 需要恢复时把 browserUse 加回 TAB_META 即可。
-  // REQ-074（Archie 2026-12-06「研发流程看板去掉」）：workflow 页签入口移除——
-  // TAB_META 无条目则页签条/「+」菜单/空态入口均不再出现；下方 activeTabId === 'workflow'
-  // 渲染分支与 WorkflowPage 保留（防后续恢复）。reducer 侧 HIDDEN_TAB_IDS 守卫
-  // 拦截总览页「进入研发流程」chip 的 onOpenTab('workflow')（见 extensionPanelState.ts）。
-  // 需要恢复时把 workflow 加回 TAB_META 并撤掉 HIDDEN_TAB_IDS 守卫即可。
 };
 
 const MIN_PANEL_WIDTH = 300;
@@ -165,9 +157,7 @@ export default function ExtensionPanel({
         <div className="flex items-stretch border-b border-workbench-border">
           {openTabs.map((tabId) => {
             const fileProject = isProjectFileTab(tabId) ? fileProjects[tabId] : undefined;
-            // REQ-074：workflow 已从 TAB_META 移除（reducer 守卫挡住新建路径），
-            // 无 meta 的残留 id 渲染为无图标页签而不是崩溃。
-            const meta = fileProject ? undefined : (TAB_META as Record<string, { labelKey: string; icon: typeof FileText } | undefined>)[tabId];
+            const meta = isProjectFileTab(tabId) ? undefined : TAB_META[tabId];
             const isActive = tabId === activeTabId;
             const label = fileProject ? fileProject.displayName : (meta ? t(meta.labelKey) : tabId);
             const Icon = fileProject ? Folder : (meta?.icon ?? Folder);
@@ -286,7 +276,7 @@ export default function ExtensionPanel({
               <OverviewPage
                 project={selectedProject}
                 projects={projects}
-                onOpenWorkflow={() => onOpenTab('workflow')}
+                onOpenBoard={() => onOpenTab('kanban')}
                 onOpenInbox={() => onOpenTab('inbox')}
               />
             </ErrorBoundary>
@@ -299,14 +289,6 @@ export default function ExtensionPanel({
             </ErrorBoundary>
           </div>
         )}
-        {activeTabId === 'workflow' && (
-          <div className="h-full overflow-y-auto">
-            <ErrorBoundary showDetails>
-              <WorkflowPage projectName={selectedProject.displayName} projects={projects} />
-            </ErrorBoundary>
-          </div>
-        )}
-
         {/* Per-project file trees — each open tab keeps its FileTree mounted so
             expanded dirs/search/scroll survive tab switches. */}
         {openTabs.filter(isProjectFileTab).map((tabId) => {

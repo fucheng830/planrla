@@ -47,7 +47,7 @@ function getTabTitle(activeTab: AppTab, t: (key: string) => string, pluginDispla
     return t('tabs.git');
   }
 
-  if (activeTab === 'overview' || activeTab === 'inbox' || activeTab === 'workflow' || activeTab === 'schedule') {
+  if (activeTab === 'overview' || activeTab === 'inbox' || activeTab === 'schedule') {
     return t(`tabs.${activeTab}`);
   }
 
@@ -90,7 +90,7 @@ export default function MainContentTitle({
 
   const showSessionIcon = activeTab === 'chat' && Boolean(selectedSession);
   const showChatNewSession = activeTab === 'chat' && !selectedSession;
-  const isWorkbenchTitle = activeTab === 'overview' || activeTab === 'inbox' || activeTab === 'workflow' || activeTab === 'schedule';
+  const isWorkbenchTitle = activeTab === 'overview' || activeTab === 'inbox' || activeTab === 'schedule';
 
   const subtitle = (
     <div className="flex min-w-0 items-center gap-1.5 text-[11px] leading-tight text-workbench-subtle">

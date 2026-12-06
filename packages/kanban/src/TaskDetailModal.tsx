@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useKanban } from './KanbanContext';
 import { AuxBadges, statusStyle } from './badges';
 import { kanbanApi } from './api';
+import { DeliverablePanel } from './DeliverablePanel';
 import GitDiffViewer from './GitDiffViewer';
 import type { PendingAskUserQuestion, StageRun, Task, TaskDiffResult, TaskEvent } from './types';
 
@@ -280,6 +281,9 @@ export function TaskDetailModal({
             <div className="text-xs text-muted-foreground">{stageLabel}</div>
           )}
           <AuxBadges flags={task.auxFlags} />
+          {task.status === 'success' && task.worktreeBranch && (
+            <DeliverablePanel task={task} onClose={onClose} onChanged={refresh} />
+          )}
           {task.auxFlags.sessionError && (
             <div className="rounded bg-destructive/10 p-2 font-mono text-xs text-destructive">
               {task.auxFlags.sessionError}

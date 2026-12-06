@@ -5,7 +5,6 @@ export const PERSISTED_TABS: ReadonlySet<string> = new Set([
   'git',
   'overview',
   'inbox',
-  'workflow',
   'schedule',
 ]);
 
@@ -14,7 +13,7 @@ export function isValidPersistedTab(tab: string): boolean {
 }
 
 export function getWorkbenchPageStorageValue(tab: string): `workbench:${string}` | null {
-  return tab === 'overview' || tab === 'inbox' || tab === 'workflow' || tab === 'schedule'
+  return tab === 'overview' || tab === 'inbox' || tab === 'schedule'
     ? (`workbench:${tab}` as const)
     : null;
 }
@@ -23,7 +22,7 @@ export function parsePersistedTab(stored: string | null | undefined): string | n
   if (!stored) return null;
   if (stored.startsWith('workbench:')) {
     const page = stored.slice('workbench:'.length);
-    return page === 'overview' || page === 'inbox' || page === 'workflow' || page === 'schedule'
+    return page === 'overview' || page === 'inbox' || page === 'schedule'
       ? page
       : null;
   }

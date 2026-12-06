@@ -219,8 +219,7 @@ function MainContent({
             </div>
           )}
 
-          {/* REQ-060：overview/inbox/workflow/schedule 工作台页面已移入右侧扩展栏
-              （ExtensionPanel 渲染），主区不再承载全屏工作台页。 */}
+          {/* REQ-060：overview/inbox/schedule 工作台页面由右侧扩展栏渲染。 */}
 
         </div>
 
