@@ -7,6 +7,7 @@ import type { AppTab } from '../../../../types/app';
 import type { ExtensionTabId } from '../../../extension-panel/hooks/useExtensionPanel';
 import { usePlugins } from '../../../../contexts/PluginsContext';
 import PluginIcon from '../../../plugins/view/PluginIcon';
+
 import { getWorkbenchPageTarget } from './mainContentTabSwitcherModel';
 
 type MainContentTabSwitcherProps = {
@@ -55,6 +56,8 @@ const INBOX_TAB: BuiltInTab = {
   icon: Inbox,
 };
 
+// REQ-074（Archie 2026-12-06「研发流程看板去掉」）：顶栏快捷按钮入口移除，代码保留。
+// 需要恢复时把 WORKFLOW_TAB 加回下方 builtInTabs 数组即可。
 const WORKFLOW_TAB: BuiltInTab = {
   kind: 'builtin',
   id: 'workflow',
@@ -78,7 +81,8 @@ export default function MainContentTabSwitcher({
   const { t } = useTranslation();
   const { plugins } = usePlugins();
 
-  const builtInTabs: BuiltInTab[] = [OVERVIEW_TAB, INBOX_TAB, WORKFLOW_TAB, CRON_TAB];
+  // REQ-074：WORKFLOW_TAB（研发流程）入口移除，仅保留 总览/消息盒子/定时。
+  const builtInTabs: BuiltInTab[] = [OVERVIEW_TAB, INBOX_TAB, CRON_TAB];
 
   const pluginTabs: PluginTab[] = plugins
     .filter((p) => p.enabled)

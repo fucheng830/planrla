@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Activity, CalendarClock, FileText, Folder, GitBranch, Globe, Inbox, KanbanSquare, LayoutDashboard, Plus, Route, X } from 'lucide-react';
+import { Activity, CalendarClock, FileText, Folder, GitBranch, Globe, Inbox, KanbanSquare, LayoutDashboard, Plus, X } from 'lucide-react';
 import { KanbanPanel } from '@planrla/kanban';
 import { CronPromptsPanel } from '@planrla/scheduler';
 
@@ -42,7 +42,9 @@ type ExtensionPanelProps = {
   onClose: () => void;
 };
 
-const TAB_META: Record<StaticExtensionTabId, { labelKey: string; icon: typeof FileText }> = {
+// REQ-074：workflow 入口隐藏但仍留在 StaticExtensionTabId 联合（渲染分支/WorkflowPage
+// 保留防恢复）——TAB_META 用 Exclude 缺省该键,其余键保持全键约束。
+const TAB_META: Record<Exclude<StaticExtensionTabId, 'workflow'>, { labelKey: string; icon: typeof FileText }> = {
   markdown: { labelKey: 'extensionPanel.tabs.markdown', icon: FileText },
   review: { labelKey: 'extensionPanel.tabs.review', icon: GitBranch },
   browser: { labelKey: 'extensionPanel.tabs.browser', icon: Globe },
@@ -51,10 +53,14 @@ const TAB_META: Record<StaticExtensionTabId, { labelKey: string; icon: typeof Fi
   // REQ-060：工作台页面从 rail 移入扩展栏（Archie 2026-12-01）
   overview: { labelKey: 'common:tabs.overview', icon: LayoutDashboard },
   inbox: { labelKey: 'common:tabs.inbox', icon: Inbox },
-  workflow: { labelKey: 'common:tabs.workflow', icon: Route },
   backgroundTasks: { labelKey: 'tabs.backgroundTasks', icon: Activity },
   // REQ-059 验收后隐藏 browserUse（智能体浏览器会话）入口——功能代码保留，
   // 需要恢复时把 browserUse 加回 TAB_META 即可。
+  // REQ-074（Archie 2026-12-06「研发流程看板去掉」）：workflow 页签入口移除——
+  // TAB_META 无条目则页签条/「+」菜单/空态入口均不再出现；下方 activeTabId === 'workflow'
+  // 渲染分支与 WorkflowPage 保留（防后续恢复）。reducer 侧 HIDDEN_TAB_IDS 守卫
+  // 拦截总览页「进入研发流程」chip 的 onOpenTab('workflow')（见 extensionPanelState.ts）。
+  // 需要恢复时把 workflow 加回 TAB_META 并撤掉 HIDDEN_TAB_IDS 守卫即可。
 };
 
 const MIN_PANEL_WIDTH = 300;
@@ -159,10 +165,12 @@ export default function ExtensionPanel({
         <div className="flex items-stretch border-b border-workbench-border">
           {openTabs.map((tabId) => {
             const fileProject = isProjectFileTab(tabId) ? fileProjects[tabId] : undefined;
-            const meta = fileProject ? undefined : TAB_META[tabId as StaticExtensionTabId];
+            // REQ-074：workflow 已从 TAB_META 移除（reducer 守卫挡住新建路径），
+            // 无 meta 的残留 id 渲染为无图标页签而不是崩溃。
+            const meta = fileProject ? undefined : (TAB_META as Record<string, { labelKey: string; icon: typeof FileText } | undefined>)[tabId];
             const isActive = tabId === activeTabId;
-            const label = fileProject ? fileProject.displayName : t(meta!.labelKey);
-            const Icon = fileProject ? Folder : meta!.icon;
+            const label = fileProject ? fileProject.displayName : (meta ? t(meta.labelKey) : tabId);
+            const Icon = fileProject ? Folder : (meta?.icon ?? Folder);
             return (
               <div
                 key={tabId}
@@ -196,7 +204,7 @@ export default function ExtensionPanel({
             </button>
             {newTabMenuOpen && (
               <div className="absolute right-0 top-full z-30 mt-1 min-w-36 rounded-md border border-workbench-border bg-workbench-raised p-1 shadow-lg">
-                {(Object.keys(TAB_META) as StaticExtensionTabId[]).map((id) => {
+                {(Object.keys(TAB_META) as (keyof typeof TAB_META)[]).map((id) => {
                   const meta = TAB_META[id];
                   return (
                     <button
@@ -229,7 +237,7 @@ export default function ExtensionPanel({
         {/* Empty state — clickable entry points */}
         {activeTabId === null && (
           <div className="flex h-full flex-col items-center justify-center gap-6 p-6">
-            {(Object.keys(TAB_META) as StaticExtensionTabId[]).map((id) => {
+            {(Object.keys(TAB_META) as (keyof typeof TAB_META)[]).map((id) => {
               const meta = TAB_META[id];
               return (
                 <button
