@@ -196,9 +196,9 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
         </div>
       ) : message.type === 'user' ? (
         /* User message bubble on the right */
-        <div className="flex w-full justify-end">
+        <div className="flex w-full flex-col items-end">
           {/* Codex 用户气泡:浅蓝底 + 右上角小圆角(方向指示),轻阴影 */}
-          <div className="group max-w-[85%] rounded-2xl rounded-tr-md bg-[hsl(var(--traj-user)/0.14)] px-4 py-2.5 text-workbench-ink shadow-sm sm:max-w-xl">
+          <div className="max-w-[85%] rounded-2xl rounded-tr-md bg-[hsl(var(--traj-user)/0.14)] px-4 py-2 text-workbench-ink shadow-sm sm:max-w-xl">
             <div dir="auto" className="whitespace-pre-wrap break-words text-sm">{String(message.content || '')}</div>
             {message.images && message.images.length > 0 && (
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -213,26 +213,26 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
                 ))}
               </div>
             )}
-            {/* User bubble meta: copy / fork / time on one line, all hover-revealed
-                (same pattern as the assistant turn-end meta row). */}
-            <div className="mt-1 flex items-center justify-end gap-1 text-xs text-workbench-subtle">
-              <span className="flex items-center gap-1 opacity-0 transition-opacity group-hover/msg:opacity-100">
-                {shouldShowUserCopyControl && (
-                  <MessageCopyControl content={userCopyContent} messageType="user" />
-                )}
-                {canForkAtMessage && onForkAtMessage && (
-                  <button
-                    type="button"
-                    onClick={onForkAtMessage}
-                    title={t('messageActions.forkFromHere', { defaultValue: 'Fork from here' })}
-                    className="flex items-center rounded px-1 py-0.5 hover:text-workbench-accent"
-                  >
-                    <GitBranch className="h-3 w-3" />
-                  </button>
-                )}
-                <span>{formattedTime}</span>
-              </span>
-            </div>
+          </div>
+          {/* User bubble meta: copy / fork / time on one line, all hover-revealed
+              (same pattern as the assistant turn-end meta row). */}
+          <div className="mt-0.5 flex items-center justify-end gap-1 text-xs text-workbench-subtle">
+            <span className="flex items-center gap-1 opacity-0 transition-opacity group-hover/msg:opacity-100">
+              {shouldShowUserCopyControl && (
+                <MessageCopyControl content={userCopyContent} messageType="user" />
+              )}
+              {canForkAtMessage && onForkAtMessage && (
+                <button
+                  type="button"
+                  onClick={onForkAtMessage}
+                  title={t('messageActions.forkFromHere', { defaultValue: 'Fork from here' })}
+                  className="flex items-center rounded px-1 py-0.5 hover:text-workbench-accent"
+                >
+                  <GitBranch className="h-3 w-3" />
+                </button>
+              )}
+              <span>{formattedTime}</span>
+            </span>
           </div>
         </div>
       ) : message.isTaskNotification ? (
