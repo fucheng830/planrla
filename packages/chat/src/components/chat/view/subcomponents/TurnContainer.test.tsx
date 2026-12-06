@@ -48,7 +48,8 @@ const containerModulePromise: Promise<TurnContainerModule | null> = import(
 async function getContainer(): Promise<TurnContainerModule> {
   await i18nReady;
   const module = await containerModulePromise;
-  assert.ok(module?.TurnContainer, 'TurnContainer export expected');
+  if (!module) throw new Error('TurnContainer module failed to load');
+  assert.ok(module.TurnContainer, 'TurnContainer export expected');
   return module;
 }
 
@@ -198,7 +199,8 @@ test('processing turns keep tool groups visible while the run is active', async 
 test('manually expanded group renders its child rows', async () => {
   const turn = await makeTurn();
   const read = turn.items.find((item) => item.kind === 'toolGroup' && item.group.category === 'read');
-  assert.ok(read && read.kind === 'toolGroup');
+  if (!read) throw new Error('read tool group expected');
+  if (read.kind !== 'toolGroup') throw new Error('read tool group expected');
   const key = `read:${String(read.group.messages[0]?.toolId ?? read.group.messages.length)}`;
   const html = await renderTurn(turn, { expandedGroupKeys: new Set([key]) });
   assert.match(html, /turn-group-body/);
