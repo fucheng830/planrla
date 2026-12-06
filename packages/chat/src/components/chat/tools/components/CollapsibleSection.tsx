@@ -29,14 +29,14 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
   dotColor,
 }) => {
   const headerBase =
-    'flex select-none items-center gap-2 border-b border-border bg-muted/50 px-3 py-2 text-xs transition-colors';
+    'flex select-none items-center gap-[9px] border-b border-border bg-card px-3 py-2 text-[13px] transition-colors';
   // Codex 编辑卡语言:edit 类工具卡用浮起卡片,头部不带灰底,标题加重
   const isEditCard = toolName === 'Edit' || toolName === 'Write' || toolName === 'ApplyPatch';
   const cardClass = isEditCard
-    ? 'group/section overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_3px_hsl(0_0%_0%/0.06),0_4px_16px_hsl(0_0%_0%/0.05)]'
-    : 'group/section overflow-hidden rounded-lg border border-border bg-card shadow-sm';
+    ? 'group/section overflow-hidden rounded-[10px] border border-border bg-card shadow-[0_1px_3px_hsl(0_0%_0%/0.06),0_4px_16px_hsl(0_0%_0%/0.05)]'
+    : 'group/section overflow-hidden rounded-[10px] border border-border bg-card shadow-sm';
   const editHeaderBase =
-    'flex select-none items-center gap-2 border-b border-border px-3 py-2.5 text-xs transition-colors';
+    'flex select-none items-center gap-[9px] border-b border-border px-3 py-2 text-[13px] transition-colors';
   const dot = dotColor ? (
     <span className={`h-2 w-2 flex-shrink-0 rounded-full ${dotColor}`} />
   ) : null;
@@ -65,10 +65,10 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           ) : (
             <>
               {toolName && (
-                <span className="flex-shrink-0 font-medium text-muted-foreground">{toolName}</span>
+                <span className="flex-shrink-0 font-mono text-xs font-semibold text-muted-foreground">{toolName}</span>
               )}
               {toolName && (
-                <span className="flex-shrink-0 text-[10px] text-muted-foreground/40">/</span>
+                <span className="flex-shrink-0 text-xs text-muted-foreground/40">/</span>
               )}
             </>
           )}
@@ -78,7 +78,7 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
               'flex-1 truncate text-left transition-colors',
               isEditCard
                 ? 'font-semibold text-foreground hover:text-primary'
-                : 'font-mono text-primary hover:text-primary/80 hover:underline',
+                : 'text-xs text-muted-foreground hover:text-primary hover:underline',
             )}
           >
             {title}
@@ -90,12 +90,12 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
         <CollapsibleTrigger className={`${headerBase} w-full hover:bg-muted hover:text-foreground`}>
           {dot}
           {toolName && (
-            <span className="flex-shrink-0 font-medium">{toolName}</span>
+            <span className="flex-shrink-0 font-mono text-xs font-semibold text-muted-foreground">{toolName}</span>
           )}
           {toolName && (
-            <span className="flex-shrink-0 text-[10px] text-muted-foreground/40">/</span>
+            <span className="flex-shrink-0 text-xs text-muted-foreground/40">/</span>
           )}
-          <span className="flex-1 truncate text-left">{title}</span>
+          <span className="flex-1 truncate text-left text-xs text-muted-foreground">{title}</span>
           {badge && <span className="ml-auto flex-shrink-0">{badge}</span>}
           {action && <span className="ml-1 flex-shrink-0">{action}</span>}
           <svg

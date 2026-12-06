@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FileText, Search, Terminal, type LucideIcon } from 'lucide-react';
 import { copyTextToClipboard } from '../../../../utils/clipboard';
 import { ToolStatusBadge } from './ToolStatusBadge';
 import type { ToolStatus } from './ToolStatusBadge';
@@ -44,21 +45,35 @@ const dotColorMap: Record<string, string> = {
   default: 'bg-border',
 };
 
+const categoryIconMap: Record<string, LucideIcon> = {
+  read: FileText,
+  search: Search,
+  bash: Terminal,
+};
+
+const ToolIconBadge: React.FC<{ icon: LucideIcon }> = ({ icon: Icon }) => (
+  <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-[5px] bg-primary/10 text-primary">
+    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+  </span>
+);
+
 const CardShell: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
-  <div className={`group my-2 overflow-hidden rounded-lg border border-border bg-card shadow-sm ${className}`}>
+  <div className={`group my-2 overflow-hidden rounded-[10px] border border-border bg-card shadow-sm ${className}`}>
     {children}
   </div>
 );
 
-const CardHeader: React.FC<{ dotColor?: string; toolName: string; label?: string; children?: React.ReactNode }> = ({
+const CardHeader: React.FC<{ dotColor?: string; icon: LucideIcon; toolName: string; label?: string; children?: React.ReactNode }> = ({
   dotColor,
+  icon,
   toolName,
   label,
   children,
 }) => (
-  <div className="flex items-center gap-2 border-b border-border bg-muted/50 px-3 py-2 text-xs">
+  <div className="flex items-center gap-[9px] border-b border-border bg-card px-3 py-2 text-[13px]">
+    <ToolIconBadge icon={icon} />
     {dotColor && <span className={`h-2 w-2 flex-shrink-0 rounded-full ${dotColor}`} />}
-    <span className="flex-shrink-0 font-medium text-muted-foreground">{label || toolName}</span>
+    <span className="flex-shrink-0 font-mono text-xs font-semibold text-muted-foreground">{label || toolName}</span>
     {children}
   </div>
 );
@@ -76,7 +91,6 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   action = 'none',
   onAction,
   style,
-  wrapText = false,
   colorScheme = {
     primary: 'text-foreground',
     secondary: 'text-muted-foreground',
@@ -111,6 +125,9 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   };
 
   const dotColor = dotColorMap[category || 'default'] || dotColorMap.default;
+  const CategoryIcon = icon === 'terminal'
+    ? Terminal
+    : categoryIconMap[category || ''] || FileText;
 
   const renderCopyButton = () => (
     <button
@@ -135,7 +152,7 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   if (isTerminal) {
     return (
       <CardShell>
-        <CardHeader dotColor={dotColor} toolName={toolName} label={displayLabel}>
+        <CardHeader dotColor={dotColor} icon={CategoryIcon} toolName={toolName} label={displayLabel}>
           {status && <ToolStatusBadge status={status} className="ml-auto" />}
           {action === 'copy' && renderCopyButton()}
         </CardHeader>
@@ -166,13 +183,14 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
     const displayName = value.split('/').pop() || value;
     return (
       <CardShell>
-        <div className="flex items-center gap-2 px-3 py-2 text-xs">
+        <div className="flex items-center gap-[9px] px-3 py-2 text-[13px]">
+          <ToolIconBadge icon={CategoryIcon} />
           <span className={`h-2 w-2 flex-shrink-0 rounded-full ${dotColor}`} />
-          <span className="flex-shrink-0 font-medium text-muted-foreground">{displayLabel}</span>
-          <span className="text-[10px] text-muted-foreground/40">/</span>
+          <span className="flex-shrink-0 font-mono text-xs font-semibold text-muted-foreground">{displayLabel}</span>
+          <span className="text-xs text-muted-foreground/40">/</span>
           <button
             onClick={handleAction}
-            className="flex-1 truncate text-left font-mono text-xs text-primary transition-colors hover:text-primary/80 hover:underline"
+            className="min-w-0 flex-1 truncate text-left text-xs text-muted-foreground transition-colors hover:text-primary hover:underline"
             title={value}
           >
             {displayName}
@@ -187,15 +205,16 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   if (action === 'jump-to-results') {
     return (
       <CardShell>
-        <div className="flex items-center gap-2 px-3 py-2 text-xs">
+        <div className="flex items-center gap-[9px] px-3 py-2 text-[13px]">
+          <ToolIconBadge icon={CategoryIcon} />
           <span className={`h-2 w-2 flex-shrink-0 rounded-full ${dotColor}`} />
-          <span className="flex-shrink-0 font-medium text-muted-foreground">{displayLabel}</span>
-          <span className="text-[10px] text-muted-foreground/40">/</span>
-          <span className={`min-w-0 flex-1 truncate font-mono text-xs ${colorScheme.primary}`}>
+          <span className="flex-shrink-0 font-mono text-xs font-semibold text-muted-foreground">{displayLabel}</span>
+          <span className="text-xs text-muted-foreground/40">/</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={value}>
             {value}
           </span>
           {secondary && (
-            <span className="flex-shrink-0 text-[11px] italic text-muted-foreground/60">
+            <span className="flex-shrink-0 text-xs italic text-muted-foreground/60">
               {secondary}
             </span>
           )}
@@ -218,22 +237,23 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   // Default one-line style
   return (
     <CardShell>
-      <div className={`flex items-center gap-2 px-3 py-2 text-xs ${colorScheme.background || ''}`}>
+      <div className={`flex items-center gap-[9px] px-3 py-2 text-[13px] ${colorScheme.background || ''}`}>
+        <ToolIconBadge icon={CategoryIcon} />
         <span className={`h-2 w-2 flex-shrink-0 rounded-full ${dotColor}`} />
-        {icon && icon !== 'terminal' && (
-          <span className={`${colorScheme.icon} flex-shrink-0 text-xs`}>{icon}</span>
+        {(label || toolName) && (
+          <span className="flex-shrink-0 font-mono text-xs font-semibold text-muted-foreground">{label || toolName}</span>
         )}
-        {!icon && (label || toolName) && (
-          <span className="flex-shrink-0 font-medium text-muted-foreground">{displayLabel}</span>
+        {(label || toolName) && (
+          <span className="flex-shrink-0 font-mono text-xs font-semibold text-muted-foreground">{displayLabel}</span>
         )}
-        {(icon || label || toolName) && (
-          <span className="text-[10px] text-muted-foreground/40">/</span>
+        {(label || toolName) && (
+          <span className="text-xs text-muted-foreground/40">/</span>
         )}
-        <span className={`font-mono text-xs ${wrapText ? 'whitespace-pre-wrap break-all' : 'truncate'} min-w-0 flex-1 ${colorScheme.primary}`}>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={value}>
           {value}
         </span>
         {secondary && (
-          <span className={`flex-shrink-0 text-[11px] ${colorScheme.secondary} italic`}>
+          <span className={`flex-shrink-0 text-xs ${colorScheme.secondary} italic`}>
             {secondary}
           </span>
         )}
