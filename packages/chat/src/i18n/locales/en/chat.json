@@ -108,6 +108,7 @@
   },
   "interactive": {
     "title": "Interactive Prompt",
+    "history": "Previous interaction",
     "needsInput": "Claude needs your input",
     "selectAll": "Select all that apply",
     "other": "Other...",

@@ -90,6 +90,7 @@
   },
   "interactive": {
     "title": "交互式提示",
+    "history": "历史交互",
     "needsInput": "Claude 需要你的输入",
     "selectAll": "可多选",
     "other": "其他...",

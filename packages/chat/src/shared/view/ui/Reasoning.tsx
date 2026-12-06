@@ -162,7 +162,7 @@ export const ReasoningTrigger = React.memo<ReasoningTriggerProps>(
     return (
       <CollapsibleTrigger
         className={cn(
-          'flex w-full items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground',
+          'inline-flex w-fit items-center gap-[7px] rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground',
           className
         )}
         {...props}
@@ -205,7 +205,7 @@ export interface ReasoningContentProps extends React.HTMLAttributes<HTMLDivEleme
 export const ReasoningContent = React.memo<ReasoningContentProps>(
   ({ className, children, ...props }) => (
     <CollapsibleContent
-      className={cn('mt-4 text-sm text-muted-foreground', className)}
+      className={cn('mt-1.5 border-l-2 border-primary/35 px-3 py-2 text-[13px] text-muted-foreground', className)}
       {...props}
     >
       {children}
