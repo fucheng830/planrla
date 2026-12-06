@@ -432,16 +432,31 @@ export function CronPromptsPanel({ isVisible, onOpenSession }: { isVisible: bool
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : tasks.length === 0 ? (
+          // REQ-074 空态引导卡:图标+标题说明之外,给直达 openCreate 的主按钮与典型用例,
+          // 用户零思考知道下一步（文案 key 与宿主 i18n cronPanel.json 双语同步）。
           <div className="rounded-xl border border-dashed border-border py-14 text-center">
             <Clock className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" />
             <p className="text-sm font-medium text-foreground">还没有定时任务</p>
             <p className="mt-1 text-xs text-muted-foreground">
               按计划定时让智能体执行 prompt,每次运行生成一个新会话。
             </p>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="mx-auto mt-5 flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              新建定时任务
+            </button>
+            {/* cronEmptyExample: zh-CN「例:每天 06:00 自动汇总昨日工作生成日报」/ en 见 cronPanel.json */}
+            <p className="mt-3 text-[11px] text-muted-foreground/80">
+              例:每天 06:00 自动汇总昨日工作生成日报
+            </p>
           </div>
         ) : (
           <div className="space-y-3">
             {tasks.map((task) => (
+              // REQ-074 任务卡三层信息层级:行一名称+启停开关;行二富描述+徽标;行三统计+图标操作组。
               <div
                 key={task.id}
                 className={cn(
@@ -450,24 +465,14 @@ export function CronPromptsPanel({ isVisible, onOpenSession }: { isVisible: bool
                   busyId === task.id && 'opacity-50',
                 )}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-foreground">{task.name}</span>
-                      <span className="rounded bg-muted px-1.5 py-px font-mono text-[10px] text-muted-foreground">
-                        {task.cronExpression}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {describeCronRich(task.cronExpression)} · {task.provider} · {task.projectPath}
-                    </p>
-                  </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="truncate text-sm font-semibold text-foreground">{task.name}</span>
                   <button
                     type="button"
                     disabled={busyId === task.id}
                     onClick={() => void toggle(task)}
                     className={cn(
-                      'flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors',
+                      'flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors',
                       task.enabled
                         ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20'
                         : 'bg-muted text-muted-foreground hover:bg-muted/60',
@@ -477,6 +482,18 @@ export function CronPromptsPanel({ isVisible, onOpenSession }: { isVisible: bool
                     <Power className="h-3 w-3" />
                     {task.enabled ? '已启用' : '已禁用'}
                   </button>
+                </div>
+
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">
+                    {describeCronRich(task.cronExpression)}
+                  </span>
+                  <span className="rounded bg-muted px-1.5 py-px text-[11px] text-muted-foreground">
+                    {task.provider}
+                  </span>
+                  <span className="max-w-[220px] truncate rounded bg-muted px-1.5 py-px text-[11px] text-muted-foreground">
+                    {task.projectPath}
+                  </span>
                 </div>
 
                 <p className="mt-2 line-clamp-2 rounded-md bg-muted/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
@@ -503,18 +520,17 @@ export function CronPromptsPanel({ isVisible, onOpenSession }: { isVisible: bool
                       )}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-0.5">
                     <button
                       type="button"
                       disabled={busyId === task.id}
                       onClick={() => void runNow(task)}
-                      className="flex h-7 items-center gap-1 rounded px-2 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                      className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
                       title="立即运行一次"
                     >
                       {busyId === task.id
                         ? <Loader2 className="h-3 w-3 animate-spin" />
                         : <Play className="h-3 w-3" />}
-                      立即运行
                     </button>
                     <button
                       type="button"
