@@ -121,6 +121,25 @@ export const projectsDb = {
         return row ?? null;
     },
 
+    /** Read-only project lookup for provider sync; archived or unknown paths are not registered. */
+    getActiveProjectPath(projectPath: string): ProjectRepositoryRow | null {
+        const db = getConnection();
+        const normalizedProjectPath = normalizeProjectPath(projectPath);
+        const isWindowsDrivePath = /^[a-zA-Z]:[\\/]/.test(normalizedProjectPath);
+        const pathPredicate = isWindowsDrivePath
+            ? 'LOWER(project_path) = LOWER(?)'
+            : 'project_path = ?';
+        const row = db.prepare(`
+            SELECT project_id, project_path, custom_project_name, isStarred, isArchived, main_agent_session_id
+            FROM projects
+            WHERE ${pathPredicate} AND isArchived = 0
+            ORDER BY rowid ASC
+            LIMIT 1
+        `).get(normalizedProjectPath) as ProjectRepositoryRow | undefined;
+
+        return row ?? null;
+    },
+
     getProjectById(projectId: string): ProjectRepositoryRow | null {
         const db = getConnection();
         const row = db.prepare(`

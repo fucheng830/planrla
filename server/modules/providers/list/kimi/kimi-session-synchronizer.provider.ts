@@ -60,8 +60,7 @@ export class KimiSessionSynchronizer implements IProviderSessionSynchronizer {
         }
       }
 
-      this.upsertSession(parsed);
-      processed += 1;
+      if (this.upsertSession(parsed)) processed += 1;
     }
 
     return processed;

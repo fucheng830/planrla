@@ -86,7 +86,7 @@ npm run build
 npm start
 ```
 
-打开 `http://localhost:3001`，系统会自动发现所有现有会话。
+打开 `http://localhost:3001` 后，系统会自动同步已手动添加项目中的会话。
 
 更多配置选项、PM2、远程服务器设置等，请参阅 **[文档 →](https://planrla.com/docs)**。
 
@@ -107,7 +107,7 @@ Planrla 是 Planrla Hosted 的 UI 层。你可以在本地机器上自托管它�
 | **设置** | `npx planrla` | 无需设置 |
 | **机器需保持开机吗** | 是 | 否 |
 | **移动端访问** | 网络内任意浏览器 | 任意设备（原生应用即将推出） |
-| **可用会话** | 自动发现 `~/.claude` 中的所有会话 | 云端环境内的会话 |
+| **可用会话** | 自动发现已手动添加项目中的会话 | 云端环境内的会话 |
 | **支持的 Agents** | Claude Code、Cursor CLI、Codex、Gemini CLI | Claude Code、Cursor CLI、Codex、Gemini CLI |
 | **文件浏览与 Git** | 内置于 UI | 内置于 UI |
 | **MCP 配置** | UI 管理，与本地 `~/.claude` 配置同步 | UI 管理 |
@@ -177,7 +177,7 @@ Claude Code Remote Control 让你发送消息到本地终端中已经运行的�
 
 Planrla 与 Planrla Hosted 是对 Claude Code 的扩展，而非旁观 — MCP 服务器、权限、设置、会话与 Claude Code 完全一致。
 
-- **覆盖全部会话** — Planrla 会自动扫描 `~/.claude` 文件夹中的每个会话。Remote Control 只暴露当前活动的会话。
+- **覆盖已添加项目中的会话** — Planrla 会自动扫描手动添加项目对应的会话。Remote Control 只暴露当前活动的会话。
 - **设置统一** — 在 Planrla 中修改的 MCP、工具权限等设置会立即写入 Claude Code。
 - **支持更多 Agents** — Claude Code、Cursor CLI、Codex、Gemini CLI。
 - **完整 UI** — 除了聊天界面，还包括文件浏览器、Git 集成、MCP 管理和 Shell 终端。

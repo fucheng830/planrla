@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import { closeConnection } from '@/modules/database/connection.js';
 import { initializeDatabase } from '@/modules/database/init-db.js';
+import { projectsDb } from '@/modules/database/repositories/projects.db.js';
 import { sessionsDb } from '@/modules/database/repositories/sessions.db.js';
 
 async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promise<void> {
@@ -32,6 +33,7 @@ async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promis
 
 test('disk-discovered sessions are keyed by the provider id for both columns', async () => {
   await withIsolatedDatabase(() => {
+    projectsDb.createProjectPath('/workspace/demo');
     sessionsDb.createSession('provider-abc', 'claude', '/workspace/demo', 'From Disk');
 
     const row = sessionsDb.getSessionById('provider-abc');
@@ -100,6 +102,7 @@ test('assignProviderSessionId merges a watcher-created duplicate into the app ro
 
 test('legacy provider-keyed rows stay resolvable through both lookups', async () => {
   await withIsolatedDatabase(() => {
+    projectsDb.createProjectPath('/workspace/demo');
     sessionsDb.createSession('legacy-1', 'gemini', '/workspace/demo');
 
     assert.equal(sessionsDb.getSessionById('legacy-1')?.provider, 'gemini');

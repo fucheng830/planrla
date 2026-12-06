@@ -4,10 +4,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { closeConnection, getConnection } from '@/modules/database/connection.js';
-import { initializeDatabase } from '@/modules/database/init-db.js';
-import { sessionsDb } from '@/modules/database/repositories/sessions.db.js';
-import { appConfigDb } from '@/modules/database/repositories/app-config.js';
+import {
+  appConfigDb,
+  closeConnection,
+  getConnection,
+  initializeDatabase,
+  projectsDb,
+  sessionsDb,
+} from '@/modules/database/index.js';
+
 import { searchSessions } from '../session-search.service.js';
 import { indexSessionFull } from '../session-search-indexer.js';
 
@@ -17,6 +22,7 @@ async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promis
   process.env.DATABASE_PATH = path.join(tempDirectory, 'auth.db');
   closeConnection();
   await initializeDatabase();
+  projectsDb.createProjectPath('C:/proj');
   try {
     await runTest();
   } finally {

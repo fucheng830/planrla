@@ -31,6 +31,20 @@ async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promis
   }
 }
 
+test('projectsDb.getActiveProjectPath resolves Windows casing and excludes archived projects', async () => {
+  await withIsolatedDatabase(() => {
+    const created = projectsDb.createProjectPath('C:\\workspace\\Manual');
+    assert.ok(created.project);
+
+    const active = projectsDb.getActiveProjectPath('c:\\WORKSPACE\\manual');
+    assert.equal(active?.project_id, created.project?.project_id);
+    assert.equal(active?.project_path, created.project?.project_path);
+
+    projectsDb.updateProjectIsArchivedById(created.project.project_id, true);
+    assert.equal(projectsDb.getActiveProjectPath('C:\\workspace\\Manual'), null);
+  });
+});
+
 test('projectsDb.createProjectPath returns created for fresh paths', async () => {
   await withIsolatedDatabase(() => {
     const inputPath = '/workspace/new-project';
