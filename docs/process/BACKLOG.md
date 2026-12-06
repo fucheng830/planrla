@@ -92,7 +92,7 @@
 ### REQ-075 四要素
 - **背景**：Planrla 消息列表按单条消息使用 virtua 虚拟化；工具密集回合与处理中追问占用大量纵向空间。万象已有同款回合级折叠实现，但 `packages/chat` 与 vendor 副本已分叉，必须按函数移植并适配 Planrla 类型与渲染入口。
 - **目标**：保留用户气泡与短回合直通，为长回合增加可折叠头、工具分类组与实时追问缩进；失败组默认展开；折叠/展开与权限、fork、文件 diff、现有动画/Markdown 保持兼容。
-- **范围**：新增 `turnGrouping.ts`、`TurnContainer.tsx`、`TurnToolGroup.tsx`、`turnAvatarContext.ts`；改造 `ChatMessagesPane` 为 `PaneRow` 粒度并保留 virtua keepMounted；从 `MessageComponent` 迁出回合操作条；仅 zh-CN/en 在宿主与 chat 包双侧同步；无 recap 时仅 processing 运行内、且此前已有当前 run assistant 块的 user 才缩进为追问；用 `complete.aborted` 做前端短期状态适配，不新增后端字段。
+- **范围**：新增 `turnGrouping.ts`、`TurnContainer.tsx`、`TurnToolGroup.tsx`、`turnAvatarContext.ts` 与共享 `MessageTurnEndBar.tsx`；改造 `ChatMessagesPane` 为 `PaneRow` 粒度并保留 virtua keepMounted；从 `MessageComponent` 迁出回合操作条；仅 zh-CN/en 在宿主与 chat 包双侧同步；无 recap 时仅 processing 运行内、且此前已有当前 run assistant 块的 user 才缩进为追问；用 `complete.aborted` 做前端短期状态适配，不新增后端字段。
 - **验收标准草稿**：①移植并改写万象 38 条 grouping 与 14 条容器渲染测试，覆盖 Planrla 无 recap、abort、工具 Read 分类、用户气泡保留及灰度关回退；②`npm run typecheck && npm run build && git diff --check` 与全量测试通过；③真实 app 截图覆盖折叠/展开/工具组/追问/暗色/灰度关闭；④ REQ-073 `.md-prose` 与 REQ-069 动效无回归；⑤等 Archie 复验，不合 main。
 - **来源**：user:archie（Orca item 38，万象移植清单与交互规格）。
 

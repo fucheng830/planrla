@@ -13,7 +13,7 @@
 3. **追问判定适配**：Planrla `ChatMessage` 没有受支持的 `isRecap` 字段，历史消息不凭序列形状猜追问。仅当会话仍在 processing、当前 turn 已有 assistant 块且该块时间戳落在当前 `SessionActivity.startedAt` 之后时，夹在 assistant 块之间的 user 消息才作为实时追问；这样新 run 的首条 user 不会被误判为上一回合追问。缺少可靠时钟时安全回落为新回合。历史会话一律切成新回合。服务端 `complete` 已提供 `aborted:boolean`，前端保留短期终止标记，并在新 run 开始时重置；abort 标记优先结束当前回合。不新增后端字段，也不承诺历史回溯识别。
 4. **工具分组**：相邻 `bash/search/read/edit` 工具行合组；`Read` 从 `ToolRenderer.getToolCategory` 归为 `read`。task/todo/plan/agent/question/default 保持独立行。失败调用所在组默认展开并显示失败计数；用户拒绝/权限超时不作为工具失败。
 5. **虚拟化**：`virtua` 的 `VList` 数据从单条消息改为 `PaneRow[]`（raw message 或 turn）。保持 stable message keys、分页、quiet-turn 离场、diff 弹层和流式最后行 `keepMounted` 的语义；回合项不可拆分到不同虚拟行。
-6. **兼容**：回合操作条承接原最后 assistant 块的复制/朗读/fork/时间动作，fork 截止点仍为最后 assistant 块；现有编辑汇总卡仍显示。权限请求 pending 时强制展开并禁用折叠。保留 `.md-prose` 与 REQ-069 动效 class/token，不做无关重排。
+6. **兼容**：回合操作条承接原最后 assistant 块的复制/朗读/fork/时间动作，fork 截止点仍为最后 assistant 块；现有编辑汇总卡仍显示。将操作条与编辑汇总抽为共享 `MessageTurnEndBar`，供直出消息与 TurnContainer 分别单次调用，避免拆坏 Archive 等直接 `MessageComponent` 用法，并将已超 500 行的 MessageComponent 收敛到文件卫生上限内。权限请求 pending 时强制展开并禁用折叠。保留 `.md-prose` 与 REQ-069 动效 class/token，不做无关重排。
 7. **头像与翻译**：以 `TurnAvatarContext` 注入 Planrla `SessionProviderLogo`，上下文未提供时显示中性图标。新增 i18n 仅维护 zh-CN/en，并在宿主 `src/i18n` 与 `packages/chat/src/i18n` 两侧同步。
 8. **灰度**：提供 `TURN_FOLD_ENABLED` 集中开关（初始启用）与常量 `TURN_FOLD_MIN_BLOCKS = 6`。关闭时 PaneRow 全部退化成 raw，原消息渲染与虚拟化形态保留。
 
