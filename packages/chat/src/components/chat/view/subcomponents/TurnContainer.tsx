@@ -1,11 +1,13 @@
 import { memo, useEffect, useRef, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, GitBranch } from 'lucide-react';
 
 import type { Project } from '../../../../types/app';
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult } from '../../types/types';
 import type { Turn, TurnItem } from '../turnGrouping';
 import type { TurnEditSummary } from '../../utils/turnEditSummary';
+import MessageCopyControl from './MessageCopyControl';
+import MessageSpeakControl from './MessageSpeakControl';
 import { ArchivedChip, FailChip, InterjectionEntry, ToolGroupHeader, TurnAvatar, failedToolCount, groupIsExpanded, groupKey } from './TurnToolGroup';
 import type { DiffLine, MessageNeighbors, MessageRenderer } from './TurnToolGroup';
 import type { MessageComponentProps } from './MessageComponent';
@@ -30,6 +32,8 @@ export interface TurnContainerProps {
   selectedProject?: Project | null;
   provider?: string;
   turnEditSummary?: TurnEditSummary;
+  canForkAtMessage?: boolean;
+  onForkAtMessage?: () => void;
   getMessageKey: (message: ChatMessage) => string;
   hasPendingPermission?: boolean;
   MessageRenderer: MessageRenderer;
@@ -61,6 +65,8 @@ const TurnContainer = memo(({
   selectedProject,
   provider,
   turnEditSummary,
+  canForkAtMessage,
+  onForkAtMessage,
   getMessageKey,
   hasPendingPermission = false,
   MessageRenderer,
@@ -88,6 +94,16 @@ const TurnContainer = memo(({
     : turn.workDurationMs !== null
       ? `${t('turn.header.worked', { defaultValue: '工作了' })} ${formatDuration(turn.workDurationMs)}`
       : t('turn.header.worked', { defaultValue: '工作了' });
+  const assistantCopyContent = lastBlock?.isToolUse
+    ? String(lastBlock.displayText || lastBlock.content || '')
+    : String(lastBlock?.content || '');
+  const shouldShowAssistantCopyControl = Boolean(lastBlock?.type === 'assistant' &&
+    assistantCopyContent.trim().length > 0 &&
+    !(lastBlock.isToolUse && ['Bash', 'Edit', 'Write', 'ApplyPatch'].includes(String(lastBlock.toolName || ''))) &&
+    !lastBlock.isThinking);
+  const formattedTime = lastBlock
+    ? new Date(lastBlock.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : '';
 
   const getMessageNeighbors = (message: ChatMessage): MessageNeighbors => {
     const index = turn.blocks.indexOf(message);
@@ -183,8 +199,28 @@ const TurnContainer = memo(({
             getMessageKey={getMessageKey}
             getMessageNeighbors={getMessageNeighbors}
             MessageRenderer={MessageRenderer}
+            suppressTurnEndBar
           />
         ))}
+        {!isProcessing && lastBlock && (
+          <div className="turn-actions mt-1 flex w-full items-center gap-2 text-[11px] text-workbench-subtle">
+            <span className="flex items-center gap-2 opacity-0 transition-opacity group-hover/msg:opacity-100">
+              {shouldShowAssistantCopyControl && <MessageCopyControl content={assistantCopyContent} messageType="assistant" />}
+              {shouldShowAssistantCopyControl && <MessageSpeakControl content={assistantCopyContent} />}
+              {canForkAtMessage && onForkAtMessage && (
+                <button
+                  type="button"
+                  onClick={onForkAtMessage}
+                  title={t('messageActions.forkFromHere', { defaultValue: 'Fork from here' })}
+                  className="flex items-center gap-1 rounded px-1 py-0.5 hover:text-gray-600 dark:hover:text-gray-300"
+                >
+                  <GitBranch className="h-3 w-3" />
+                </button>
+              )}
+              <span>{formattedTime}</span>
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -210,6 +246,7 @@ interface TurnItemViewProps {
   getMessageKey: (message: ChatMessage) => string;
   getMessageNeighbors: (message: ChatMessage) => MessageNeighbors;
   MessageRenderer: ComponentType<MessageComponentProps>;
+  suppressTurnEndBar?: boolean;
 }
 
 function TurnItemView({
@@ -232,8 +269,38 @@ function TurnItemView({
   getMessageKey,
   getMessageNeighbors,
   MessageRenderer,
+  suppressTurnEndBar = false,
 }: TurnItemViewProps) {
   if (item.kind === 'interjection') return <InterjectionEntry message={item.message} />;
+  if (item.kind === 'toolGroup' && turn.isProcessing) {
+    return (
+      <>
+        {item.group.messages.map((message) => {
+          const neighbors = getMessageNeighbors(message);
+          return (
+            <MessageRenderer
+              key={getMessageKey(message)}
+              message={message}
+              prevMessage={neighbors.prevMessage}
+              nextMessage={neighbors.nextMessage}
+              createDiff={createDiff}
+              onFileOpen={onFileOpen}
+              onOpenSession={onOpenSession}
+              onShowSettings={onShowSettings}
+              onGrantToolPermission={onGrantToolPermission}
+              autoExpandTools={autoExpandTools}
+              showRawParameters={showRawParameters}
+              showThinking={showThinking}
+              selectedProject={selectedProject}
+              provider={provider ?? 'claude'}
+              turnEditSummary={message === lastBlock ? turnEditSummary : undefined}
+              suppressTurnEndBar={suppressTurnEndBar}
+            />
+          );
+        })}
+      </>
+    );
+  }
   if (item.kind === 'toolGroup') {
     return (
       <ToolGroupHeader
@@ -252,6 +319,7 @@ function TurnItemView({
         getMessageKey={getMessageKey}
         getMessageNeighbors={getMessageNeighbors}
         MessageRenderer={MessageRenderer}
+        suppressTurnEndBar={suppressTurnEndBar}
         lastAssistantBlock={lastBlock ?? turn.userMessage}
         turnEditSummary={turnEditSummary}
       />
@@ -274,6 +342,7 @@ function TurnItemView({
       selectedProject={selectedProject}
       provider={provider ?? 'claude'}
       turnEditSummary={item.message === lastBlock ? turnEditSummary : undefined}
+      suppressTurnEndBar={suppressTurnEndBar}
     />
   );
 }

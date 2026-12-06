@@ -162,6 +162,13 @@ test('expanded turn renders blocks and recap-like final content as ordinary bloc
   assert.match(html, /运行了 2 条命令/);
 });
 
+test('completed turn owns the final reply action bar', async () => {
+  const { messages } = longTurnMessages();
+  messages.at(-1)!.timestamp = '2026-12-06T10:02:14.000Z';
+  const html = await renderTurn(await makeTurn(messages));
+  assert.match(html, /turn-actions/);
+});
+
 test('bash tool group is collapsed by default and keeps its count label', async () => {
   const html = await renderTurn(await makeTurn());
   assert.match(html, /运行了 2 条命令/);
@@ -178,6 +185,14 @@ test('non-failed read group stays collapsed by default', async () => {
   const html = await renderTurn(await makeTurn());
   assert.match(html, /读取了 1 个文件/);
   assert.doesNotMatch(html, /turn-group-body[^]*?读取了/);
+});
+
+test('processing turns keep tool groups visible while the run is active', async () => {
+  const turn = await makeTurn([user(), text(), tool('Read'), reply()]);
+  turn.isProcessing = true;
+  const html = await renderTurn(turn);
+  assert.doesNotMatch(html, /turn-group-head/);
+  assert.match(html, /data-stub-message="assistant"/);
 });
 
 test('manually expanded group renders its child rows', async () => {

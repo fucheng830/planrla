@@ -100,6 +100,7 @@ export interface ToolGroupHeaderProps {
   getMessageKey: (message: ChatMessage) => string;
   getMessageNeighbors: (message: ChatMessage) => MessageNeighbors;
   MessageRenderer: MessageRenderer;
+  suppressTurnEndBar?: boolean;
   lastAssistantBlock: ChatMessage;
   turnEditSummary?: TurnEditSummary;
 }
@@ -130,6 +131,7 @@ export function ToolGroupHeader({
   getMessageKey,
   getMessageNeighbors,
   MessageRenderer,
+  suppressTurnEndBar = false,
   lastAssistantBlock,
   turnEditSummary,
 }: ToolGroupHeaderProps) {
@@ -171,6 +173,7 @@ export function ToolGroupHeader({
               selectedProject={selectedProject}
               provider={provider}
               MessageRenderer={MessageRenderer}
+              suppressTurnEndBar={suppressTurnEndBar}
               turnEditSummary={message === lastAssistantBlock ? turnEditSummary : undefined}
             />
           ))}
@@ -193,6 +196,7 @@ function ToolRow({
   selectedProject,
   provider,
   MessageRenderer,
+  suppressTurnEndBar,
   turnEditSummary,
 }: {
   message: ChatMessage;
@@ -207,6 +211,7 @@ function ToolRow({
   selectedProject?: Project | null;
   provider?: string;
   MessageRenderer: MessageRenderer;
+  suppressTurnEndBar?: boolean;
   turnEditSummary?: TurnEditSummary;
 }) {
   void autoExpandTools;
@@ -225,6 +230,7 @@ function ToolRow({
       selectedProject={selectedProject}
       provider={provider ?? 'claude'}
       turnEditSummary={turnEditSummary}
+      suppressTurnEndBar={suppressTurnEndBar}
     />
   );
 }

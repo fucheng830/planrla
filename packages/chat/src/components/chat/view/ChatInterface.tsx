@@ -569,6 +569,10 @@ function ChatInterface({
           onTouchMove={handleScroll}
           isLoadingSessionMessages={isLoadingSessionMessages}
           isProcessing={isProcessing}
+          processingStartedAtMs={sessionActivity?.startedAt}
+          lastRunAborted={abortedRunSessionId === currentSessionId}
+          hasPendingPermissions={pendingPermissionRequests.length > 0}
+          onAbortSession={handleAbortSession}
           chatMessages={chatMessages}
           selectedSession={selectedSession}
           currentSessionId={currentSessionId}

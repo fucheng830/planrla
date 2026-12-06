@@ -43,6 +43,7 @@ type GroupingModule = {
   groupToolRuns: (messages: ChatMessage[]) => ToolGroup[];
   turnShouldFold: (turn: Turn, options: { foldEnabled: boolean; expandedIds: ReadonlySet<string> }) => boolean;
   getTurnEndTimestamp: (turn: Turn) => ChatMessage['timestamp'];
+  getPaneRowKey: (row: PaneRow, getMessageKey: (message: ChatMessage) => string) => string;
 };
 
 async function getGrouping(): Promise<GroupingModule> {
@@ -312,4 +313,12 @@ test('a final live user interjection is retained even before another assistant b
   });
   assert.equal(turns.length, 1);
   assert.ok(turns[0]?.items.some((item) => item.kind === 'interjection' && item.message === followup));
+});
+
+test('PaneRow prompt and turn wrapper keys are distinct', async () => {
+  const { buildTurns, buildPaneRows, getPaneRowKey } = await getGrouping();
+  const messages = [user(), text(), reply()];
+  const rows = buildPaneRows(messages, buildTurns(messages, { isProcessing: false }), true);
+  const keys = rows.map((row) => getPaneRowKey(row, (message) => String(messages.indexOf(message))));
+  assert.equal(new Set(keys).size, keys.length);
 });

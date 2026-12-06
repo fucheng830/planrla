@@ -336,6 +336,13 @@ export function buildPaneRows(messages: ChatMessage[], turns: Turn[], foldEnable
   return rows;
 }
 
+/** Stable, collision-free VList keys for the prompt row and its turn wrapper. */
+export function getPaneRowKey(row: PaneRow, getMessageKey: (message: ChatMessage) => string): string {
+  return row.kind === 'turn'
+    ? `turn-${getMessageKey(row.turn.userMessage)}`
+    : getMessageKey(row.message);
+}
+
 export function getTurnEndTimestamp(turn: Turn): ChatMessage['timestamp'] {
   return turn.blocks.at(-1)?.timestamp ?? turn.userMessage.timestamp;
 }
