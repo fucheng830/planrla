@@ -18,7 +18,7 @@ REQ-ID: REQ-075
 - Create `packages/chat/src/components/chat/tools/toolCategory.ts`: 纯工具名分类 helper，无 React 渲染依赖。
 - Modify `packages/chat/src/components/chat/tools/ToolRenderer.tsx`: 使用并 re-export `toolCategory.ts` 的函数，`Read` 分类为 `read`，保持 `ToolRenderer.getToolCategory` 路径可用。
 - Create `packages/chat/src/components/chat/view/turnGrouping.ts`: `ChatMessage[]` → `Turn[]` 及 `PaneRow[]` 的纯逻辑；直接读取纯 `toolCategory.ts`，不加载 ToolRenderer 组件树。
-- Create `packages/chat/src/components/chat/view/turnGrouping.test.ts`: node:test 纯函数测试；将 wanxiang 38 个用例逐一适配，并替换 recap 序列判定用例为 Planrla 的运行时/abort 边界。
+- Create `packages/chat/src/components/chat/view/turnGrouping.test.ts` and `packages/chat/src/components/chat/view/turnGroupingTools.test.ts`: node:test 纯函数测试；38 个 wanxiang 行为逐项适配并补 11 个 Planrla-only assertions，合计 49 tests。
 - Create `packages/chat/src/components/chat/view/subcomponents/TurnContainer.tsx`: 回合头、items、计时、权限强制展开、回合操作条。
 - Create `packages/chat/src/components/chat/view/subcomponents/TurnToolGroup.tsx`: 工具组头/失败 chip/追问缩进/组内复用 `MessageComponent`。
 - Create `packages/chat/src/components/chat/view/turnAvatarContext.ts`: provider avatar 注入 context。
@@ -41,14 +41,14 @@ REQ-ID: REQ-075
 
 ## Task 1: 纯函数分组、回合边界与阈值
 
-**Files:** `packages/chat/src/components/chat/tools/toolCategory.ts`、`packages/chat/src/components/chat/tools/ToolRenderer.tsx`、`packages/chat/src/components/chat/view/turnGrouping.ts`、`packages/chat/src/components/chat/view/turnGrouping.test.ts`。
+**Files:** `packages/chat/src/components/chat/tools/toolCategory.ts`、`packages/chat/src/components/chat/tools/ToolRenderer.tsx`、`packages/chat/src/components/chat/view/turnGrouping.ts`、`packages/chat/src/components/chat/view/turnGrouping.test.ts`、`packages/chat/src/components/chat/view/turnGroupingTools.test.ts`。
 
 - [ ] **Step 1: 先写并运行失败测试。** 新测试用 `node:test`、`node:assert/strict` 和本地 `msg()` fixture；在尚无模块时通过 `import(new URL('./turnGrouping.ts', import.meta.url).href).catch(() => null)` 延迟加载，并在每项测试内以 `assert.ok(api?.buildTurns, 'buildTurns export expected')` 断言，保证 RED 是断言失败而不是模块加载异常。固定时间戳并通过 `type: 'assistant'`, `isToolUse`, `toolName`, `toolResult` 构造消息。至少锁定：单回合/空 user/普通新回合/error/compact 边界/归档标记；无 recap 历史切回合；processing 下只有 assistant 块时间戳 `>= processingStartedAtMs` 后的 user 才是追问；缺失 startedAt 保守切分；abort 强制结束回合；相邻 bash/search/read/edit 分类、非可归类工具单行、失败组、denial 排除；阈值 6 的等于/大于/处理中边界；持续时间、无效及乱序时间戳；`turnShouldFold` 的开关/手动展开；`getTurnEndTimestamp` 取最后 assistant 而不是起始 user 的时间戳。并覆盖 PaneRow 中起始 user 仍为 raw、feature-off 全 raw、turn row 覆盖区间不吞 error/compact/task notification/cron-trigger。参考源 38 项逐项移植，recap 相关用例改为 Planrla 的 processing/abort/run-start 边界。
 - [ ] **Step 2: 确认新测试先红。**
 
-  Run: `npx tsx --tsconfig packages/chat/tsconfig.json --test packages/chat/src/components/chat/view/turnGrouping.test.ts`
+  Run: `npx tsx --tsconfig packages/chat/tsconfig.json --test packages/chat/src/components/chat/view/turnGrouping.test.ts packages/chat/src/components/chat/view/turnGroupingTools.test.ts`
 
-  Expected: 50 个行为用例以断言失败，失败消息含 `buildTurns export expected`，不是 Node/tsx 导入错误。
+  Expected: 49 个行为用例以断言失败，失败消息含 `buildTurns export expected`，不是 Node/tsx 导入错误。
 
 - [ ] **Step 3: 写最小纯函数实现。** 将纯 `getToolCategory` 实现放入 `tools/toolCategory.ts`，补 `Read -> 'read'`，由 `ToolRenderer.tsx` import/re-export；`turnGrouping.ts` 直接 import 纯 helper，不得 import React `ToolRenderer` 组件树（后者 transitive-loads ToolDiffViewer and fails node:test ESM named export resolution）。定义 `TurnBuildOptions { isProcessing: boolean; processingStartedAtMs?: number; lastRunAborted?: boolean }`、`ToolGroup`、`TurnItem`、`Turn`（带 source start/end index 与最后 assistant index）、`PaneRow` 及 `getTurnEndTimestamp(turn)`。`buildTurns(messages, options)` 单遍扫描：user/cron-trigger 起点，error/compact 终止；active turn 中的 task notification 作为独立 block item 保持原渲染、无 active turn 时落 raw；只将当前 processing run 已产生 assistant 块之后的 user 识别为 interjection；无可靠 run 起点或 lastRunAborted 时始终将 user 切成新 turn。`TURN_FOLD_MIN_BLOCKS=6`；`buildPaneRows` 输出起始输入 raw row + turn row，未归并消息保持 raw，关闭开关返回全部 raw。`getTurnEndTimestamp` 返回末 assistant block 时间戳，只有 blocks 为空才回落到起始输入时间戳。
 
@@ -63,8 +63,8 @@ REQ-ID: REQ-075
     | { kind: 'turn'; turn: Turn };
   ```
 
-- [ ] **Step 4: 重跑纯函数测试并复核边界。** 重跑 Step 2 命令；Expected: 全部 50 项 PASS。确认 turn row 的范围止于最后一条回合内 assistant/interjection，下一条 error/compact/user 必须仍作为 raw 或新起点。
-- [ ] **Step 5: 验证第一实现层三道门。** Run: `npm run typecheck && npm run build && git diff --check`；Expected: 三项 exit 0。执行 `git add packages/chat/src/components/chat/tools/toolCategory.ts packages/chat/src/components/chat/tools/ToolRenderer.tsx packages/chat/src/components/chat/view/turnGrouping.ts packages/chat/src/components/chat/view/turnGrouping.test.ts && git diff --cached --check && git commit -m "feat(chat): add turn grouping model" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"`。
+- [ ] **Step 4: 重跑纯函数测试并复核边界。** 重跑 Step 2 命令；Expected: 全部 49 项 PASS。确认 turn row 的范围止于最后一条回合内 assistant/interjection，下一条 error/compact/user 必须仍作为 raw 或新起点。
+- [ ] **Step 5: 验证第一实现层三道门。** Run: `npm run typecheck && npm run build && git diff --check`；Expected: 三项 exit 0。执行 `git add packages/chat/src/components/chat/tools/toolCategory.ts packages/chat/src/components/chat/tools/ToolRenderer.tsx packages/chat/src/components/chat/view/turnGrouping.ts packages/chat/src/components/chat/view/turnGrouping.test.ts packages/chat/src/components/chat/view/turnGroupingTools.test.ts && git diff --cached --check && git commit -m "feat(chat): add turn grouping model" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"`。
 
 ## Task 2: 回合容器、工具组和头像上下文
 
