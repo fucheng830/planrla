@@ -11,7 +11,6 @@
 
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-// eslint-disable-next-line import-x/order
 import LanguageDetector from 'i18next-browser-languagedetector';
 
 // Import translation resources
@@ -21,11 +20,11 @@ import enAuth from './locales/en/auth.json';
 import enSidebar from './locales/en/sidebar.json';
 import enChat from './locales/en/chat.json';
 import enCodeEditor from './locales/en/codeEditor.json';
-// eslint-disable-next-line import-x/order
 import enKanban from './locales/en/kanban.json';
 // REQ-047 — Markdown 编辑器 namespace(其他语言 fallback en)
 import enMarkdownEditor from './locales/en/markdownEditor.json';
-
+// REQ-074 — 定时任务面板 namespace(其他语言 fallback en)
+import enCronPanel from './locales/en/cronPanel.json';
 import koCommon from './locales/ko/common.json';
 import koSettings from './locales/ko/settings.json';
 import koAuth from './locales/ko/auth.json';
@@ -40,10 +39,9 @@ import zhAuth from './locales/zh-CN/auth.json';
 import zhSidebar from './locales/zh-CN/sidebar.json';
 import zhChat from './locales/zh-CN/chat.json';
 import zhCodeEditor from './locales/zh-CN/codeEditor.json';
-// eslint-disable-next-line import-x/order
 import zhKanban from './locales/zh-CN/kanban.json';
 import zhMarkdownEditor from './locales/zh-CN/markdownEditor.json';
-
+import zhCronPanel from './locales/zh-CN/cronPanel.json';
 import jaCommon from './locales/ja/common.json';
 import jaSettings from './locales/ja/settings.json';
 import jaAuth from './locales/ja/auth.json';
@@ -130,6 +128,7 @@ i18n
         codeEditor: enCodeEditor,
         kanban: enKanban,
         markdownEditor: enMarkdownEditor,
+        cronPanel: enCronPanel,
       },
       ko: {
         common: koCommon,
@@ -148,6 +147,7 @@ i18n
         codeEditor: zhCodeEditor,
         kanban: zhKanban,
         markdownEditor: zhMarkdownEditor,
+        cronPanel: zhCronPanel,
       },
       ja: {
         common: jaCommon,
@@ -220,7 +220,7 @@ i18n
     debug: false,
 
     // Namespaces - load only what's needed
-    ns: ['common', 'settings', 'auth', 'sidebar', 'chat', 'codeEditor', 'kanban', 'markdownEditor'],
+    ns: ['common', 'settings', 'auth', 'sidebar', 'chat', 'codeEditor', 'kanban', 'markdownEditor', 'cronPanel'],
     defaultNS: 'common',
 
     // Key separator for nested keys (default: '.')

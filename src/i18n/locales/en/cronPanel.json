@@ -1,0 +1,8 @@
+{
+  "emptyState": {
+    "title": "No scheduled tasks yet",
+    "description": "Run agent prompts on a schedule; each run starts a new session.",
+    "create": "New scheduled task",
+    "example": "e.g. every day at 06:00, summarize yesterday's work into a daily report"
+  }
+}
