@@ -53,7 +53,7 @@
     "test:scheduler": "node --test --experimental-strip-types \"packages/scheduler/src/*.test.ts\"",
     "test:kanban": "cross-env TSX_TSCONFIG_PATH=server/tsconfig.json node --import tsx --test --test-force-exit \"server/modules/kanban/**/*.test.ts\"",
     "check:reqs": "node scripts/check-req-status.js",
-    "test:scripts": "node --test scripts/*.test.js",
+    "test:scripts": "node --test scripts/*.test.js server/scripts/*.test.js",
     "lint": "eslint src/ server/",
     "lint:fix": "eslint src/ server/ --fix",
     "license:generate": "node scripts/generate-license-key.js",

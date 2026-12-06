@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import { closeConnection } from '@/modules/database/connection.js';
 import { initializeDatabase } from '@/modules/database/init-db.js';
+import { projectsDb } from '@/modules/database/repositories/projects.db.js';
 import { sessionsDb } from '@/modules/database/repositories/sessions.db.js';
 
 async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promise<void> {
@@ -30,8 +31,30 @@ async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promis
   }
 }
 
+test('createSession skips sessions from unregistered and archived project paths', async () => {
+  await withIsolatedDatabase(() => {
+    const unregisteredPath = '/workspace/unregistered';
+    assert.equal(sessionsDb.createSession('unknown-session', 'claude', unregisteredPath), null);
+    assert.equal(sessionsDb.getSessionById('unknown-session'), null);
+    assert.equal(projectsDb.getProjectPath(unregisteredPath), null);
+
+    const archivedPath = '/workspace/archived';
+    const archivedProject = projectsDb.createProjectPath(archivedPath).project;
+    assert.ok(archivedProject);
+    sessionsDb.createAppSession('pending-session', 'claude', archivedPath);
+    projectsDb.updateProjectIsArchivedById(archivedProject.project_id, true);
+
+    assert.equal(sessionsDb.findLatestPendingAppSession('claude', archivedPath), null);
+    assert.equal(sessionsDb.createSession('archived-session', 'claude', archivedPath), null);
+    assert.equal(sessionsDb.getSessionById('pending-session')?.provider_session_id, null);
+    assert.equal(sessionsDb.getSessionById('archived-session'), null);
+    assert.equal(projectsDb.getProjectById(archivedProject.project_id)?.isArchived, 1);
+  });
+});
+
 test('session archive queries hide archived rows from active project views', async () => {
   await withIsolatedDatabase(() => {
+    projectsDb.createProjectPath('/workspace/demo-project');
     sessionsDb.createSession('session-active', 'claude', '/workspace/demo-project', 'Active Session');
     sessionsDb.createSession('session-archived', 'claude', '/workspace/demo-project', 'Archived Session');
     sessionsDb.updateSessionIsArchived('session-archived', true);
@@ -54,6 +77,7 @@ test('session archive queries hide archived rows from active project views', asy
 
 test('createSession upsert preserves archived state (86d19687 防止归档会话被意外翻回)', async () => {
   await withIsolatedDatabase(() => {
+    projectsDb.createProjectPath('/workspace/demo-project');
     sessionsDb.createSession('session-reused', 'claude', '/workspace/demo-project', 'First Name');
     sessionsDb.updateSessionIsArchived('session-reused', true);
 
@@ -89,6 +113,7 @@ test('repository reads normalize SQLite UTC timestamps to ISO strings', async ()
 
 test('kanban worktree cwds are attributed to the real project root', async () => {
   await withIsolatedDatabase(() => {
+    projectsDb.createProjectPath('/workspace/deepseek-harness');
     sessionsDb.createSession(
       'session-worktree',
       'claude',

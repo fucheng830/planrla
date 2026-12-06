@@ -318,8 +318,7 @@ export class ZcodeSessionSynchronizer implements IProviderSessionSynchronizer {
           if (!nameIsBad && !pathIsWrong && !parsed.titleCurated) return;
         }
       }
-      this.upsertSession(parsed);
-      processed += 1;
+      if (this.upsertSession(parsed)) processed += 1;
     };
 
     // 1) zcode DB sessions (authoritative).

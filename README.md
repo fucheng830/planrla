@@ -153,7 +153,7 @@ Claude Code Remote Control lets you send messages to a session already running i
 
 Planrla extends Claude Code rather than sitting alongside it — your MCP servers, permissions, settings, and sessions are the exact same ones Claude Code uses natively. Nothing is duplicated or managed separately.
 
-- **All your sessions, not just one** — Planrla auto-discovers every session from your `~/.claude` folder.
+- **All sessions in your projects** — Planrla auto-discovers provider sessions for projects you add to the sidebar.
 - **Your settings are your settings** — MCP servers, tool permissions, and project config you change in Planrla are written directly to your Claude Code config and take effect immediately, and vice versa.
 - **Works with more agents** — Claude Code, Cursor CLI, Codex, Gemini CLI, OpenCode, Kimi Code, and ZCode, not just Claude Code.
 - **Full UI, not just a chat window** — file explorer, Git integration, MCP management, and a shell terminal are all built in.

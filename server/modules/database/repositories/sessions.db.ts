@@ -83,18 +83,19 @@ export const sessionsDb = {
     createdAt?: string,
     updatedAt?: string,
     jsonlPath?: string | null
-  ): string {
+  ): string | null {
     const db = getConnection();
     const createdAtValue = normalizeTimestamp(createdAt);
     const updatedAtValue = normalizeTimestamp(updatedAt);
     const normalizedProjectPath = normalizeProjectPathForProvider(provider, projectPath);
 
-    // First, ensure the project path is recorded in the projects table,
-    // since it's a foreign key in the sessions table. The returned row's
-    // path is canonical (existing casing on Windows) — use it so sessions
-    // never split across case-duplicate project rows.
-    const projectRecord = projectsDb.createProjectPath(normalizedProjectPath);
-    const canonicalProjectPath = projectRecord.project?.project_path ?? normalizedProjectPath;
+    // Disk synchronization may only update sessions under an active project
+    // explicitly registered by the user. Never create or revive a project here.
+    const projectRecord = projectsDb.getActiveProjectPath(normalizedProjectPath);
+    if (!projectRecord) {
+      return null;
+    }
+    const canonicalProjectPath = projectRecord.project_path;
 
     const existing = db
       .prepare(
@@ -362,6 +363,8 @@ export const sessionsDb = {
   findLatestPendingAppSession(provider: string, projectPath: string): SessionRow | null {
     const db = getConnection();
     const normalizedProjectPath = normalizeProjectPathForProvider(provider, projectPath);
+    const activeProject = projectsDb.getActiveProjectPath(normalizedProjectPath);
+    if (!activeProject) return null;
     const row = db
       .prepare(
         `SELECT ${SESSION_ROW_COLUMNS}
@@ -373,7 +376,7 @@ export const sessionsDb = {
          ORDER BY datetime(COALESCE(updated_at, created_at)) DESC, session_id DESC
          LIMIT 1`
       )
-      .get(provider, normalizedProjectPath) as SessionRow | undefined;
+      .get(provider, activeProject.project_path) as SessionRow | undefined;
 
     return normalizeSessionRow(row) ?? null;
   },

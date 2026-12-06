@@ -191,7 +191,7 @@ release-0.15/
 .env.local.dev-preview.bak
 .planning/
 build_log.txt
-ZCode/
+/ZCode/
 x_video/
 *.bak-local.png
 contacts-agent-ui-group-light.png

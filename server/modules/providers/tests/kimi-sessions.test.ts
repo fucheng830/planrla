@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import { closeConnection, initializeDatabase, projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { KimiSessionSynchronizer } from '@/modules/providers/list/kimi/kimi-session-synchronizer.provider.js';
 import { KimiSessionsProvider } from '@/modules/providers/list/kimi/kimi-sessions.provider.js';
 
@@ -16,6 +16,7 @@ async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promis
   closeConnection();
   process.env.DATABASE_PATH = databasePath;
   await initializeDatabase();
+  projectsDb.createProjectPath(WORKSPACE);
 
   try {
     await runTest();
