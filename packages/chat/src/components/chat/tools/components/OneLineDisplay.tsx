@@ -39,6 +39,7 @@ const dotColorMap: Record<string, string> = {
   task: 'bg-[hsl(var(--traj-reasoning))]',
   agent: 'bg-[hsl(var(--traj-agent))]',
   plan: 'bg-[hsl(var(--traj-reasoning))]',
+  skill: 'bg-[hsl(var(--traj-reasoning))]',
   question: 'bg-primary',
   default: 'bg-border',
 };
@@ -89,6 +90,9 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   category,
 }) => {
   const { t } = useTranslation('chat');
+  const displayLabel = toolName === 'Skill'
+    ? t('tools.callSkill', { defaultValue: label || toolName })
+    : label || toolName;
   const [copied, setCopied] = useState(false);
   // 长命令默认截断为一行（收起态），点击命令区才展开全文。
   // wrapText 配置不再决定初始态——否则一条多行 curl 就占三四行。
@@ -131,7 +135,7 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
   if (isTerminal) {
     return (
       <CardShell>
-        <CardHeader dotColor={dotColor} toolName={toolName} label={label}>
+        <CardHeader dotColor={dotColor} toolName={toolName} label={displayLabel}>
           {status && <ToolStatusBadge status={status} className="ml-auto" />}
           {action === 'copy' && renderCopyButton()}
         </CardHeader>
@@ -164,7 +168,7 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
       <CardShell>
         <div className="flex items-center gap-2 px-3 py-2 text-xs">
           <span className={`h-2 w-2 flex-shrink-0 rounded-full ${dotColor}`} />
-          <span className="flex-shrink-0 font-medium text-muted-foreground">{label || toolName}</span>
+          <span className="flex-shrink-0 font-medium text-muted-foreground">{displayLabel}</span>
           <span className="text-[10px] text-muted-foreground/40">/</span>
           <button
             onClick={handleAction}
@@ -185,7 +189,7 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
       <CardShell>
         <div className="flex items-center gap-2 px-3 py-2 text-xs">
           <span className={`h-2 w-2 flex-shrink-0 rounded-full ${dotColor}`} />
-          <span className="flex-shrink-0 font-medium text-muted-foreground">{label || toolName}</span>
+          <span className="flex-shrink-0 font-medium text-muted-foreground">{displayLabel}</span>
           <span className="text-[10px] text-muted-foreground/40">/</span>
           <span className={`min-w-0 flex-1 truncate font-mono text-xs ${colorScheme.primary}`}>
             {value}
@@ -220,7 +224,7 @@ export const OneLineDisplay: React.FC<OneLineDisplayProps> = ({
           <span className={`${colorScheme.icon} flex-shrink-0 text-xs`}>{icon}</span>
         )}
         {!icon && (label || toolName) && (
-          <span className="flex-shrink-0 font-medium text-muted-foreground">{label || toolName}</span>
+          <span className="flex-shrink-0 font-medium text-muted-foreground">{displayLabel}</span>
         )}
         {(icon || label || toolName) && (
           <span className="text-[10px] text-muted-foreground/40">/</span>

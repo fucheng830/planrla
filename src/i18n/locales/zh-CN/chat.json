@@ -56,7 +56,8 @@
     "updateTodo": "更新待办列表",
     "readTodo": "读取待办列表",
     "searchResults": "结果",
-    "rawParams": "原始参数"
+    "rawParams": "原始参数",
+    "callSkill": "调用 Skill"
   },
   "commandMenu": {
     "noCommands": "没有可用命令",
