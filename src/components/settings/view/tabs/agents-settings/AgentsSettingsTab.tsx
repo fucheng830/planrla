@@ -32,8 +32,8 @@ export default function AgentsSettingsTab({
   const [selectedCategory, setSelectedCategory] = useState<AgentCategory>('account');
   const visibleCategories = useMemo<AgentCategory[]>(() => (
     selectedAgent === 'opencode'
-      ? ['account', 'permissions', 'mcp', 'defaults', 'a2a']
-      : ['account', 'permissions', 'mcp', 'skills', 'defaults', 'a2a']
+      ? ['account', 'permissions', 'mcp', 'defaults', 'a2a', 'bots']
+      : ['account', 'permissions', 'mcp', 'skills', 'defaults', 'a2a', 'bots']
   ), [selectedAgent]);
 
   const visibleAgents = useMemo<AgentProvider[]>(() => {

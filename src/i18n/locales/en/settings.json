@@ -7,7 +7,8 @@
     "skills": "Skills",
     "appearance": "Appearance",
     "defaults": "Defaults",
-    "a2a": "A2A Agents"
+    "a2a": "A2A Agents",
+    "bots": "Bots"
   },
   "account": {
     "title": "Account",
@@ -922,6 +923,30 @@
       "descriptionPlaceholder": "Description (optional)",
       "authTokenPlaceholder": "Auth Token (optional)",
       "addButton": "Add Agent",
+      "cancelButton": "Cancel"
+    }
+  },
+  "bots": {
+    "title": "Bot Identities",
+    "description": "Global bots are persistent identities reused across projects (persona + long-term memory). Once bound to a project's main-agent session, every turn injects its SOUL and approved MEMORY.",
+    "addButton": "New Bot",
+    "empty": "No bots created yet.",
+    "bound": "Bound",
+    "unbound": "Unbound",
+    "bindTo": "Bind project",
+    "unbind": "Unbind",
+    "bind": "Bind",
+    "confirmDelete": "Delete this bot? Its identity and memory files will be removed (chat history is unaffected).",
+    "memoryPending": "Pending memory",
+    "memoryEmpty": "No pending memory proposals.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "memoryAudit": "Memory audit",
+    "form": {
+      "namePlaceholder": "Bot name (e.g., Project Butler)",
+      "descriptionPlaceholder": "Description (optional)",
+      "soulPlaceholder": "SOUL persona description (optional, editable in the file later)",
+      "addButton": "Create",
       "cancelButton": "Cancel"
     }
   },
