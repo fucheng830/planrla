@@ -375,6 +375,48 @@ CREATE TABLE IF NOT EXISTS project_agents (
 CREATE INDEX IF NOT EXISTS idx_project_agents_project ON project_agents(project_id);
 `;
 
+// REQ-100: 全局 Bot 身份索引(文件真相源在 ~/.planrla/bots/<id>/;本表仅索引镜像,
+// 文件为准——bots.db 读取层负责与目录对账,表行缺失/损坏时降级)。
+export const BOTS_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS bots (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    default_provider TEXT,
+    default_model TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+`;
+
+// REQ-100: Bot 记忆审批审计。MEMORY.md 只写入 owner 批准的行;本表只增不改
+// (拒绝/批准是终态更新 status,不删行)。
+export const BOT_MEMORY_AUDIT_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS bot_memory_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bot_id TEXT NOT NULL,
+    content TEXT NOT NULL,
+    rationale TEXT,
+    origin_project_id TEXT,
+    status TEXT NOT NULL DEFAULT 'proposed',
+    decided_at DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_bot_memory_audit_bot ON bot_memory_audit(bot_id, status);
+`;
+
+// REQ-100: 项目 ↔ Bot 绑定(root 角色;一项目一 root Bot)。session 侧经
+// sessions.bot_id 关联;本表回答「这个项目的 root 是哪个 Bot」。
+export const PROJECT_BOT_BINDINGS_TABLE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS project_bot_bindings (
+    project_id TEXT NOT NULL,
+    bot_id TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'root',
+    bound_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (project_id, role)
+);
+`;
+
 export const INIT_SCHEMA_SQL = `
 -- Initialize authentication database
 PRAGMA foreign_keys = ON;

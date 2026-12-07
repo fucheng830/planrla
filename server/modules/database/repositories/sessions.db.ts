@@ -699,4 +699,16 @@ export const sessionsDb = {
       'DELETE FROM session_compactions WHERE session_id = ? AND epoch > ?'
     ).run(sessionId, lastEpoch);
   },
+
+  /** REQ-100: 会话关联的 Bot(bot_id 列;null=未关联,行为不变)。 */
+  getBotIdForSession(sessionId: string): string | null {
+    const db = getConnection();
+    const row = db.prepare('SELECT bot_id FROM sessions WHERE session_id = ?').get(sessionId) as { bot_id: string | null } | undefined;
+    return row?.bot_id ?? null;
+  },
+
+  assignBotId(sessionId: string, botId: string | null): void {
+    const db = getConnection();
+    db.prepare('UPDATE sessions SET bot_id = ?, updated_at = CURRENT_TIMESTAMP WHERE session_id = ?').run(botId, sessionId);
+  },
 };

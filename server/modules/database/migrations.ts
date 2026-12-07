@@ -12,6 +12,9 @@ import {
   WORKER_TASKS_TABLE_SCHEMA_SQL,
   WORKER_MESSAGE_QUEUE_TABLE_SCHEMA_SQL,
   BOARD_CARDS_TABLE_SCHEMA_SQL,
+  BOTS_TABLE_SCHEMA_SQL,
+  BOT_MEMORY_AUDIT_TABLE_SCHEMA_SQL,
+  PROJECT_BOT_BINDINGS_TABLE_SCHEMA_SQL,
   PROJECTS_TABLE_SCHEMA_SQL,
   PUSH_SUBSCRIPTIONS_TABLE_SCHEMA_SQL,
   SESSIONS_TABLE_SCHEMA_SQL,
@@ -700,6 +703,13 @@ export const runMigrations = (db: Database) => {
     const queueColumnsAfterTaskId = getTableInfo(db, 'worker_message_queue').map((column) => column.name);
     addColumnToTableIfNotExists(db, 'worker_message_queue', queueColumnsAfterTaskId, 'permission_mode', 'TEXT');
     db.exec(BOARD_CARDS_TABLE_SCHEMA_SQL);
+
+    // REQ-100 全局 Bot 身份(2026-12-07):索引/审计/项目绑定三表 + sessions.bot_id。
+    db.exec(BOTS_TABLE_SCHEMA_SQL);
+    db.exec(BOT_MEMORY_AUDIT_TABLE_SCHEMA_SQL);
+    db.exec(PROJECT_BOT_BINDINGS_TABLE_SCHEMA_SQL);
+    const sessionColumns100 = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'sessions', sessionColumns100, 'bot_id', 'TEXT');
 
     // Backfill: kanban agent sessions used to be filed under their worktree
     // path (…/.worktree/kanban/<task>), registering fake projects. Move them

@@ -10,6 +10,7 @@ import express from 'express';
 import request from 'supertest';
 
 import {
+  botMemoryAuditDb,
   closeConnection,
   initializeDatabase,
   projectsDb,
@@ -70,6 +71,8 @@ function seedWorld() {
     .getSessionsByProjectPath('C:\\workspace\\team-mcp-demo')
     .find((s) => s.parent_session_id === 'ma-app-1');
   sessionsDb.updateSessionCustomName(worker!.session_id, '1号员工');
+  // REQ-100: root session 关联 Bot(memory_propose 提议挂这个 bot)。
+  sessionsDb.assignBotId('ma-app-1', 'bot-1');
   return { projectId: project.project_id, workerId: worker!.session_id };
 }
 
@@ -115,7 +118,7 @@ test('假 sid 被拒(身份校验)', async () => {
   });
 });
 
-test('tools/list 返回五工具', async () => {
+test('tools/list 返回六工具', async () => {
   await withIsolatedDatabase(async () => {
     resetWorld();
     const w = seedWorld();
@@ -125,7 +128,7 @@ test('tools/list 返回五工具', async () => {
     const app = appFor(orch);
     const res = await call(app, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
     const names = res.body.result.tools.map((t: { name: string }) => t.name).sort();
-    assert.deepEqual(names, ['board_read', 'board_update', 'list_peers', 'send_to_session', 'spawn_worker']);
+    assert.deepEqual(names, ['board_read', 'board_update', 'list_peers', 'memory_propose', 'send_to_session', 'spawn_worker']);
   });
 });
 
@@ -212,5 +215,47 @@ test('board 未接线时报错;接线后透传', async () => {
       params: { name: 'board_update', arguments: { action: 'create', title: '卡' } },
     }, '?sid=ma-app-1');
     assert.equal(res2.body.result.content[0].text, 'ok:create');
+  });
+});
+
+// REQ-100: memory_propose——root 提议记忆落审计;worker 调用走 WORKER_NO_DISPATCH_RIGHTS 统一拦截
+// (validateMainAgent 校验在前,worker sid 本就过不了身份校验——此处验证 root 链路+审计落库)。
+test('memory_propose: root 提议 → bot_memory_audit proposed 行(origin_project_id 记录)', async () => {
+  await withIsolatedDatabase(async () => {
+    resetWorld();
+    const w = seedWorld();
+    WORLD.projectId = w.projectId;
+    WORLD.workerId = w.workerId;
+    const { orch } = makeFakeOrchestrator();
+    const app = appFor(orch);
+    const res = await call(app, {
+      jsonrpc: '2.0', id: 9, method: 'tools/call',
+      params: { name: 'memory_propose', arguments: { content: 'owner 偏好中文汇报', rationale: '会话里确认过' } },
+    }, '?sid=ma-app-1');
+    const payload = res.body.result.content[0].text as string;
+    assert.ok(payload.includes('memory_propose'));
+    const pending = botMemoryAuditDb.listPending('bot-1');
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0].content, 'owner 偏好中文汇报');
+    assert.equal(pending[0].origin_project_id, w.projectId);
+  });
+});
+
+test('memory_propose: 未关联 Bot 的 root 优雅报错(不落审计)', async () => {
+  await withIsolatedDatabase(async () => {
+    resetWorld();
+    const w = seedWorld();
+    WORLD.projectId = w.projectId;
+    WORLD.workerId = w.workerId;
+    sessionsDb.assignBotId('ma-app-1', null); // 撤销 seedWorld 挂的 bot
+    const { orch } = makeFakeOrchestrator();
+    const app = appFor(orch);
+    const res = await call(app, {
+      jsonrpc: '2.0', id: 10, method: 'tools/call',
+      params: { name: 'memory_propose', arguments: { content: '随便记' } },
+    }, '?sid=ma-app-1');
+    const payload = res.body.result.content[0].text as string;
+    assert.ok(payload.includes('No bot identity'));
+    assert.equal(botMemoryAuditDb.listPending('bot-1').length, 0);
   });
 });

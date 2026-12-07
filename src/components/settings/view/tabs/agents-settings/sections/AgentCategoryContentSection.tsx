@@ -6,6 +6,7 @@ import { ProviderSkills } from '../../../../../skills';
 
 import AccountContent from './content/AccountContent';
 import A2aAgentsSection from './A2aAgentsSection';
+import BotsSection from './BotsSection';
 import DefaultModeContent from './content/DefaultModeContent';
 import PermissionsContent from './content/PermissionsContent';
 
@@ -115,6 +116,10 @@ export default function AgentCategoryContentSection({
 
       {selectedCategory === 'a2a' && (
         <A2aAgentsSection />
+      )}
+
+      {selectedCategory === 'bots' && (
+        <BotsSection />
       )}
 
     </div>
