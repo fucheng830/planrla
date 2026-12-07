@@ -94,8 +94,10 @@ import { filterOutbound } from './modules/a2a/index.js';
 import { createTeamMcpRouter, createOrchestrator } from './modules/team/index.js';
 import { deliverToSession } from './modules/team/deliver.js';
 import { createBoardRouter } from './modules/board/index.js';
+import { prepareDispatch, onCardTaskFinished, acceptCardDeliverable, rejectCardDeliverable } from './modules/board/card-lifecycle.js';
+import { createWorktreeGit } from './modules/kanban/index.js';
 import { createBotsRouter } from './modules/bots/index.js';
-import { initializeDatabase, projectsDb, sessionsDb, userDb  } from './modules/database/index.js';
+import { initializeDatabase, projectsDb, sessionsDb, userDb, boardCardsDb, workerTasksDb  } from './modules/database/index.js';
 import { startA2aDiscovery } from './modules/a2a/discovery.service.js';
 import { runSessionSearchBootstrap } from './modules/search/session-search-indexer.js';
 import voiceRoutes from './voice-proxy.js';
@@ -409,9 +411,25 @@ app.use('/api/mcp/team', createTeamMcpRouter({
   orchestrator: workerOrchestrator,
 }));
 
-// REQ-065 board truth-source REST (auth-gated like /api/projects).
+// REQ-065/REQ-100: board truth-source REST + Item/Worker/Worktree 执行链
+// (dispatch 服务端编排、accept/reject 验收/返工)。auth-gated like /api/projects.
 app.use('/api/board', authenticateToken, createBoardRouter({
-  dispatchCard: async ({ rootSessionId, workerSessionId, workerName, message }) => {
+  prepareDispatch: (input) => prepareDispatch(
+    {
+      deps: {
+        deriveSession: (d) => sessionsDb.deriveSession({
+          provider: d.provider, projectPath: d.projectPath,
+          parentSessionId: d.parentSessionId, deriveKind: d.deriveKind,
+        }),
+        setCustomName: (sid, name) => sessionsDb.updateSessionCustomName(sid, name),
+        git: createWorktreeGit(),
+        boardCardsDb, workerTasksDb,
+      },
+      input,
+    },
+  ),
+  dispatchCard: async ({ rootSessionId, workerSessionId, workerName, message, taskId, worktreePath }) => {
+    // worker 的 cwd 指向隔离 worktree(代码任务);非代码任务 worktreePath 为 null 走主仓。
     return workerOrchestrator.dispatch({
       rootSessionId,
       workerSessionId,
@@ -419,8 +437,17 @@ app.use('/api/board', authenticateToken, createBoardRouter({
       message,
       mode: 'async',
       pm: undefined,
+      taskId,
+      workerCwd: worktreePath,
     });
   },
+  onTaskFinished: (input) => onCardTaskFinished({ boardCardsDb, workerTasksDb }, input),
+  acceptCardDeliverable: (input) => acceptCardDeliverable(
+    { boardCardsDb, workerTasksDb, git: createWorktreeGit() },
+    input,
+  ),
+  rejectCardDeliverable: (input) => rejectCardDeliverable({ boardCardsDb }, input),
+  resolveRootPath: (projectId) => projectsDb.getProjectPathById(projectId),
 }));
 
 // REQ-100: 全局 Bot 身份 REST(CRUD/绑定/记忆审批)。
