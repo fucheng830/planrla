@@ -6,7 +6,8 @@
     "mcpServers": "MCP 服务器",
     "appearance": "外观",
     "defaults": "默认值",
-    "a2a": "A2A 节点"
+    "a2a": "A2A 节点",
+    "bots": "Bot 身份"
   },
   "account": {
     "title": "账户",
@@ -842,6 +843,30 @@
       "descriptionPlaceholder": "描述（可选）",
       "authTokenPlaceholder": "鉴权令牌（可选）",
       "addButton": "添加节点",
+      "cancelButton": "取消"
+    }
+  },
+  "bots": {
+    "title": "Bot 身份",
+    "description": "全局 Bot 是跨项目复用的持久身份（人格 + 长期记忆）。绑定到项目的主 Agent 会话后，每轮对话注入其 SOUL 与已批准的 MEMORY。",
+    "addButton": "新建 Bot",
+    "empty": "尚未创建任何 Bot。",
+    "bound": "已绑定",
+    "unbound": "未绑定",
+    "bindTo": "绑定项目",
+    "unbind": "解绑",
+    "bind": "绑定",
+    "confirmDelete": "确定要删除此 Bot 吗？其身份与记忆文件将被删除（会话历史不受影响）。",
+    "memoryPending": "待批准记忆",
+    "memoryEmpty": "没有待批准的记忆提议。",
+    "approve": "批准",
+    "reject": "拒绝",
+    "memoryAudit": "记忆审计",
+    "form": {
+      "namePlaceholder": "Bot 名称（例如：项目管家）",
+      "descriptionPlaceholder": "描述（可选）",
+      "soulPlaceholder": "SOUL 人格描述（可选，创建后可在文件中编辑）",
+      "addButton": "创建",
       "cancelButton": "取消"
     }
   },

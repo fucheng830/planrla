@@ -304,10 +304,19 @@ function mapCliOptionsToSDK(options = {}) {
   // Model logged at query start below
 
   // Map system prompt configuration
-  sdkOptions.systemPrompt = {
-    type: 'preset',
-    preset: 'claude_code'  // Required to use CLAUDE.md
-  };
+  // REQ-100: bot 身份注入(会话关联 Bot 时)——preset 之上 append,CLAUDE.md 照常加载。
+  if (options.botContextAppend && typeof options.botContextAppend === 'string') {
+    sdkOptions.systemPrompt = {
+      type: 'preset',
+      preset: 'claude_code',  // Required to use CLAUDE.md
+      append: options.botContextAppend
+    };
+  } else {
+    sdkOptions.systemPrompt = {
+      type: 'preset',
+      preset: 'claude_code'  // Required to use CLAUDE.md
+    };
+  }
 
   // Map setting sources for CLAUDE.md loading
   // This loads CLAUDE.md from project, user (~/.config/claude/CLAUDE.md), and local directories

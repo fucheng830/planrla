@@ -94,6 +94,7 @@ import { filterOutbound } from './modules/a2a/index.js';
 import { createTeamMcpRouter, createOrchestrator } from './modules/team/index.js';
 import { deliverToSession } from './modules/team/deliver.js';
 import { createBoardRouter } from './modules/board/index.js';
+import { createBotsRouter } from './modules/bots/index.js';
 import { initializeDatabase, projectsDb, sessionsDb, userDb  } from './modules/database/index.js';
 import { startA2aDiscovery } from './modules/a2a/discovery.service.js';
 import { runSessionSearchBootstrap } from './modules/search/session-search-indexer.js';
@@ -421,6 +422,9 @@ app.use('/api/board', authenticateToken, createBoardRouter({
     });
   },
 }));
+
+// REQ-100: 全局 Bot 身份 REST(CRUD/绑定/记忆审批)。
+app.use('/api/bots', authenticateToken, createBotsRouter());
 
 // A2A inbound endpoint (REQ-020 S2, Task 5). Mounted BEFORE auth, alongside
 // /api/mcp/a2a above — remote A2A clients call this loopback-exposed route
