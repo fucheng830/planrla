@@ -1,6 +1,7 @@
 import type { WebSocket } from 'ws';
 
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
+import { buildBotContextAppend } from '@/modules/bots/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
 import { connectedClients } from '@/modules/websocket/services/websocket-state.service.js';
 import type {
@@ -149,6 +150,20 @@ async function handleChatSend(
     } catch (error) {
       // MCP/agents injection failure must not block an otherwise ordinary chat turn.
       console.warn('[Chat] team MCP/agents injection failed:', error);
+    }
+  }
+
+  // REQ-100: root session 关联 Bot → 每轮注入 SOUL+MEMORY(systemPrompt.append)。
+  // 未关联(bot_id null)零变化;读取失败 fail-safe 跳过(照 team MCP 容错惯例)。
+  if (provider === 'claude') {
+    try {
+      const botId = sessionsDb.getBotIdForSession(sessionId);
+      const append = await buildBotContextAppend(botId);
+      if (append) {
+        runtimeOptions.botContextAppend = append;
+      }
+    } catch (error) {
+      console.warn('[Chat] bot context injection failed:', error);
     }
   }
 

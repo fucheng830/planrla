@@ -9,6 +9,7 @@ import { chatRunRegistry } from '@/modules/websocket/index.js';
 import { spawnFns } from '@/modules/providers/index.js';
 import { A2AInboundWriter, filterOutbound } from '@/modules/a2a/index.js';
 import { sessionsDb } from '@/modules/database/index.js';
+import { buildBotContextAppend } from '@/modules/bots/index.js';
 import type { LLMProvider, RealtimeClientConnection } from '@/shared/types.js';
 
 import { WorkerRunWriter } from './worker-run-writer.js';
@@ -123,6 +124,15 @@ export async function deliverToSession(input: {
         : input.pm === 'dontAsk' ? 'dontAsk'
         : 'default')
       : (input.pm === 'bypassPermissions' ? 'bypassPermissions' : 'dontAsk');
+    // REQ-100: root 唤醒轮同样注入 Bot 身份(关联时);worker 轮不注入(无 Bot 身份)。
+    let botContextAppend: string | null = null;
+    if (!isWorkerProfile && provider === 'claude') {
+      try {
+        botContextAppend = await buildBotContextAppend(sessionsDb.getBotIdForSession(input.appSessionId));
+      } catch {
+        botContextAppend = null; // fail-safe
+      }
+    }
     spawnFn(
       input.message,
       {
@@ -130,6 +140,7 @@ export async function deliverToSession(input: {
         cwd: session.project_path ?? undefined,
         projectPath: session.project_path ?? undefined,
         permissionMode,
+        ...(botContextAppend ? { botContextAppend } : {}),
         ...(isWorkerProfile ? {
           // REQ-066: needs-you 窗口(决策 D)+worker 名(审批卡决策 E 数据源)。
           permissionApprovalTimeoutMs: NEEDS_YOU_WINDOW_MS,
