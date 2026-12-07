@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Archive, ChevronLeft, Folder, FolderTree, MessageSquare, RefreshCw, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Archive, Bot, ChevronLeft, Folder, FolderTree, MessageSquare, RefreshCw, RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { ScrollArea } from '../../../../shared/view/ui';
@@ -19,6 +19,7 @@ import { getSidebarRailFooterItems, getSidebarRailItems } from './sidebarRailIte
 import { getSidebarRailBorderClass, isWorkbenchTab } from './sidebarRailLayout';
 import { resolveActiveRailId, resolveRailSelect } from './sidebarRailSelection';
 import SidebarFooter from './SidebarFooter';
+import SidebarBotsList from './SidebarBotsList';
 import SidebarHeader from './SidebarHeader';
 import SidebarProjectList, { type SidebarProjectListProps } from './SidebarProjectList';
 
@@ -143,6 +144,8 @@ type SidebarContentProps = {
   onArchivedSessionClick: (session: ArchivedSessionListItem) => void;
   onRestoreArchivedSession: (sessionId: string) => void;
   onDeleteArchivedSession: (session: ArchivedSessionListItem) => void;
+  // item65: Bots 区点击 binding 的 root session 直达会话(复用项目树的会话打开链)。
+  onBotSessionClick?: (sessionId: string, projectId: string | null, provider: string | null) => void;
   // Conversation result clicks pass back the DB projectId (or null when the
   // server couldn't resolve it). Consumers must handle the null case.
   onConversationResultClick: (projectId: string | null, sessionId: string, provider: string, messageTimestamp?: string | null, messageSnippet?: string | null) => void;
@@ -192,6 +195,7 @@ export default function SidebarContent({
   onArchivedSessionClick,
   onRestoreArchivedSession,
   onDeleteArchivedSession,
+  onBotSessionClick,
   onConversationResultClick,
   onRefresh,
   isRefreshing,
@@ -699,22 +703,41 @@ export default function SidebarContent({
             </div>
           )}
           </div>
+        ) : searchMode === 'bots' ? (
+          // item65: Bots 一级模式(照 Orca 左侧 Bots 区)。搜索框过滤由
+          // SidebarBotsList 内部按 searchFilter 处理;模式互斥天然隐藏项目区。
+          <SidebarBotsList
+            t={t}
+            searchFilter={searchFilter}
+            onSessionClick={onBotSessionClick}
+          />
         ) : (
           <>
-            {/* REQ-065b: 归档入口迁至项目区标题行(原在「最近」分组标题行) */}
+            {/* REQ-065b: 归档入口迁至项目区标题行;item65: Bots 切换按钮并排 */}
             <div className="flex items-center justify-between px-3 pb-1">
               <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/60">
                 {t('projects.title', 'Projects')}
               </div>
-              <button
-                type="button"
-                onClick={() => onSearchModeChange('archived')}
-                aria-label={t('search.archiveOnlyTooltip', 'Archive only')}
-                title={t('search.archiveOnlyTooltip', 'Archive only')}
-                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground/60 transition-colors hover:bg-accent/70 hover:text-foreground"
-              >
-                <Archive className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => onSearchModeChange('bots')}
+                  aria-label={t('search.modeBots', { defaultValue: 'Bots' })}
+                  title={t('search.modeBots', { defaultValue: 'Bots' })}
+                  className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground/60 transition-colors hover:bg-accent/70 hover:text-foreground"
+                >
+                  <Bot className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSearchModeChange('archived')}
+                  aria-label={t('search.archiveOnlyTooltip', 'Archive only')}
+                  title={t('search.archiveOnlyTooltip', 'Archive only')}
+                  className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground/60 transition-colors hover:bg-accent/70 hover:text-foreground"
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
             <SidebarProjectList {...projectListProps} />
           </>

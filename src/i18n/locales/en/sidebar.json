@@ -153,6 +153,8 @@
   "search": {
     "modeProjects": "Projects",
     "modeSessions": "Sessions",
+    "modeBots": "Bots",
+    "modeBotsPlaceholder": "Search bots...",
     "sessionsPlaceholder": "Search sessions...",
     "searching": "Searching...",
     "noResults": "No results found",
@@ -161,6 +163,20 @@
     "matches_other": "{{count}} matches",
     "projectsScanned_one": "{{count}} project scanned",
     "projectsScanned_other": "{{count}} projects scanned"
+  },
+  "bots": {
+    "sidebarTitle": "Bots",
+    "sidebarEmpty": "No bots yet. Create one to give your projects a persistent identity.",
+    "sidebarNoMatch": "No bots match this search.",
+    "sidebarNeedsYou_one": "{{count}} needs you",
+    "sidebarNeedsYou_other": "{{count}} need you",
+    "sidebarBoundProjects_one": "Bound to {{count}} project",
+    "sidebarBoundProjects_other": "Bound to {{count}} projects",
+    "sidebarIdle": "Idle",
+    "sidebarMainChats": "Main chats",
+    "sidebarNoBindings": "No bound projects",
+    "sidebarOpenMainChat": "Open main chat",
+    "sidebarNoRootSession": "No root session bound"
   },
   "deleteConfirmation": {
     "deleteProject": "Remove Project",

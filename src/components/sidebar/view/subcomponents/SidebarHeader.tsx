@@ -62,7 +62,9 @@ export default function SidebarHeader({
     ? t('search.sessionsPlaceholder')
     : searchMode === 'archived'
       ? t('search.archivedPlaceholder', 'Search archived sessions...')
-      : t('projects.searchPlaceholder');
+      : searchMode === 'bots'
+        ? t('search.modeBotsPlaceholder', 'Search bots...')
+        : t('projects.searchPlaceholder');
 
 
   const LogoBlock = () => (

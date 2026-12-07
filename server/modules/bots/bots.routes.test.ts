@@ -105,3 +105,31 @@ test('重复批准同一 auditId 不重复写 MEMORY 行(幂等)', async () => {
     assert.equal((memory!.match(/唯一行/g) ?? []).length, 1);
   });
 });
+
+// item65: 侧边栏 Bots 区——GET bindings 返回该 Bot 绑定的项目(root session 链接)。
+test('GET /api/bots/:botId/bindings 返回绑定项目+rootSession;未绑定返回空数组', async () => {
+  await withIsolated(async (app) => {
+    const bot = (await request(app).post('/api/bots').send({ name: '管家' })).body.data;
+    // 未绑定 → 空
+    const empty = (await request(app).get(`/api/bots/${bot.id}/bindings`)).body;
+    assert.deepEqual(empty.data.bindings, []);
+
+    const project = projectsDb.createProjectPath('C:\\workspace\\bind-list-test', '清单项目');
+    const projectId = project.project!.project_id;
+    sessionsDb.createAppSession('sess-bind-1', 'claude', project.project!.project_path);
+    projectsDb.setProjectMainAgent(project.project!.project_path, 'sess-bind-1');
+    await request(app).post(`/api/bots/projects/${projectId}/binding`).send({ botId: bot.id, sessionId: 'sess-bind-1' });
+
+    const list = (await request(app).get(`/api/bots/${bot.id}/bindings`)).body;
+    assert.equal(list.data.bindings.length, 1);
+    assert.equal(list.data.bindings[0].projectId, projectId);
+    assert.equal(list.data.bindings[0].displayName, '清单项目');
+    assert.equal(list.data.bindings[0].rootSessionId, 'sess-bind-1');
+    assert.equal(list.data.bindings[0].provider, 'claude');
+
+    // 解绑后清空
+    await request(app).delete(`/api/bots/projects/${projectId}/binding`);
+    const after = (await request(app).get(`/api/bots/${bot.id}/bindings`)).body;
+    assert.deepEqual(after.data.bindings, []);
+  });
+});

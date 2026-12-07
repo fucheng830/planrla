@@ -264,6 +264,21 @@ function Sidebar({
             onRestoreArchivedProject={restoreArchivedProject}
             onArchivedSessionClick={openArchivedSession}
             onRestoreArchivedSession={restoreArchivedSession}
+            onBotSessionClick={(sessionId, projectId, provider) => {
+              // item65: Bots 区 binding 行直达 root session——复用会话点击链,
+              // 按 DB projectId 找到已有会话对象则带全量字段打开。
+              const resolvedProvider = ((provider || 'claude') as LLMProvider);
+              const project = projectId ? projects.find(p => p.projectId === projectId) : null;
+              if (project) {
+                handleProjectSelect(project);
+                const existing = getProjectSessions(project).find(s => s.id === sessionId);
+                if (existing) {
+                  handleSessionClick(existing, project.projectId);
+                  return;
+                }
+              }
+              handleSessionClick({ id: sessionId, __provider: resolvedProvider, __projectId: projectId ?? undefined }, projectId ?? '');
+            }}
             onDeleteArchivedSession={(session) => {
               showDeleteSessionConfirmation(
                 session.projectId,
