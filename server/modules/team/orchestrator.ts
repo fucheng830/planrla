@@ -11,8 +11,8 @@ export type WorkerPeer = { id: string; name: string; provider: string };
 export type DeliverResult = { state: 'completed' | 'failed' | 'timeout'; text: string };
 
 export type OrchestratorDeps = {
-  /** 真实执行器:驱动 worker/root session 的 provider runtime。 */
-  deliver(workerSessionId: string, message: string, pm?: string): Promise<DeliverResult>;
+  /** 真实执行器:驱动 worker/root session 的 provider runtime(workerCwd 为 REQ-100 二期 worktree 隔离 cwd,可空)。 */
+  deliver(workerSessionId: string, message: string, pm?: string, workerCwd?: string): Promise<DeliverResult>;
   /** 目标 session 是否有活跃 run(chatRunRegistry 单点真源)。 */
   isBusy(appSessionId: string): boolean;
   /** 调用者是否 worker(parent 非空即 worker;一层树约束)。 */
@@ -42,6 +42,8 @@ export type OrchestratorDeps = {
   maxMessageBytes?: number;
   /** REQ-066: needs-you registry 实例(测试注入隔离实例;生产由 createOrchestrator 内建)。 */
   needsYouRegistry?: NeedsYouRegistry;
+  /** REQ-100 二期: 任务终态回调(挂卡任务→board 置 review/open)。缺省 no-op。 */
+  onTaskFinished?: (input: { taskId: string; state: 'completed' | 'failed' | 'timeout'; result: string }) => void;
 };
 
 export type DispatchResult = { taskId: string; queued: boolean };
@@ -169,6 +171,8 @@ ${message}`;
     message: string;
     pm?: string;
     notifyRoot: boolean;
+    /** REQ-100 二期: 代码任务 worker 的 cwd 指向隔离 worktree(透传 deliver)。 */
+    workerCwd?: string | null;
   }): Promise<DeliverResult> {
     activeDeliveries.add(input.workerSessionId);
     let outcome: DeliverResult;
@@ -177,11 +181,15 @@ ${message}`;
         input.workerSessionId,
         composeWorkerMessage(input.rootSessionId, input.workerSessionId, input.workerName, input.message),
         input.pm,
+        input.workerCwd ?? undefined,
       );
     } catch (error) {
       outcome = { state: 'failed', text: error instanceof Error ? error.message : String(error) };
     }
     workerTasksDb.finish(input.taskId, { state: outcome.state, result: outcome.text.slice(0, 500) });
+    // REQ-100 二期: 挂卡任务终态 → board Item 状态推进(回调注入,非挂卡零影响)。
+    try { deps.onTaskFinished?.({ taskId: input.taskId, state: outcome.state, result: outcome.text.slice(0, 500) }); }
+    catch (e) { console.warn('[team] onTaskFinished callback failed:', e instanceof Error ? e.message : String(e)); }
     // REQ-066: worker 轮终态 → 该 session 的 needs-you pending 全清(兜底,
     // 正常路径应答/超时已移除;此处防挂起中断/abort 残留)。
     needsYou.clearSession(input.workerSessionId);
@@ -206,18 +214,27 @@ ${message}`;
     message: string;
     mode: 'sync' | 'async';
     pm?: string;
+    /** REQ-100 二期: 看板派工预生成的 taskId(履历与回调同 id);缺省内部生成。 */
+    taskId?: string;
+    /** REQ-100 二期: 代码任务 worker 的隔离 worktree cwd。 */
+    workerCwd?: string | null;
   }): Promise<DispatchResult> {
     if (Buffer.byteLength(input.message, 'utf8') > maxMessageBytes) {
       throw new Error('MESSAGE_TOO_LARGE: 消息超过 32KB 上限');
     }
-    const taskId = randomUUID();
-    workerTasksDb.create({
-      taskId,
-      workerSessionId: input.workerSessionId,
-      rootSessionId: input.rootSessionId,
-      message: input.message,
-      mode: input.mode,
-    });
+    const taskId = input.taskId ?? randomUUID();
+    // REQ-100 二期: 看板派工的履历行由 card-lifecycle.prepareDispatch 预建(挂卡字段已落)。
+    // 显式 taskId 已有行时不再重复 INSERT(主键冲突),只推进既有履历。
+    const existing = input.taskId ? workerTasksDb.get(taskId) : null;
+    if (!existing) {
+      workerTasksDb.create({
+        taskId,
+        workerSessionId: input.workerSessionId,
+        rootSessionId: input.rootSessionId,
+        message: input.message,
+        mode: input.mode,
+      });
+    }
 
     if (deps.isBusy(input.workerSessionId) || activeDeliveries.has(input.workerSessionId)) {
       if (workerTasksDb.queueCount(input.workerSessionId) >= maxQueue) {
@@ -324,6 +341,9 @@ ${message}`;
           outcome = { state: 'failed', text: error instanceof Error ? error.message : String(error) };
         }
         workerTasksDb.finish(taskId, { state: outcome.state, result: outcome.text.slice(0, 500) });
+        // REQ-100 二期: 队列消费路径同样推进挂卡 Item 状态(与 executeTask 同款回调)。
+        try { deps.onTaskFinished?.({ taskId, state: outcome.state, result: outcome.text.slice(0, 500) }); }
+        catch (e) { console.warn('[team] onTaskFinished callback failed:', e instanceof Error ? e.message : String(e)); }
         workerTasksDb.markQueueDone(queued.id);
         // REQ-066: 队列消费的轮终态同样清 needs-you pending(兜底)。
         needsYou.clearSession(sessionId);

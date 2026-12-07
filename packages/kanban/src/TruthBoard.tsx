@@ -17,6 +17,7 @@ export type TruthCard = {
   worker_session_id: string | null;
   result_summary: string | null;
   completed_at: string | null;
+  needs_attention: string | null;
 };
 
 type TruthBoardProps = {
@@ -46,7 +47,8 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newLane, setNewLane] = useState<TruthCard['lane']>('ready');
-  const [dispatchTarget, setDispatchTarget] = useState<string | null>(null);
+  // REQ-100 二期: 派工不再选已有 worker——弹任务类型二选一(代码任务=隔离 worktree / 调研=只读)。
+  const [codeChoice, setCodeChoice] = useState<string | null>(null); // cardId 或 null
 
   // worker 名单:项目下挂到 root 的 manual 子会话(REQ-065 session-as-worker)。
   useEffect(() => {
@@ -149,8 +151,9 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
     }
   };
 
+  // REQ-100 二期: 派工=服务端自动新建一次性 Worker(一 Item 一 Worker);前端只声明任务类型。
   const dispatchCard = useCallback(
-    async (cardId: string, workerSessionId: string, workerName: string) => {
+    async (cardId: string, codeChange: boolean) => {
       if (!rootSessionId) {
         setError('该项目未绑定主 Agent,无法派工');
         return;
@@ -164,14 +167,14 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${localStorage.getItem('token') ?? ''}`,
             },
-            body: JSON.stringify({ workerSessionId, workerName, rootSessionId }),
+            body: JSON.stringify({ codeChange, rootSessionId }),
           },
         );
         if (!res.ok) {
           const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
           throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
         }
-        setDispatchTarget(null);
+        setCodeChoice(null);
         await load();
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -179,6 +182,42 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
     },
     [projectId, rootSessionId, load],
   );
+
+  // REQ-100 二期: owner 验收——合并 worktree 分支(代码任务)或直接完成;conflict 提示。
+  const acceptCard = useCallback(async (cardId: string) => {
+    try {
+      const res = await fetch(
+        `/api/board/${encodeURIComponent(projectId)}/cards/${encodeURIComponent(cardId)}/accept`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') ?? ''}` },
+        },
+      );
+      const body = (await res.json()) as { success?: boolean; data?: { status?: string }; error?: { message?: string } };
+      if (!res.ok) throw new Error(body.error?.message ?? `HTTP ${res.status}`);
+      if (body.data?.status === 'conflict') {
+        setError('合并冲突，worktree 已保留，需人工处理');
+      }
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [projectId, load]);
+
+  // REQ-100 二期: owner 返工——卡回 open + verdict 留痕,worktree 保留。
+  const rejectCard = useCallback(async (cardId: string) => {
+    const note = window.prompt('返工说明（会记入裁决留痕）') ?? '返工';
+    try {
+      await fetch(`/api/board/${encodeURIComponent(projectId)}/cards/${encodeURIComponent(cardId)}/reject`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') ?? ''}` },
+        body: JSON.stringify({ note }),
+      });
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [projectId, load]);
 
   const byLane = useMemo(() => {
     const map: Record<string, TruthCard[]> = { ready: [], blocked: [], release_train: [] };
@@ -225,7 +264,42 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
             card.worker_session_id.slice(0, 8)}
         </p>
       )}
-      {card.status === 'review' && card.result_summary && (
+      {card.status === 'review' && (
+        <div className="mt-1 flex items-center gap-1">
+          <span className="shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+            {card.needs_attention === 'review' ? '待验收' : '已完成待确认'}
+          </span>
+          {card.result_summary && (
+            <span className="truncate text-[10px] text-muted-foreground">{card.result_summary.slice(0, 60)}</span>
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              void acceptCard(card.id);
+            }}
+            className="ml-auto shrink-0 rounded bg-primary px-2 py-0.5 text-[11px] text-primary-foreground hover:bg-primary/90"
+          >
+            ✓ 验收合并
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              void rejectCard(card.id);
+            }}
+            className="shrink-0 rounded border px-2 py-0.5 text-[11px] hover:bg-accent"
+          >
+            ↩ 返工
+          </button>
+        </div>
+      )}
+      {card.needs_attention === 'conflict' && (
+        <p className="mt-1 rounded bg-red-500/10 px-2 py-1 text-[10px] text-red-600 dark:text-red-400">
+          合并冲突：worktree 已保留，需人工处理或返工
+        </p>
+      )}
+      {card.status !== 'review' && card.status !== 'done' && card.result_summary && (
         <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">结果:{card.result_summary}</p>
       )}
       {card.verdicts.length > 0 && (
@@ -238,29 +312,41 @@ export function TruthBoard({ projectId, rootSessionId }: TruthBoardProps) {
         </div>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-1">
-        {card.status === 'open' && workers.length > 0 && (
-          <>
-            {dispatchTarget === card.id ? (
-              workers.map((w) => (
-                <button
-                  key={w.sessionId}
-                  type="button"
-                  onClick={() => void dispatchCard(card.id, w.sessionId, w.name)}
-                  className="rounded border px-2 py-0.5 text-xs hover:bg-accent"
-                >
-                  派给 {w.name}
-                </button>
-              ))
-            ) : (
-              <button
-                type="button"
-                onClick={() => setDispatchTarget(card.id)}
-                className="flex items-center gap-1 rounded border px-2 py-0.5 text-xs hover:bg-accent"
+        {card.status === 'open' && rootSessionId && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setCodeChoice(codeChoice === card.id ? null : card.id);
+              }}
+              className="flex items-center gap-1 rounded border px-2 py-0.5 text-xs hover:bg-accent"
+            >
+              <Bot className="h-3 w-3" /> 派工
+            </button>
+            {codeChoice === card.id && (
+              <div
+                className="absolute right-0 z-20 mt-1 w-48 rounded-lg border bg-card p-2 shadow-lg"
+                onClick={(e) => e.stopPropagation()}
               >
-                <Bot className="h-3 w-3" /> 派工
-              </button>
+                <p className="mb-1 text-xs font-medium text-muted-foreground">任务类型</p>
+                <button
+                  type="button"
+                  onClick={() => void dispatchCard(card.id, true)}
+                  className="mb-1 w-full rounded border px-2 py-1 text-left text-xs hover:bg-accent"
+                >
+                  ⚙ 代码任务（隔离 worktree）
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void dispatchCard(card.id, false)}
+                  className="w-full rounded px-2 py-1 text-left text-xs text-muted-foreground hover:bg-accent"
+                >
+                  🔍 调研任务（只读）
+                </button>
+              </div>
             )}
-          </>
+          </div>
         )}
         {card.status === 'review' && (
           <button

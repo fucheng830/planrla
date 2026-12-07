@@ -20,6 +20,9 @@ export type BoardCardRow = {
   task_id: string | null;
   result_summary: string | null;
   completed_at: string | null;
+  // REQ-100 二期: 看板醒目态(needs-you|review|conflict|null)+ root session 溯源。
+  needs_attention: string | null;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -47,6 +50,7 @@ export const boardCardsDb = {
     lane?: 'ready' | 'blocked' | 'release_train';
     blockedReason?: string | null;
     sessionRef?: string | null;
+    createdBy?: string | null;
   }): BoardCardRow {
     const id = randomUUID();
     const lane = input.lane ?? 'ready';
@@ -55,8 +59,8 @@ export const boardCardsDb = {
     }
     getConnection()
       .prepare(
-        `INSERT INTO board_cards (id, project_id, title, description, lane, blocked_reason, session_ref)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO board_cards (id, project_id, title, description, lane, blocked_reason, session_ref, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -66,6 +70,7 @@ export const boardCardsDb = {
         lane,
         input.blockedReason ?? null,
         input.sessionRef ?? null,
+        input.createdBy ?? null,
       );
     return boardCardsDb.get(id)!;
   },
@@ -144,5 +149,32 @@ export const boardCardsDb = {
 
   verdicts(card: BoardCardRow): Verdict[] {
     return parseVerdicts(card);
+  },
+
+  /** REQ-100 二期: 看板醒目态(needs-you|review|conflict|null)。 */
+  setAttention(id: string, attention: 'needs-you' | 'review' | 'conflict' | null): BoardCardRow | null {
+    getConnection()
+      .prepare(`UPDATE board_cards SET needs_attention = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+      .run(attention, id);
+    return boardCardsDb.get(id);
+  },
+
+  /** REQ-100 二期: 验收终态——done + accepted 留痕(卡级;履约 worker_tasks.markAccepted 由调用方分开调)。 */
+  acceptCard(id: string, resultSummary?: string): BoardCardRow | null {
+    getConnection()
+      .prepare(
+        `UPDATE board_cards SET status = 'done', completed_at = CURRENT_TIMESTAMP,
+           result_summary = COALESCE(?, result_summary), needs_attention = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+      )
+      .run(resultSummary ?? null, id);
+    return boardCardsDb.get(id);
+  },
+
+  /** REQ-100 二期: 失败/超时/返工回 open(结果摘要保留,清 worker 引用)。 */
+  reopenCard(id: string): BoardCardRow | null {
+    getConnection()
+      .prepare(`UPDATE board_cards SET status = 'open', needs_attention = NULL, worker_session_id = NULL, task_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+      .run(id);
+    return boardCardsDb.get(id);
   },
 };

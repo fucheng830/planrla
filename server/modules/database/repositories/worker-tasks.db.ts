@@ -14,6 +14,11 @@ export type WorkerTaskRow = {
   started_at: string | null;
   finished_at: string | null;
   created_at: string;
+  // REQ-100 二期: 执行记录挂 Item + worktree + 验收留痕。
+  board_card_id: string | null;
+  worktree_path: string | null;
+  worktree_branch: string | null;
+  accepted_at: string | null;
 };
 
 export type WorkerQueueRow = {
@@ -39,13 +44,17 @@ export const workerTasksDb = {
     rootSessionId: string;
     message: string;
     mode: 'sync' | 'async';
+    boardCardId?: string | null;
+    worktreePath?: string | null;
+    worktreeBranch?: string | null;
   }): string {
     getConnection()
       .prepare(
-        `INSERT INTO worker_tasks (task_id, worker_session_id, root_session_id, message, mode, state)
-         VALUES (?, ?, ?, ?, ?, 'queued')`
+        `INSERT INTO worker_tasks (task_id, worker_session_id, root_session_id, message, mode, state, board_card_id, worktree_path, worktree_branch)
+         VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?)`
       )
-      .run(input.taskId, input.workerSessionId, input.rootSessionId, input.message, input.mode);
+      .run(input.taskId, input.workerSessionId, input.rootSessionId, input.message, input.mode,
+        input.boardCardId ?? null, input.worktreePath ?? null, input.worktreeBranch ?? null);
     return input.taskId;
   },
 
@@ -61,14 +70,15 @@ export const workerTasksDb = {
         `UPDATE worker_tasks SET state = ?, result = ?, finished_at = CURRENT_TIMESTAMP WHERE task_id = ?`
       )
       .run(out.state, out.result, taskId);
-    // 滚动清理:每 worker 只保留最近 HISTORY_KEEP 条
+    // 滚动清理:每 worker 只保留最近 HISTORY_KEEP 条;挂卡的执行记录是 Item 审计链,免清(REQ-100 二期)。
     getConnection()
       .prepare(
         `DELETE FROM worker_tasks WHERE worker_session_id = (
            SELECT worker_session_id FROM worker_tasks WHERE task_id = ?
-         ) AND task_id NOT IN (
+         ) AND board_card_id IS NULL AND task_id NOT IN (
            SELECT task_id FROM worker_tasks
            WHERE worker_session_id = (SELECT worker_session_id FROM worker_tasks WHERE task_id = ?)
+             AND board_card_id IS NULL
            ORDER BY rowid DESC LIMIT ?
          )`
       )
@@ -179,5 +189,20 @@ export const workerTasksDb = {
   /** 会话删除联动:清队列(履历保留——历史记录,见 spec §会话删除联动)。 */
   cleanupQueueBySession(targetSessionId: string): void {
     getConnection().prepare('DELETE FROM worker_message_queue WHERE target_session_id = ?').run(targetSessionId);
+  },
+
+  /** REQ-100 二期: 该 Item 最近一条执行记录。 */
+  getByCard(boardCardId: string): WorkerTaskRow | null {
+    const row = getConnection()
+      .prepare('SELECT * FROM worker_tasks WHERE board_card_id = ? ORDER BY rowid DESC LIMIT 1')
+      .get(boardCardId) as WorkerTaskRow | undefined;
+    return row ?? null;
+  },
+
+  /** REQ-100 二期: 验收留痕(终态 UPDATE,幂等)。 */
+  markAccepted(taskId: string): void {
+    getConnection()
+      .prepare(`UPDATE worker_tasks SET accepted_at = CURRENT_TIMESTAMP WHERE task_id = ? AND accepted_at IS NULL`)
+      .run(taskId);
   },
 };

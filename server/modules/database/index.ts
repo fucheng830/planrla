@@ -12,6 +12,7 @@ export { projectsDb } from '@/modules/database/repositories/projects.db.js';
 export { projectAgentsDb } from '@/modules/database/repositories/project-agents.db.js';
 export { sessionRolesDb } from '@/modules/database/repositories/session-roles.db.js';
 export { workerTasksDb } from '@/modules/database/repositories/worker-tasks.db.js';
+export type { WorkerTaskRow } from '@/modules/database/repositories/worker-tasks.db.js';
 export type { ProjectAgentRow } from '@/modules/database/repositories/project-agents.db.js';
 export { pushSubscriptionsDb } from '@/modules/database/repositories/push-subscriptions.js';
 export { scanStateDb } from '@/modules/database/repositories/scan-state.db.js';

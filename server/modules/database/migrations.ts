@@ -711,6 +711,22 @@ export const runMigrations = (db: Database) => {
     const sessionColumns100 = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map((c) => c.name);
     addColumnToTableIfNotExists(db, 'sessions', sessionColumns100, 'bot_id', 'TEXT');
 
+    // REQ-100 二期(2026-12-07): Item/Worker/Worktree 执行链列。
+    // board_cards: needs_attention='needs-you'|'review'|'conflict'|null(看板醒目态)、created_by(root session 溯源)。
+    const bcColsP2 = (db.prepare('PRAGMA table_info(board_cards)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'board_cards', bcColsP2, 'needs_attention', 'TEXT');
+    const bcColsP2b = (db.prepare('PRAGMA table_info(board_cards)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'board_cards', bcColsP2b, 'created_by', 'TEXT');
+    // worker_tasks: 执行记录挂 Item + worktree 归属 + 验收留痕。
+    const wtColsP2 = (db.prepare('PRAGMA table_info(worker_tasks)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'worker_tasks', wtColsP2, 'board_card_id', 'TEXT');
+    const wtColsP2b = (db.prepare('PRAGMA table_info(worker_tasks)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'worker_tasks', wtColsP2b, 'worktree_path', 'TEXT');
+    const wtColsP2c = (db.prepare('PRAGMA table_info(worker_tasks)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'worker_tasks', wtColsP2c, 'worktree_branch', 'TEXT');
+    const wtColsP2d = (db.prepare('PRAGMA table_info(worker_tasks)').all() as Array<{ name: string }>).map((c) => c.name);
+    addColumnToTableIfNotExists(db, 'worker_tasks', wtColsP2d, 'accepted_at', 'TEXT');
+
     // Backfill: kanban agent sessions used to be filed under their worktree
     // path (…/.worktree/kanban/<task>), registering fake projects. Move them
     // to the real project root, then drop the now-empty fake project rows.

@@ -407,3 +407,57 @@ test('worker 轮终态: completeRun/finish 清空该 session pending', async () 
     assert.equal(orch.needsYouCount('w1'), 0, 'worker 轮终态清空 pending');
   });
 });
+
+// REQ-100 二期: 任务终态回调——executeTask finish 与队列消费两处都要触发。
+test('executeTask finish 触发 onTaskFinished(带 taskId/state/result)', async () => {
+  await withIsolatedDatabase(async () => {
+    const calls: Array<{ taskId: string; state: string; result: string }> = [];
+    const { deps } = makeDeps();
+    const orch = createOrchestrator({
+      ...deps,
+      ...fullDeps({ listWorkersOf: () => [{ id: 'w1', name: '1号', provider: 'claude' }] }),
+      onTaskFinished: (c: { taskId: string; state: string; result: string }) => { calls.push(c); },
+    });
+    await orch.dispatch({ rootSessionId: 'r1', workerSessionId: 'w1', workerName: '1号', message: '挂卡任务', mode: 'async', taskId: 'tk-1' });
+    await orch.waitForIdle('w1');
+    await orch.waitForIdle('r1');
+    assert.ok(calls.length >= 1, '回调至少一次');
+    assert.equal(calls[0].taskId, 'tk-1', '显式 taskId 贯穿');
+    assert.equal(calls[0].state, 'completed');
+    assert.match(calls[0].result, /干完了/);
+  });
+});
+
+test('队列消费路径同样触发 onTaskFinished(busy 入队→drain)', async () => {
+  await withIsolatedDatabase(async () => {
+    let busy = true;
+    const calls: Array<{ taskId: string; state: string; result: string }> = [];
+    const { deps } = makeDeps({ isBusy: () => busy });
+    const orch = createOrchestrator({
+      ...deps,
+      ...fullDeps({ listWorkersOf: () => [{ id: 'w1', name: '1号', provider: 'claude' }] }),
+      onTaskFinished: (c: { taskId: string; state: string; result: string }) => { calls.push(c); },
+    });
+    const r = await orch.dispatch({ rootSessionId: 'r1', workerSessionId: 'w1', workerName: '1号', message: '排队单', mode: 'async', taskId: 'tk-q' });
+    assert.ok(r.queued);
+    busy = false;
+    await orch.tryDispatchQueue('w1');
+    await orch.waitForIdle('w1');
+    assert.ok(calls.some((c) => c.taskId === 'tk-q'), '队列消费也触发回调');
+  });
+});
+
+test('onTaskFinished 回调抛错不影响任务收尾(防御)', async () => {
+  await withIsolatedDatabase(async () => {
+    const { deps } = makeDeps();
+    const orch = createOrchestrator({
+      ...deps,
+      ...fullDeps({ listWorkersOf: () => [{ id: 'w1', name: '1号', provider: 'claude' }] }),
+      onTaskFinished: () => { throw new Error('callback boom'); },
+    });
+    const r = await orch.dispatch({ rootSessionId: 'r1', workerSessionId: 'w1', workerName: '1号', message: '会完成的单', mode: 'async' });
+    await orch.waitForIdle('w1');
+    await orch.waitForIdle('r1');
+    assert.equal(workerTasksDb.get(r.taskId)?.state, 'completed', '任务终态正常落库');
+  });
+});

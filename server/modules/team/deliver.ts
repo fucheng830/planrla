@@ -52,13 +52,17 @@ export async function deliverToSession(input: {
   permissionProfile?: 'worker' | 'root';
   /** REQ-066: needs-you 事件出口(canUseTool 挂起点通知 orchestrator)。 */
   onNeedsYou?: (event: NeedsYouEvent) => void;
+  /** REQ-100 二期: 代码任务 worker 的隔离 worktree cwd(覆盖 session.project_path)。 */
+  workerCwd?: string;
 }): Promise<DeliverOutcome> {
   const session = sessionsDb.getSessionById(input.appSessionId);
   if (!session) {
     return { state: 'failed', text: 'session not found' };
   }
-  if (session.project_path && !fs.existsSync(session.project_path)) {
-    return { state: 'failed', text: `session project path no longer exists: ${session.project_path}` };
+  // REQ-100 二期: workerCwd(隔离 worktree)优先于 session.project_path;存在性校验跟随实际 cwd。
+  const effectiveCwd = input.workerCwd ?? session.project_path ?? null;
+  if (effectiveCwd && !fs.existsSync(effectiveCwd)) {
+    return { state: 'failed', text: `session project path no longer exists: ${effectiveCwd}` };
   }
   const provider = session.provider as LLMProvider;
   const spawnFn = spawnFns[provider];
@@ -137,7 +141,8 @@ export async function deliverToSession(input: {
       input.message,
       {
         sessionId: session.provider_session_id ?? undefined,
-        cwd: session.project_path ?? undefined,
+        // REQ-100 二期: cwd 指向隔离 worktree(代码任务),非代码任务保持项目主仓。
+        cwd: input.workerCwd ?? session.project_path ?? undefined,
         projectPath: session.project_path ?? undefined,
         permissionMode,
         ...(botContextAppend ? { botContextAppend } : {}),
