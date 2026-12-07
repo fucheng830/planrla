@@ -135,6 +135,7 @@ async function handleChatSend(
           'mcp__planrla-team__send_to_session',
           'mcp__planrla-team__board_read',
           'mcp__planrla-team__board_update',
+          'mcp__planrla-team__memory_propose',
         ];
         const toolsSettings = (runtimeOptions.toolsSettings && typeof runtimeOptions.toolsSettings === 'object'
           ? runtimeOptions.toolsSettings

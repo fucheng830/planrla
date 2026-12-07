@@ -5,7 +5,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 
-import { projectsDb, sessionsDb, workerTasksDb } from '@/modules/database/index.js';
+import { botMemoryAuditDb, projectsDb, sessionsDb, workerTasksDb } from '@/modules/database/index.js';
 
 import { validateMainAgent } from './identity.js';
 import type { OrchestratorIdentityDeps } from './identity.js';
@@ -86,6 +86,19 @@ const TOOL_DEFS = [
         resultSummary: { type: 'string' },
       },
       required: ['action'],
+    },
+  },
+  {
+    name: 'memory_propose',
+    description:
+      "Propose a new long-term memory line for your bound bot identity. The proposal waits for the owner's approval before it is written to MEMORY.md — you cannot write memory directly. Use for durable facts worth remembering across projects (owner preferences, decisions, lessons).",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        content: { type: 'string', description: 'One-line memory fact (will be prefixed with the approval date).' },
+        rationale: { type: 'string', description: 'Why this is worth remembering.' },
+      },
+      required: ['content'],
     },
   },
 ];
@@ -256,6 +269,24 @@ export function createTeamMcpRouter(deps: TeamMcpDeps): Router {
       if (tool === 'board_update') {
         if (!deps.boardUpdate) return res.json(jsonRpcError(id, -32000, 'board not wired yet (Task 5)'));
         return res.json(jsonRpc(id, textResponse(deps.boardUpdate(args))));
+      }
+
+      if (tool === 'memory_propose') {
+        const content = typeof args.content === 'string' ? args.content.trim() : '';
+        const rationale = typeof args.rationale === 'string' && args.rationale.trim() ? args.rationale.trim() : null;
+        if (!content) return res.json(jsonRpcError(id, -32000, 'content is required'));
+        // 记忆提议挂「当前 root session 关联的 Bot」;未关联 Bot 的 root 优雅报错。
+        const botId = sessionsDb.getBotIdForSession(rootSessionId);
+        if (!botId) {
+          return res.json(jsonRpc(id, textResponse(
+            'No bot identity is bound to this session — memory proposals require a bound bot (settings → agents → bots).',
+          )));
+        }
+        const originProjectId = projectsDb.getProjectByMainAgentSessionId(rootSessionId)?.project_id ?? null;
+        botMemoryAuditDb.propose({ botId, content, rationale, originProjectId });
+        return res.json(jsonRpc(id, textResponse(
+          `memory_propose recorded: the owner will be asked to approve "${content.slice(0, 80)}" for your MEMORY.md.`,
+        )));
       }
 
       return res.json(jsonRpcError(id, -32602, `unknown tool: ${tool}`));
