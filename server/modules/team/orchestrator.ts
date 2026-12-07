@@ -336,7 +336,8 @@ ${message}`;
           const message = isRootWakeup || !worker
             ? queued.message
             : composeWorkerMessage(workerRoot, sessionId, worker.name, queued.message);
-          outcome = await deps.deliver(sessionId, message, queued.permission_mode ?? undefined);
+          // REQ-100 二期: 队列消费同样透传 worktree(挂卡执行的隔离 cwd;非挂卡任务为 null 走主仓)。
+          outcome = await deps.deliver(sessionId, message, queued.permission_mode ?? undefined, task?.worktree_path ?? undefined);
         } catch (error) {
           outcome = { state: 'failed', text: error instanceof Error ? error.message : String(error) };
         }

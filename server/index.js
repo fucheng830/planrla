@@ -356,6 +356,8 @@ const workerOrchestrator = createOrchestrator({
   // root 唤醒轮保持自治画像(REQ-065 二元权限,不产生 needs-you)。
   notifyRoot: (rootSessionId, message, pm) =>
     deliverToSession({ appSessionId: rootSessionId, message, pm, timeoutMs: 300_000, permissionProfile: 'root' }),
+  // REQ-100 二期: worker 终态回调——完成/失败/超时转卡(review/open)+留痕。
+  onTaskFinished: (input) => onCardTaskFinished({ boardCardsDb, workerTasksDb }, input),
   isBusy: (appSessionId) => chatRunRegistry.isProcessing(appSessionId),
   isRootSession: (appSessionId) => Boolean(projectsDb.getProjectByMainAgentSessionId(appSessionId)),
   isCallerWorker: (appSessionId) => {
@@ -416,17 +418,15 @@ app.use('/api/mcp/team', createTeamMcpRouter({
 app.use('/api/board', authenticateToken, createBoardRouter({
   prepareDispatch: (input) => prepareDispatch(
     {
-      deps: {
-        deriveSession: (d) => sessionsDb.deriveSession({
-          provider: d.provider, projectPath: d.projectPath,
-          parentSessionId: d.parentSessionId, deriveKind: d.deriveKind,
-        }),
-        setCustomName: (sid, name) => sessionsDb.updateSessionCustomName(sid, name),
-        git: createWorktreeGit(),
-        boardCardsDb, workerTasksDb,
-      },
-      input,
+      deriveSession: (d) => sessionsDb.deriveSession({
+        provider: d.provider, projectPath: d.projectPath,
+        parentSessionId: d.parentSessionId, deriveKind: d.deriveKind,
+      }),
+      setCustomName: (sid, name) => sessionsDb.updateSessionCustomName(sid, name),
+      git: createWorktreeGit(),
+      boardCardsDb, workerTasksDb,
     },
+    input,
   ),
   dispatchCard: async ({ rootSessionId, workerSessionId, workerName, message, taskId, worktreePath }) => {
     // worker 的 cwd 指向隔离 worktree(代码任务);非代码任务 worktreePath 为 null 走主仓。
