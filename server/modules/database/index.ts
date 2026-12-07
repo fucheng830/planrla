@@ -20,3 +20,8 @@ export { userDb } from '@/modules/database/repositories/users.js';
 export { vapidKeysDb } from '@/modules/database/repositories/vapid-keys.js';
 export { boardCardsDb } from '@/modules/database/repositories/board-cards.db.js';
 export type { BoardCardRow } from '@/modules/database/repositories/board-cards.db.js';
+export { botsDb } from '@/modules/database/repositories/bots.db.js';
+export type { BotRow } from '@/modules/database/repositories/bots.db.js';
+export { botMemoryAuditDb } from '@/modules/database/repositories/bot-memory-audit.db.js';
+export type { BotMemoryAuditRow } from '@/modules/database/repositories/bot-memory-audit.db.js';
+export { projectBotBindingsDb } from '@/modules/database/repositories/project-bot-bindings.db.js';
