@@ -15,6 +15,10 @@ export default function BotsSection() {
 
   return (
     <div className="space-y-4">
+      {/* item65: Bot 管理入口已迁至左侧边栏 Bots 区;本页降级为文件级编辑入口。 */}
+      <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+        {t('bots.movedToSidebar', { defaultValue: 'Bot management has moved to the sidebar Bots section. This page keeps file-level editing only.' })}
+      </div>
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold">{t('bots.title')}</h3>

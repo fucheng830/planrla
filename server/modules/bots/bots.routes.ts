@@ -67,6 +67,13 @@ router.delete('/:botId', asyncHandler(async (req: Request, res: Response) => {
 
 // ---- 项目绑定 ----
 
+// item65: 侧边栏 Bots 区用——某 Bot 绑定了哪些项目(含 root session 直达信息)。
+// 只读;不改变绑定语义。
+router.get('/:botId/bindings', asyncHandler(async (req: Request, res: Response) => {
+  const botId = typeof req.params.botId === 'string' ? req.params.botId : '';
+  res.json({ data: { bindings: projectBotBindingsDb.listByBot(botId) } });
+}));
+
 router.post('/projects/:projectId/binding', asyncHandler(async (req: Request, res: Response) => {
   const projectId = typeof req.params.projectId === 'string' ? req.params.projectId : '';
   const body = (req.body ?? {}) as Record<string, unknown>;

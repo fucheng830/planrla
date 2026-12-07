@@ -154,6 +154,8 @@
   "search": {
     "modeProjects": "项目",
     "modeSessions": "会话",
+    "modeBots": "Bots",
+    "modeBotsPlaceholder": "搜索 Bot...",
     "sessionsPlaceholder": "搜索会话内容...",
     "searching": "搜索中...",
     "noResults": "未找到结果",
@@ -162,6 +164,20 @@
     "matches_other": "{{count}} 个匹配",
     "projectsScanned_one": "{{count}} 个项目已扫描",
     "projectsScanned_other": "{{count}} 个项目已扫描"
+  },
+  "bots": {
+    "sidebarTitle": "Bots",
+    "sidebarEmpty": "尚无 Bot。创建一个，为你的项目赋予持久身份。",
+    "sidebarNoMatch": "没有匹配的 Bot。",
+    "sidebarNeedsYou_one": "{{count}} 个需要你",
+    "sidebarNeedsYou_other": "{{count}} 个需要你",
+    "sidebarBoundProjects_one": "已绑定 {{count}} 个项目",
+    "sidebarBoundProjects_other": "已绑定 {{count}} 个项目",
+    "sidebarIdle": "空闲",
+    "sidebarMainChats": "主聊天",
+    "sidebarNoBindings": "未绑定项目",
+    "sidebarOpenMainChat": "打开主聊天",
+    "sidebarNoRootSession": "该项目未绑定 root 会话"
   },
   "deleteConfirmation": {
     "deleteProject": "移除项目",

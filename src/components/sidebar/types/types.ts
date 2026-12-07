@@ -12,7 +12,7 @@ export type RecentSessionItem = {
   title: string | null;
   updatedAt: string | null;
 };
-export type SidebarSearchMode = 'projects' | 'sessions' | 'archived' | 'files';
+export type SidebarSearchMode = 'projects' | 'sessions' | 'archived' | 'files' | 'bots';
 export type ArchivedProjectListItem = Project & { isArchived: true };
 
 export type SessionWithProvider = ProjectSession & {
